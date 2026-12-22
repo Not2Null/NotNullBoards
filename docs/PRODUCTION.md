@@ -104,13 +104,25 @@ Two causes. dnd-kit tells every part inside it about every change under the poin
 And the browser prepared every icon and every cut text again for each frame, also those far out of view; while something is held, far slips now draw only their title, and each list is a layer of its own.
 What is left is mostly the browser's own drawing.
 
+## Browsers
+
+On 23 December 2026 all 29 browser files passed on Windows 11 in Chrome, in Firefox 153 and in WebKit 26.5, the last two being
+Playwright’s own builds. `TICKLN_BROWSER=firefox` or `webkit` chooses the engine; `TICKLN_PLAYWRIGHT` names the `index.mjs` of a
+Playwright whose builds are on the computer, when those of `playwright-core` aren’t. A check an engine can’t make is printed with
+the reason: dragging with a finger (only Chrome can move one in a test), and in this WebKit the date field and forced colours.
+With two runs side by side, `long-lists.mjs` in WebKit sometimes counted 38 or 39 of its 40 quick steps with the keyboard;
+the place announced was still the real one. With one run it passed.
+
 ## Not proven
 
 - The whole API suite on PostgreSQL 18. It runs on 16 and 19; on 18 the images are started, with three browser tests, a backup and a restore.
 - A backup over an encrypted connection (`sslmode=verify-full`).
 - No message went through a real mail provider.
 - The old data was never copied from the real database, only from made-up rows.
-- Chrome only, on a computer and at phone size. Not on a phone, not in Safari or Firefox.
+- Not on a real phone, and not in Safari itself. On an iPhone and a Mac, look at: signing in, the date field, dragging with a
+  finger, tapping a name to mention, the clipboard, Arabic letters and bold text (Playwright’s WebKit on Windows draws the fonts
+  at normal weight and sets some Arabic words unevenly), and the lists and check boxes, which WebKit draws its own way.
+- The Firefox and WebKit jobs in the workflow have not run yet. They run on Linux, which was not tried.
 - No HTTPS proxy and no host was tried with this version.
 
 ## Not done, on purpose
