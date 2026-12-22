@@ -11,7 +11,8 @@
   border-inline-start: 1px solid var(--line-strong);
   min-width: 0;
 }
-.panel:focus-visible {
+.panel:focus-visible,
+.body:focus-visible {
   outline-offset: -2px;
 }
 .body {
