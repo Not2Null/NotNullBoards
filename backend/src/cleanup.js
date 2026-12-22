@@ -16,6 +16,7 @@ export async function cleanUp({ db, live }) {
   await db.query("DELETE FROM tickln.sessions WHERE expires_at <= now()");
   await db.query("DELETE FROM tickln.invites WHERE expires_at <= now()");
   await db.query("DELETE FROM tickln.rate_limits WHERE resets_at <= now()");
+  await db.query("DELETE FROM tickln.mail_links WHERE expires_at <= now() - interval '1 hour'"); // until then they count for how many were sent
   await db.query("DELETE FROM tickln.mutations WHERE created_at < now() - interval '2 days'");
   await db.query("DELETE FROM tickln.events WHERE created_at < now() - interval '7 days'");
   live.endExpired();

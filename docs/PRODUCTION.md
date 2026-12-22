@@ -43,6 +43,8 @@ The details are in [EXPERIENCE.md](EXPERIENCE.md).
 |---|---|---|
 | Several processes | Done | `backend/test/processes.test.js`: two real processes on one PostgreSQL. A move on one is seen on the other, tries are counted together, `LISTEN` is cut while things happen, a process is killed and its people move over through a balancer without sticky sessions |
 | WebSocket only | Done | `smoke.mjs` counts the requests: one WebSocket through `next start`, no polling. `blocked.mjs`: the message, saving while blocked, Try again. `live.test.js`: the server refuses polling and other websites |
+| Email | Done; not tried with a real provider | `mail.test.js`: SMTP and the HTTP API against local stand-ins (encryption, retry, giving up), the folder, both languages |
+| Password reset, address check | Done | `recovery.test.js`: reuse, two at once, expiry, wrong kind of link, unknown address, Host header, sessions ended, limits. `forgot.mjs`: the screens with the links from the messages, in both languages |
 
 ## Not done, on purpose
 

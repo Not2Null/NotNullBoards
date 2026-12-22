@@ -68,11 +68,20 @@ export async function createMailer({ from, smtpUrl, resendKey, httpUrl, dir, wai
       running.add(job);
       job.finally(() => running.delete(job));
     },
+    /** Runs what leads to a message after the answer has gone out. Nobody waits for it, so a problem is only logged. */
+    later(kind, job) {
+      const work = Promise.resolve().then(job).catch((err) => console.error(`Mail (${kind}) couldn't be prepared:`, err.message)).finally(() => running.delete(work));
+      running.add(work);
+    },
     /** Waits for what is on its way, at most `ms`. */
     async close(ms = 5_000) {
       closing = true;
       let timer;
-      await Promise.race([Promise.all(running), new Promise((r) => (timer = setTimeout(r, ms)))]);
+      // What is being prepared may still add a message.
+      const all = async () => {
+        while (running.size) await Promise.all(running);
+      };
+      await Promise.race([all(), new Promise((r) => (timer = setTimeout(r, ms)))]);
       clearTimeout(timer);
     },
   };

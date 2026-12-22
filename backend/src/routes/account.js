@@ -1,21 +1,17 @@
 import bcrypt from "bcryptjs";
 import { Router } from "express";
-import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { ipKeyGenerator } from "express-rate-limit";
 import { createDemo } from "../demo.js";
 import { ApiError, invalid } from "../errors.js";
-import { RateLimitStore } from "../rate-limits.js";
+import { localeOf } from "../mail-texts.js";
+import { limiter, MINUTE } from "../rate-limits.js";
 import { clearCookie, requireSession, startSession, toUser } from "../session.js";
+import { sendLink } from "./recovery.js";
 import { anyPassword, COLORS, email, hexColor, newPassword, parse, text } from "../validate.js";
 
-const MINUTE = 60_000;
-
-export function accountRoutes({ db, live, config, command }) {
+export function accountRoutes({ db, live, config, command, mail }) {
   const router = Router();
-  const limit = (name, max, windowMs, options = {}) => rateLimit({
-    windowMs, limit: max, standardHeaders: "draft-7", legacyHeaders: false, validate: { xForwardedForHeader: false }, store: new RateLimitStore(db, name),
-    handler: (req, res, next) => next(new ApiError("TOO_MANY_TRIES", { seconds: Math.max(1, Math.ceil((req.rateLimit.resetTime - Date.now()) / 1000)) })),
-    ...options,
-  });
+  const limit = limiter(db);
   const { limits } = config;
   // Counted per address and account, so that nobody can lock another person out.
   const perAccount = limit("account", limits.login, 15 * MINUTE, {
@@ -37,6 +33,8 @@ export function accountRoutes({ db, live, config, command }) {
       await startSession(q, config, req, res, rows[0].id);
       return rows[0];
     });
+    const locale = localeOf(req);
+    mail.later("confirm", () => sendLink({ db, config, mail }, "confirm", user, locale));
     if (req.session) await live.tell([{ type: "sessions", hashes: [req.session.hash] }]);
     res.json({ user: toUser(user) });
   });
@@ -78,6 +76,11 @@ export function accountRoutes({ db, live, config, command }) {
     res.json({ user: toUser(req.session.user), workspaces: rows });
   });
 
+  /** What only the account page needs. */
+  router.get("/me/account", requireSession, async (req, res) => {
+    res.json({ emailConfirmed: req.session.user.email_confirmed_at !== null });
+  });
+
   const myself = async () => {}; // changes to one's own account need the session and nothing else
 
   router.patch("/me", requireSession, command(myself, async (w) => {
@@ -99,6 +102,7 @@ export function accountRoutes({ db, live, config, command }) {
     const { rows } = await w.q("DELETE FROM tickln.sessions WHERE user_id = $1 AND token_hash <> $2 RETURNING token_hash", [
       w.user.id, w.req.session.hash]);
     w.news.push({ type: "sessions", hashes: rows.map((r) => r.token_hash) });
+    w.after = () => mail.send("passwordChanged", { to: w.user.email, locale: localeOf(w.req), link: `${config.publicUrl}/sign-in` });
   }, { secret: true }));
 
   return router;

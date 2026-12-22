@@ -81,6 +81,7 @@ export function commands({ db, live }) {
     else res.status(204).end();
     // The change is saved. A problem while telling others must not turn into an error for this client.
     await live.deliver(messagesOf(work));
+    work.after?.();
   };
 }
 

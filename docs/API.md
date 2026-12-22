@@ -40,8 +40,8 @@ type ErrorAnswer = { error: {
 |---|---|
 | 400 | `BAD_JSON`, `BAD_REQUEST`, `BAD_MUTATION_ID` |
 | 401 | `UNAUTHENTICATED`, `BAD_CREDENTIALS` |
-| 403 | `FORBIDDEN`, `BAD_ORIGIN`, `DEMO_ACCOUNT` (sample accounts have no password and can't join a real workspace) |
-| 404 | `NOT_FOUND` (also for things you may not see), `INVITE_INVALID` |
+| 403 | `FORBIDDEN`, `BAD_ORIGIN`, `DEMO_ACCOUNT` (sample accounts have no password and no mailbox and can't join a real workspace) |
+| 404 | `NOT_FOUND` (also for things you may not see), `INVITE_INVALID`, `LINK_INVALID` |
 | 409 | `TASK_STALE` (with `current`), `TASK_ARCHIVED` (with `current`), `COMMENT_STALE` (with `current`), `LIST_ARCHIVED`, `BOARD_ARCHIVED`, `EMAIL_TAKEN`, `LAST_OWNER`, `LIMIT_REACHED` |
 | 413, 415 | `TOO_LARGE`, `JSON_ONLY` |
 | 422 | `VALIDATION` (with `fields` and `problems`), `MUTATION_REUSED` (same id, different request) |
@@ -54,7 +54,7 @@ type ErrorAnswer = { error: {
 |---|---|
 | `NOT_FOUND` | `WORKSPACE_NOT_FOUND`, `BOARD_NOT_FOUND`, `LIST_NOT_FOUND`, `TASK_NOT_FOUND`, `COMMENT_NOT_FOUND`, `COMMENT_GONE`, `MEMBER_NOT_FOUND`, `INVITE_NOT_FOUND`, `LABEL_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
 | `FORBIDDEN` | `ROLE_TOO_LOW`, `VIEWER_READ_ONLY`, `ONLY_OWNER_CHANGES_ADMINS`, `ONLY_OWNER_REMOVES_ADMINS`, `ONLY_OWNER_INVITES_ADMINS`, `ONLY_OWN_COMMENTS` (deleting), `ONLY_AUTHOR_EDITS_COMMENT` |
-| `DEMO_ACCOUNT` | `DEMO_NO_PASSWORD`, `DEMO_CANT_JOIN` |
+| `DEMO_ACCOUNT` | `DEMO_NO_PASSWORD`, `DEMO_CANT_JOIN`, `DEMO_NO_MAIL` |
 | `LIMIT_REACHED` | `LIMIT_WORKSPACES`, `LIMIT_BOARDS`, `LIMIT_LISTS`, `LIMIT_TASKS`, `LIMIT_COMMENTS`, `LIMIT_LABELS`, `LIMIT_INVITES`, each with `{max}` |
 
 `TOO_MANY_TRIES` has `{seconds}` until the next try.
@@ -99,6 +99,17 @@ A workspace always keeps at least one owner. An invitation link works for seven 
 Admins and owners can list the open links and withdraw them. The list doesn't contain the links themselves; those are shown only once, when they are made.
 Removing somebody withdraws all open links of the workspace. Giving somebody a lower role withdraws the links they made and every open link,
 whoever made it, that grants more than the new role. Otherwise they could leave and join again with the old one.
+
+## Forgotten password and confirming an address
+
+- `POST /auth/forgot` `{email}` answers `204`, whether there is such an account or not. The answer goes out before the server looks. If there is one, a message with a link follows,
+  at most three an hour for one account.
+- `POST /auth/reset/check` `{token}` answers `204` while the link works, else `LINK_INVALID`. `POST /auth/reset` `{token, password}` answers `204`. It ends every session of the person,
+  signs nobody in, and sends a notice. The link works once, for 30 minutes; using one ends the others. A refused password doesn't use it up.
+- `POST /auth/confirm` `{token}` answers `204`: the address belongs to the person. The link comes after registering and works for 24 hours. `POST /me/confirm` sends another one, or answers `429` after three in an hour.
+- `GET /me/account` has `emailConfirmed`. An address that isn't confirmed limits nothing; the account page says so.
+- The links are `<first APP_ORIGIN>/reset-password#<token>` and `/confirm-address#<token>`. The part after `#` isn't sent to any server, so the page reads it and puts it into the body.
+- Messages are in the language of the request: the cookie `tickln-lang`, else `Accept-Language`, else English.
 
 ## New boards
 

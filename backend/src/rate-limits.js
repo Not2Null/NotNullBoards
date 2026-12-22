@@ -1,4 +1,15 @@
 import { createHash } from "node:crypto";
+import { rateLimit } from "express-rate-limit";
+import { ApiError } from "./errors.js";
+
+export const MINUTE = 60_000;
+
+/** Makes limits: `limiter(db)(name, most tries, in how long, options)`. */
+export const limiter = (db) => (name, max, windowMs, options = {}) => rateLimit({
+  windowMs, limit: max, standardHeaders: "draft-7", legacyHeaders: false, validate: { xForwardedForHeader: false }, store: new RateLimitStore(db, name),
+  handler: (req, res, next) => next(new ApiError("TOO_MANY_TRIES", { seconds: Math.max(1, Math.ceil((req.rateLimit.resetTime - Date.now()) / 1000)) })),
+  ...options,
+});
 
 /** Counts tries in the database, so that all processes share one count. For express-rate-limit. */
 export class RateLimitStore {

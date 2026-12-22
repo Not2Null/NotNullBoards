@@ -9,6 +9,9 @@ export const en = {
   'meta.invite': 'Invitation',
   'meta.register': 'Create account',
   'meta.signIn': 'Sign in',
+  'meta.forgot': 'Forgot password',
+  'meta.reset': 'New password',
+  'meta.confirm': 'Confirm address',
 
   'notFound.title': 'Page not found',
   'notFound.body': 'This link is out of date, or the page was moved. {link}.',
@@ -63,6 +66,9 @@ export const ar: Translation<typeof en> = {
   'meta.invite': 'دعوة',
   'meta.register': 'إنشاء حساب',
   'meta.signIn': 'تسجيل الدخول',
+  'meta.forgot': 'نسيت كلمة المرور',
+  'meta.reset': 'كلمة مرور جديدة',
+  'meta.confirm': 'تأكيد العنوان',
 
   'notFound.title': 'الصفحة غير موجودة',
   'notFound.body': 'الرابط قديم، أو نُقلت الصفحة. {link}.',

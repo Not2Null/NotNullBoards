@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import { Page, Section } from '@/components/shell/Page';
 import { PasswordField } from '@/components/auth/PasswordField';
+import { AddressNote } from './AddressNote';
 import styles from './account.module.css';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
@@ -99,6 +100,7 @@ export function Account() {
         </>
       }
     >
+      {user.demo ? null : <AddressNote />}
       <Section id="profile-h" title={t('account.profile')}>
         <form onSubmit={saveName} noValidate className={styles.inline}>
           <TextField className={styles.grow} label={t('account.name')} value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={80} autoComplete="name" />

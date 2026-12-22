@@ -80,6 +80,9 @@ only where the name is certain ([the rule](API.md#the-list-for-finished-work)). 
 
 `005_comment_edits.sql` gives comments a version and the time of the last edit. Older texts aren't kept, also not in the stored events.
 
+`007_mail_links.sql` holds the links sent by mail: only a hash of the secret, what the link is for, and until when it works.
+The secret stands after `#` in the link, so it reaches no server log. Links are built from `APP_ORIGIN`, never from the `Host` header.
+
 `mentions` remembers who was ever mentioned on a task, so that the name can still be shown when the person has left. `updates` has no copy of texts:
 titles, names and excerpts are read when they are shown. Rows go with their task or comment, and with the membership. Read ones are kept.
 
@@ -108,7 +111,8 @@ Settings are listed in `backend/.env.example`. Without any, the server uses port
 - **Removing a member** writes one event for each task they were assigned to. With very many tasks this takes a moment, and the boards wait.
 
 - **Visitor addresses.** See [below](#visitor-addresses).
-- **Email.** Addresses aren't verified and there is no password reset, because the app sends no email.
+- **Messages** wait in memory, not in the database, because they carry a link that must not be stored readable. Three tries within 17 seconds; if the process dies before, the person asks again.
+- **Unconfirmed addresses** limit nothing. Somebody can register with an address that isn't theirs; whoever has the mailbox takes the account over with "Forgot your password?".
 - **Invitation links** are stored readable in the database, unlike session tokens.
 
 ## Visitor addresses

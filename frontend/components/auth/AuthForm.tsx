@@ -78,7 +78,8 @@ export function SignInForm() {
   const next = safeNext(sp.get('next'));
   const { t, rich } = useT();
   const invitedTo = useInvitedTo(next);
-  const notice = sp.get('reason') === 'expired' ? t('auth.sessionEnded') : invitedTo ? t('auth.invitedSignIn', { name: invitedTo }) : null;
+  const reason = sp.get('reason');
+  const notice = reason === 'reset' ? t('auth.passwordReset') : reason === 'expired' ? t('auth.sessionEnded') : invitedTo ? t('auth.invitedSignIn', { name: invitedTo }) : null;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: Problem; password?: Problem }>({});
@@ -121,6 +122,9 @@ export function SignInForm() {
         <Button type="submit" variant="primary" busy={busy}>
           {t('auth.signIn')}
         </Button>
+        <p className={styles.alt}>
+          <Link href="/forgot-password">{t('auth.forgot')}</Link>
+        </p>
       </form>
     </AuthShell>
   );

@@ -53,7 +53,7 @@ More in [Architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [Design](docs/
 
 - On a public host where the web server reaches the API through the API's public address, all visitors may share one rate limit. [Architecture](docs/ARCHITECTURE.md#visitor-addresses) says when and what to do.
 - Several API processes can share one PostgreSQL. With the local PGlite database there is one process.
-- It sends no email, so addresses aren't verified and a forgotten password can't be reset.
+- Without mail settings, messages (a new password, confirming an address) are written into the folder `backend/.mail` instead of being sent.
 - Changes made while offline are not sent later. A title or description that couldn't be saved stays in the task until it is saved or discarded, but not after reloading the page or signing out.
 - The interface is in English and has not been tested with right-to-left languages.
 - Tested in Chrome on a computer and at phone size, not on real phones, in Safari or in Firefox.
