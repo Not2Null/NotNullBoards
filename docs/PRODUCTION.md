@@ -110,8 +110,12 @@ On 23 December 2026 all 29 browser files passed on Windows 11 in Chrome, in Fire
 Playwright’s own builds. `TICKLN_BROWSER=firefox` or `webkit` chooses the engine; `TICKLN_PLAYWRIGHT` names the `index.mjs` of a
 Playwright whose builds are on the computer, when those of `playwright-core` aren’t. A check an engine can’t make is printed with
 the reason: dragging with a finger (only Chrome can move one in a test), and in this WebKit the date field and forced colours.
-With two runs side by side, `long-lists.mjs` in WebKit sometimes counted 38 or 39 of its 40 quick steps with the keyboard;
-the place announced was still the real one. With one run it passed.
+On a busy computer `long-lists.mjs` in WebKit sometimes counts 37 to 39 of its 40 quick steps with the keyboard: a press is lost,
+and the place announced is still the real one.
+
+The same test found a fault that isn't WebKit’s: with three copies of it running side by side the board sometimes gave up during
+a drag with the keyboard (React error 185, too many updates in a row). Fixed in `components/board/dragging.tsx`; three copies side
+by side is how to look for it again.
 
 ## Not proven
 
