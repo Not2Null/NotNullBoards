@@ -99,6 +99,14 @@ class Realtime {
     this.socket?.emit('board:leave', { boardId });
   }
 
+  /** Drop the current connection and open a new one. Used when the browser says it is back online, since a socket can look alive for a while after a network loss. */
+  reconnect() {
+    const s = this.socket;
+    if (!s) return;
+    if (s.connected) s.disconnect();
+    s.connect();
+  }
+
   /** Forget the socket on sign-out so the next sign-in starts clean. */
   stop() {
     this.wantBoard = null;

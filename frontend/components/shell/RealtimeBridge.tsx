@@ -14,6 +14,11 @@ export function RealtimeBridge() {
   const pathname = usePathname();
 
   useEffect(() => {
+    // The browser's own signal comes first; the socket notices a dead network only after its ping times out.
+    const onOffline = () => useConnection.getState().set(false);
+    const onOnline = () => realtime.reconnect();
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
     const offs = [
       realtime.on('connected', (c) => useConnection.getState().set(c)),
       realtime.on('workspace', (wsId) => {
@@ -30,7 +35,11 @@ export function RealtimeBridge() {
         void useSession.getState().load();
       }),
     ];
-    return () => offs.forEach((off) => off());
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+      offs.forEach((off) => off());
+    };
     // pathname is read inside the handler; re-binding on every navigation is cheap and keeps it current
   }, [pathname, router]);
 
