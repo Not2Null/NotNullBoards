@@ -149,7 +149,7 @@ try {
   const save = ar.getByRole('button', { name: AR.save, exact: true });
   check(results, 'on a phone the buttons are 44 px', (await save.boundingBox()).height >= 43.5);
   await save.tap();
-  await ar.getByRole('button', { name: AR.edited }).waitFor();
+  await ar.getByTestId('task-panel').getByRole('listitem').nth(1).getByRole('button', { name: AR.edited }).waitFor();
   await panel.getByText('تم الري هذا الصباح').waitFor();
   check(results, 'an Arabic edit is saved, marked and live', (await theirs.getByRole('button', { name: 'edited' }).count()) === 1);
 
