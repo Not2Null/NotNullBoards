@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useLiveSearchParams } from '@/lib/url-filters';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { boardStore, useBoard, type SaveResult } from '@/lib/board-store';
 import { listsInOrder, tasksInList } from '@/lib/board-core';
@@ -24,7 +25,7 @@ type Conflict = { patch: Partial<Task>; changed: string[] } | null;
 
 export function TaskPanel({ taskId, workspaceId, boardId }: Props) {
   const router = useRouter();
-  const sp = useSearchParams();
+  const sp = useLiveSearchParams();
   const qs = sp.toString();
   const boardUrl = `/w/${workspaceId}/b/${boardId}${qs ? `?${qs}` : ''}`;
   const user = useSession((s) => s.user);

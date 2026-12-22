@@ -93,22 +93,21 @@ function ListMenu({ list, onRename }: { list: List; onRename: () => void }) {
 
 function QuickAdd({ listId, listName, announce }: { listId: string; listName: string; announce: (m: string) => void }) {
   const [value, setValue] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Each add is independent (optimistic, with its own mutation id), so the next title can be typed and sent while one is in flight.
   async function add() {
     const title = value.trim();
-    if (!title || busy) return;
-    setBusy(true);
+    if (!title) return;
     setError(null);
     setValue('');
     const out = await boardStore.getState().createTask(listId, title);
-    setBusy(false);
     if (out.ok) {
       announce(`Added “${title}” to ${listName}.`);
     } else {
-      setValue(title);
-      setError(out.message);
+      // Give the title back unless the reader has already started the next one.
+      setValue((current) => current || title);
+      setError(`“${title}” wasn’t added. ${out.message}`);
     }
   }
 
@@ -142,7 +141,7 @@ function QuickAdd({ listId, listName, announce }: { listId: string; listName: st
       />
       {error ? (
         <p id={`add-err-${listId}`} className={styles.addError} role="alert">
-          {error} Your text is still in the box.
+          {error}
         </p>
       ) : null}
     </div>

@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, Suspense, type ReactNode } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useLiveSearchParams } from '@/lib/url-filters';
 import { boardStore, useBoard } from '@/lib/board-store';
 import { readFilters } from '@/lib/filters';
 import { useSession } from '@/lib/session-store';
@@ -31,7 +32,7 @@ export function BoardShell(props: Props) {
 function BoardShellInner({ workspaceId, boardId, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
-  const sp = useSearchParams();
+  const sp = useLiveSearchParams();
   const qs = sp.toString();
   const filters = readFilters(sp);
   const filtering = isFiltering(filters);

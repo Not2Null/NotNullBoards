@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useLiveSearchParams } from '@/lib/url-filters';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useBoard } from '@/lib/board-store';
 import { useConnection } from '@/lib/connection-store';
@@ -37,7 +37,7 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
   const presence = useBoard((s) => s.presence);
   const live = useBoard((s) => s.live);
   const connection = useConnection((s) => s.state);
-  const sp = useSearchParams();
+  const sp = useLiveSearchParams();
   const filters = readFilters(sp);
 
   const others = presence.filter((id) => members.some((m) => m.userId === id));

@@ -230,7 +230,7 @@ function NewBoardDialog({ open, onClose, workspaceId }: { open: boolean; onClose
     <Dialog open={open} onClose={onClose} title="New board">
       <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-4)' }}>
         <TextField label="Board name" value={name} onChange={(e) => setName(e.target.value)} error={error} placeholder="Sprint 14, Launch, Hiring…" maxLength={80} autoFocus />
-        <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-2)' }}>A new board starts with one list, “To do”. Add more from the board.</p>
+        <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-2)' }}>A new board starts empty. Add lists from the board, such as “To do”, “Doing” and “Done”.</p>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--s-2)' }}>
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary" busy={busy}>

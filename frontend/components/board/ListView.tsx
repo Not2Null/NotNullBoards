@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useLiveSearchParams } from '@/lib/url-filters';
 import { useMemo } from 'react';
 import { useBoard } from '@/lib/board-store';
 import { todayKey, isFiltering, matches, sortTasks, type Filters, type SortKey } from '@/lib/filters';
@@ -39,7 +39,7 @@ export function ListView({ workspaceId, boardId, filters, canEdit, selectedId, o
   const ws = useWorkspaces((s) => s.byId[workspaceId]?.data);
   const members = ws?.members ?? [];
   const labels = ws?.labels ?? [];
-  const sp = useSearchParams();
+  const sp = useLiveSearchParams();
   const qs = sp.toString();
   const today = todayKey();
   const filtering = isFiltering(filters);

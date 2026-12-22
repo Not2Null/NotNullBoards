@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useLiveSearchParams } from '@/lib/url-filters';
 import { useEffect, useState } from 'react';
 import { api, describeError } from '@/lib/api';
 import { boardStore, useBoard } from '@/lib/board-store';
@@ -20,7 +20,7 @@ export function ArchiveView({ workspaceId, boardId, canEdit, selectedId, onOpen 
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const sp = useSearchParams();
+  const sp = useLiveSearchParams();
   const qs = sp.toString();
   const lists = useBoard((s) => s.lists);
   // Changes that come in live (a task archived or restored by someone else) refresh this view.

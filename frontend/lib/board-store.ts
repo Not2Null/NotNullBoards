@@ -134,7 +134,10 @@ export const boardStore = create<BoardStore>((set, get) => {
       if (d?.loaded) {
         if (e.type === 'comment') {
           if (!d.comments.some((c) => c.id === e.comment.id)) {
-            set({ detail: { ...s.detail, [taskId]: { ...d, comments: [...d.comments, e.comment] } } });
+            // My own comment may arrive before its POST answers: take the place of the optimistic copy instead of showing both.
+            const pending = d.comments.findIndex((c) => c.id.startsWith('tmp-') && c.userId === e.comment.userId && c.body === e.comment.body);
+            const comments = pending >= 0 ? d.comments.map((c, i) => (i === pending ? e.comment : c)) : [...d.comments, e.comment];
+            set({ detail: { ...s.detail, [taskId]: { ...d, comments } } });
           }
         } else {
           set({ detail: { ...s.detail, [taskId]: { ...d, comments: d.comments.filter((c) => c.id !== e.id) } } });
