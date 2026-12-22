@@ -21,11 +21,13 @@ export async function openPage(pw, { viewport = { width: 1280, height: 860 }, co
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(`console: ${m.text()}`);
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`console: ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   page.on('response', (r) => {
-    if (r.url().includes('/api/') && r.status() >= 500) problems.push(`${r.status()} ${r.request().method()} ${r.url()}`);
+    // 401 is expected for an anonymous session check; anything else in the 4xx or 5xx range is a problem.
+    const status = r.status();
+    if (status >= 500 || (status >= 400 && status !== 401)) problems.push(`${status} ${r.request().method()} ${r.url()}`);
   });
   return { browser, context, page, problems };
 }
