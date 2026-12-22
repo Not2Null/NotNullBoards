@@ -93,6 +93,8 @@ export type BoardStore = BoardState & {
   loadDetail: (taskId: string) => Promise<void>;
   addComment: (taskId: string, body: string) => Promise<Outcome>;
   deleteComment: (taskId: string, commentId: string) => Promise<void>;
+  /** A comment as the server has it now, from anywhere. Only a higher version takes the place of a known one. */
+  takeComment: (comment: Comment) => void;
 };
 
 /** A change that is on the screen but not confirmed by the server. */
@@ -237,7 +239,9 @@ export const boardStore = create<BoardStore>((set, get) => {
     }
     if (!d?.loaded || e.type === 'task') return;
     if (e.type === 'comment-removed') return setComments(taskId, d.comments.filter((c) => c.id !== e.id));
-    if (d.comments.some((c) => c.id === e.comment.id)) return;
+    if (d.comments.some((c) => c.id === e.comment.id)) return get().takeComment(e.comment);
+    // The text of an older version is taken out of stored events. A comment is never empty.
+    if (!e.comment.body) return;
     // My own comment may arrive before its POST answers: take the place of the optimistic copy instead of showing both.
     const mine = d.comments.findIndex((c) => c.id.startsWith('tmp-') && c.userId === e.comment.userId && c.body === e.comment.body);
     setComments(taskId, mine >= 0 ? d.comments.map((c, i) => (i === mine ? e.comment : c)) : [...d.comments, e.comment]);
@@ -659,8 +663,13 @@ export const boardStore = create<BoardStore>((set, get) => {
         const prev = get().detail[taskId];
         const task = prev?.task && prev.task.version > r.task.version ? prev.task : r.task;
         const sending = (prev?.comments ?? []).filter((c) => c.id.startsWith('tmp-') && !r.comments.some((x) => x.userId === c.userId && x.body === c.body));
+        // A read that started before an edit was saved must not bring the old text back.
+        const comments = r.comments.map((c) => {
+          const had = prev?.comments.find((x) => x.id === c.id);
+          return had && (had.version ?? 1) > (c.version ?? 1) ? had : c;
+        });
         set({
-          detail: { ...get().detail, [taskId]: { task, comments: [...r.comments, ...sending], activity: r.activity, loaded: true, error: null } },
+          detail: { ...get().detail, [taskId]: { task, comments: [...comments, ...sending], activity: r.activity, loaded: true, error: null } },
         });
         learn(r.task);
         show();
@@ -693,6 +702,13 @@ export const boardStore = create<BoardStore>((set, get) => {
         setComments(taskId, now().filter((c) => c.id !== temp.id));
         return { ok: false, message: describeError(err) };
       }
+    },
+
+    takeComment(comment) {
+      const had = get().detail[comment.taskId]?.comments;
+      const old = had?.find((c) => c.id === comment.id);
+      if (!had || !old || !comment.body || (comment.version ?? 1) <= (old.version ?? 1)) return;
+      setComments(comment.taskId, had.map((c) => (c === old ? comment : c)));
     },
 
     async deleteComment(taskId, commentId) {

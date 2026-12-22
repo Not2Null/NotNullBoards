@@ -35,7 +35,8 @@ export type Task = {
   updatedAt: string;
 };
 
-export type Comment = { id: string; taskId: string; userId: string; body: string; createdAt: string };
+// `version` and `editedAt` are missing from events stored before comments could be edited: read them as 1 and null.
+export type Comment = { id: string; taskId: string; userId: string; body: string; createdAt: string; version?: number; editedAt?: string | null };
 export type Activity = { id: string; taskId: string; userId: string; kind: string; data: Record<string, unknown>; createdAt: string };
 
 export type BoardSnapshot = { seq: number; board: BoardSummary; lists: List[]; tasks: Task[] };
