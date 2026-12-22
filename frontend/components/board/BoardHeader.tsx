@@ -11,8 +11,9 @@ import { useWorkspaces } from '@/lib/workspace-store';
 import type { List } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
-import { IconClose, IconDots, IconPlus, IconSearch, IconSidebar } from '@/components/ui/icons';
+import { IconClose, IconDots, IconPlus, IconSearch } from '@/components/ui/icons';
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
+import { MenuButton } from '@/components/shell/MenuButton';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { Faces } from './Faces';
 import { FilterButton, FilterChips, type FilterData } from './Filters';
@@ -35,7 +36,6 @@ type Props = FilterData & {
   currentList: string | null;
   onPickList: (listId: string) => void;
   onNewTask: () => void;
-  onOpenMenu: () => void;
   onInvite: () => void;
   onArchiveBoard: () => void;
   onRenameBoard: () => void;
@@ -44,7 +44,7 @@ type Props = FilterData & {
 
 export function BoardHeader(props: Props) {
   const { workspaceId, boardId, view, canEdit, isAdmin, readOnly, filters, members, labels, me, matching, searchRef, lists, counts, currentList, onPickList } = props;
-  const { onNewTask, onOpenMenu, onInvite, onArchiveBoard, onRenameBoard, onShortcuts } = props;
+  const { onNewTask, onInvite, onArchiveBoard, onRenameBoard, onShortcuts } = props;
   const { t, list } = useT();
   const router = useRouter();
   const phone = useIsPhone();
@@ -182,9 +182,7 @@ export function BoardHeader(props: Props) {
       <div className={styles.titleRow}>
         {phone ? (
           <>
-            <IconButton label={t('board.openNav')} onClick={onOpenMenu} aria-controls="sidebar">
-              <IconSidebar />
-            </IconButton>
+            <MenuButton />
             <div className={styles.names}>
               {title}
               {readOnlyTag}

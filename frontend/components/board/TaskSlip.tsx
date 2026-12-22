@@ -42,9 +42,12 @@ const Body = memo(function Body({ task, labels, members, today, finished, descri
   const done = task.checklist.filter((c) => c.done).length;
   return (
     <>
-      <h3 className={styles.title} dir="auto">
-        {task.title}
-      </h3>
+      {/* The room for “Move to” is on a box that runs the page's way: the title inside may run the other way. */}
+      <div className={styles.head}>
+        <h3 className={styles.title} dir="auto">
+          {task.title}
+        </h3>
+      </div>
       {tags.length > 0 ? (
         <div className={styles.labels}>
           {tags.map((l) => (

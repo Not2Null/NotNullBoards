@@ -159,27 +159,30 @@
 .newListButton {
   border: 1px dashed var(--line-strong);
 }
+/* The board itself on a phone: one list to a page. The landing page's picture isn't paged and stays as it is. */
+.paged {
+}
 @media (max-width: 719px) {
-  .columns {
+  .paged {
     gap: var(--s-2);
     padding: var(--s-2) var(--s-3);
     scroll-snap-type: x mandatory;
     scroll-padding: 0 var(--s-3);
   }
-  .column,
-  .newList {
+  .paged .column,
+  .paged .newList {
     scroll-snap-align: start;
   }
-  .column {
+  .paged .column {
     flex-basis: calc(100vw - 24px);
     width: calc(100vw - 24px);
     border-color: transparent;
   }
-  .column[data-over='true'] {
+  .paged .column[data-over='true'] {
     border-color: var(--accent);
   }
   /* The navigator above already names the list and counts it, and holds its menu. */
-  .column .head {
+  .paged .column .head {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -187,10 +190,10 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .body {
+  .paged .body {
     padding-block-start: var(--s-2);
   }
-  .newList {
+  .paged .newList {
     flex-basis: calc(100vw - 24px);
     justify-content: center;
     padding-block-start: var(--s-6);

@@ -196,7 +196,7 @@ export function Columns({ filters, filtering, canEdit, canMove, members, labels,
       onDragEnd={onDragEnd}
       onDragCancel={() => setActiveId(null)}
     >
-      <div ref={row} className={styles.columns} data-testid="columns">
+      <div ref={row} className={`${styles.columns} ${styles.paged}`} data-testid="columns">
         {ordered.map((l) => (
           <ListColumn
             key={l.id}

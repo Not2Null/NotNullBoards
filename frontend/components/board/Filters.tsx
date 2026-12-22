@@ -70,7 +70,7 @@ function Choices({ filters, members, labels, me }: Omit<FilterData, 'matching'>)
 
 /** The Filter button: a popover beside it on a wide screen, a sheet with the number of results on a phone. */
 export function FilterButton(data: FilterData) {
-  const { t } = useT();
+  const { t, number } = useT();
   const phone = useIsPhone();
   const [open, setOpen] = useState(false);
   const count = filterCount(data.filters);
@@ -103,8 +103,15 @@ export function FilterButton(data: FilterData) {
   }
   return (
     <>
-      <button type="button" className={`${styles.tool} ${count ? styles.toolOn : ''}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        {face}
+      {/* The list names beside it need the width: the icon, and how many filters are on. */}
+      <button type="button" className={`${styles.tool} ${count ? styles.toolOn : ''}`} aria-haspopup="dialog" aria-expanded={open} title={label} onClick={() => setOpen(true)}>
+        <IconFilter size={16} />
+        <span className="visually-hidden">{label}</span>
+        {count ? (
+          <span className={styles.badge} aria-hidden="true">
+            {number(count)}
+          </span>
+        ) : null}
       </button>
       <Sheet
         open={open}

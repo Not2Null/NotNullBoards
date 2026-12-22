@@ -8,7 +8,6 @@ import { listsInOrder } from '@/lib/board-core';
 import { isFiltering, matches, readFilters, todayKey } from '@/lib/filters';
 import { useConnection } from '@/lib/connection-store';
 import { useSession } from '@/lib/session-store';
-import { useUi } from '@/lib/ui-store';
 import { useWorkspaces } from '@/lib/workspace-store';
 import type { Label, Member } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
@@ -185,7 +184,6 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
     [phone],
   );
 
-  const setDrawer = useUi((s) => s.setDrawer);
   const newTask = () => setNewTaskOpen(true);
   const ready = status === 'ready';
 
@@ -209,7 +207,6 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
         currentList={currentList}
         onPickList={pickList}
         onNewTask={newTask}
-        onOpenMenu={() => setDrawer(true)}
         onInvite={() => setInviteOpen(true)}
         onArchiveBoard={() => setArchiveOpen(true)}
         onRenameBoard={() => setRenameOpen(true)}
@@ -230,7 +227,7 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
       ) : null}
       <div className={styles.content}>
         {status === 'loading' || status === 'idle' ? (
-          <div className={columns.columns} data-testid="columns-loading" aria-busy="true">
+          <div className={`${columns.columns} ${columns.paged}`} data-testid="columns-loading" aria-busy="true">
             {[0, 1, 2].map((i) => (
               <div key={i} className={columns.column}>
                 <div className={columns.head} />

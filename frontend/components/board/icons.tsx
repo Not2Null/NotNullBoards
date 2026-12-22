@@ -24,10 +24,10 @@ function Svg({ size = 16, children, className, ...rest }: P & { children: React.
   );
 }
 
-/** An arrow leaving the task for somewhere else. */
+/** Two arrows passing: this goes from one place to another. */
 export const IconMove = (p: P) => (
   <Svg data-mirror {...p}>
-    <path d="M2.5 8h10M9 4.5 12.5 8 9 11.5" />
+    <path d="M2.5 5.5h10.5M10.5 3 13 5.5 10.5 8M13.5 10.5H3M5.5 8 3 10.5 5.5 13" />
   </Svg>
 );
 export const IconChecklist = (p: P) => (

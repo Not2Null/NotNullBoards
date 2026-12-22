@@ -82,7 +82,10 @@
   overflow-wrap: anywhere;
   color: var(--ink);
 }
-.slip[data-movable='true'] .title {
+.head {
+  min-width: 0;
+}
+.slip[data-movable='true'] .head {
   padding-inline-end: var(--s-5);
 }
 .labels {
@@ -156,7 +159,7 @@
     color: var(--ink-3);
     opacity: 1;
   }
-  .slip[data-movable='true'] .title {
+  .slip[data-movable='true'] .head {
     padding-inline-end: var(--s-8);
   }
 }

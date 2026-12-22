@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { List } from '@/lib/types';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { ListMenu } from './ListMenu';
@@ -32,10 +32,24 @@ export function ListNav({ lists, counts, current, onPick, canEdit }: Props) {
     if (by) row.current.scrollBy({ left: by });
   }, [current, lists.length]);
 
+  // Whether there are names beyond the far edge. In Arabic the offset counts down from nought.
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const el = row.current;
+    if (el) setMore(Math.abs(el.scrollLeft) + el.clientWidth < el.scrollWidth - 2);
+  }, []);
+  useEffect(() => {
+    if (!row.current) return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(row.current);
+    for (const tab of row.current.children) watch.observe(tab);
+    return () => watch.disconnect();
+  }, [measure, lists.length]);
+
   return (
     <>
       <nav className={styles.listNav} aria-label={t('board.lists')}>
-        <div ref={row} className={styles.listTabs}>
+        <div ref={row} className={styles.listTabs} data-more={more ? 'true' : undefined} onScroll={measure}>
           {lists.map((l) => (
             <button key={l.id} type="button" className={styles.listTab} aria-current={current === l.id ? 'true' : undefined} onClick={() => onPick(l.id)}>
               <bdi className="cut">{l.name}</bdi>
