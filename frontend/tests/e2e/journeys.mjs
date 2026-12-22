@@ -79,7 +79,7 @@ try {
   await shot(page, 'journey-task-panel');
 
   // Archive, then undo from the toast.
-  await page.getByRole('button', { name: 'Archive' }).click();
+  await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await page.waitForURL((u) => !u.pathname.includes('/t/'), { timeout: 10000 });
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.getByText('Write the launch note', { exact: false }).first().waitFor({ timeout: 10000 });
@@ -87,13 +87,17 @@ try {
 
   // Archive for real, then restore from the archive view.
   await page.getByText('Write the launch note', { exact: true }).click();
-  await page.getByRole('button', { name: 'Archive' }).click();
+  await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await page.waitForURL((u) => !u.pathname.includes('/t/'), { timeout: 10000 });
-  await page.getByRole('navigation', { name: 'Board views' }).getByRole('link', { name: 'Archive' }).click();
-  await page.getByText('Write the launch note', { exact: false }).first().waitFor({ timeout: 10000 });
+  await page.getByRole('navigation', { name: 'Board views' }).getByRole('link', { name: 'Archive', exact: true }).click();
+  await page.waitForURL(/\/archive$/, { timeout: 10000 });
+  await page.getByRole('button', { name: 'Restore' }).first().waitFor({ timeout: 10000 });
   await shot(page, 'journey-archive');
   await page.getByRole('button', { name: 'Restore' }).first().click();
-  check(results, 'archive view restores the task', true);
+  await page.getByRole('button', { name: 'Restore' }).first().waitFor({ state: 'detached', timeout: 10000 }).then(
+    () => check(results, 'archive view restores the task', true),
+    () => check(results, 'archive view restores the task', false, 'still archived'),
+  );
 
   // List view sorting.
   await page.getByRole('navigation', { name: 'Board views' }).getByRole('link', { name: 'List' }).click();

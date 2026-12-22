@@ -117,8 +117,9 @@ export function Account() {
               />
             ))}
           </div>
-          <div style={{ marginTop: 'var(--s-3)' }}>
+          <div style={{ marginTop: 'var(--s-3)', display: 'flex', alignItems: 'center', gap: 'var(--s-3)' }}>
             <Avatar name={user.name} color={user.color} size="lg" />
+            <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-2)' }}>How your initials look on tasks and in presence.</span>
           </div>
         </div>
       </section>

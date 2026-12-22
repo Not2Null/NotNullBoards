@@ -632,6 +632,24 @@ function describeActivity(a: Activity, nameOf: (id: string) => string, lists: Bo
       const names = fields.map((f) => FIELD_WORD[f] ?? f).filter(Boolean);
       return names.length ? `${who} changed ${names.join(', ')}` : `${who} edited the task`;
     }
+    // The kinds the server writes (docs/API.md, "Activity").
+    case 'title':
+      return `${who} changed the title`;
+    case 'priority':
+      return `${who} changed the priority`;
+    case 'due':
+      return `${who} changed the due date`;
+    case 'assignees':
+      return `${who} changed the people`;
+    case 'labels':
+      return `${who} changed the labels`;
+    case 'description':
+      return `${who} changed the description`;
+    case 'checklist': {
+      const done = typeof a.data['done'] === 'number' ? a.data['done'] : null;
+      const total = typeof a.data['total'] === 'number' ? a.data['total'] : null;
+      return done !== null && total !== null ? `${who} checked off ${done} of ${total} checklist items` : `${who} changed the checklist`;
+    }
     default:
       return `${who} made a change`;
   }
