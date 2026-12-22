@@ -153,6 +153,9 @@ try {
     } else {
       await panel.getByRole('button', { name: ar ? 'إلغاء' : 'Cancel', exact: true }).click();
     }
+    // The closed editor gives the focus back to Edit a frame later. A key pressed on another button before that frame
+    // could still end up on Edit.
+    await panel.getByRole('button', { name: ar ? 'تعديل تعليقك' : 'Edit your comment' }).and(p.locator(':focus')).waitFor();
     for (const trigger of ar ? [/^الاستحقاق /, /^الأولوية/] : [/^Due .*Select/, /^Priority:/]) {
       const button = panel.getByRole('button', { name: trigger }).first();
       if (!(await button.count())) continue;
