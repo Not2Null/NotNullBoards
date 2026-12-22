@@ -8,6 +8,7 @@ import { limiter, MINUTE } from "../rate-limits.js";
 import { clearCookie, requireSession, startSession, toUser } from "../session.js";
 import { sendLink } from "./recovery.js";
 import { anyPassword, COLORS, email, hexColor, parse, text } from "../validate.js";
+import { lockMyself } from "../work.js";
 
 export function accountRoutes({ db, live, config, command, mail }) {
   const router = Router();
@@ -46,8 +47,11 @@ export function accountRoutes({ db, live, config, command, mail }) {
     if (!ok) throw new ApiError("BAD_CREDENTIALS");
     const renewed = old && (await hashPassword(input.password, config.passwordCost));
     await db.tx(async (q) => {
-      // Only if it is still the same: the password may have been changed meanwhile.
-      if (renewed) await q("UPDATE tickln.users SET password_hash = $2 WHERE id = $1 AND password_hash = $3", [user.id, renewed, user.password_hash]);
+      // A new password ends all sessions. If that happened since the hash was read, this one must not begin after it, unless the typed password is right now too.
+      const { rows: [now] } = await q("SELECT password_hash FROM tickln.users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [user.id]);
+      const same = now?.password_hash === user.password_hash;
+      if (!now || !(same || (await checkPassword(input.password, now.password_hash, config.passwordCost)).ok)) throw new ApiError("BAD_CREDENTIALS");
+      if (same && renewed) await q("UPDATE tickln.users SET password_hash = $2 WHERE id = $1", [user.id, renewed]);
       await startSession(q, config, req, res, user.id);
     });
     if (req.session) await live.tell([{ type: "sessions", hashes: [req.session.hash] }]);
@@ -80,10 +84,7 @@ export function accountRoutes({ db, live, config, command, mail }) {
     res.json({ user: toUser(req.session.user), workspaces: rows });
   });
 
-
-  const myself = async () => {}; // changes to one's own account need the session and nothing else
-
-  router.patch("/me", requireSession, command(myself, async (w) => {
+  router.patch("/me", requireSession, command(lockMyself, async (w) => {
     const input = parse(w.body, {}, { name: text("Name", 80), color: hexColor });
     const user = (await w.q(
       "UPDATE tickln.users SET name = coalesce($2, name), color = coalesce($3, color) WHERE id = $1 RETURNING *",
@@ -93,16 +94,18 @@ export function accountRoutes({ db, live, config, command, mail }) {
     return { user: toUser(user) };
   }));
 
-  router.post("/me/password", requireSession, perPerson, command(myself, async (w) => {
+  router.post("/me/password", requireSession, perPerson, command(lockMyself, async (w) => {
     if (w.user.demo) throw new ApiError("DEMO_NO_PASSWORD");
     const input = parse(w.body, { current: anyPassword, next: newPassword });
-    const { password_hash: old } = (await w.q("SELECT password_hash FROM tickln.users WHERE id = $1 FOR UPDATE", [w.user.id])).rows[0];
+    const { password_hash: old } = (await w.q("SELECT password_hash FROM tickln.users WHERE id = $1", [w.user.id])).rows[0];
     if (!(await checkPassword(input.current, old, config.passwordCost)).ok) throw invalid({ current: "PASSWORD_WRONG" });
     refuseOwnWords(input.next, w.user, "next");
     await w.q("UPDATE tickln.users SET password_hash = $2 WHERE id = $1", [w.user.id, await hashPassword(input.next, config.passwordCost)]);
     const { rows } = await w.q("DELETE FROM tickln.sessions WHERE user_id = $1 AND token_hash <> $2 RETURNING token_hash", [
       w.user.id, w.req.session.hash]);
     w.news.push({ type: "sessions", hashes: rows.map((r) => r.token_hash) });
+    // Whoever asked for one of these, for example with access to the mailbox, could undo the change with it.
+    await w.q("DELETE FROM tickln.mail_links WHERE user_id = $1 AND kind = 'reset'", [w.user.id]);
     w.after = () => mail.send("passwordChanged", { to: w.user.email, locale: localeOf(w.req), link: `${config.publicUrl}/sign-in` });
   }, { secret: true }));
 

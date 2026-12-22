@@ -92,6 +92,15 @@ export function commands({ db, live }) {
 export const messagesOf = ({ news = [], firstSeq, unread }) => [
   ...news, ...[...firstSeq].map(([id, seq]) => ({ type: "board", id, seq })), ...(unread?.size ? [{ type: "unread", userIds: [...unread] }] : [])];
 
+/**
+ * Holds the row of the person who asks, and stops if they deleted their account while this request was on its way.
+ * People come last in the order of locks, after workspaces and boards.
+ */
+export async function lockMyself(w) {
+  const { rows } = await w.q("SELECT 1 FROM tickln.users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [w.user.id]);
+  if (!rows.length) throw new ApiError("UNAUTHENTICATED");
+}
+
 /** Opens the workspace in `/workspaces/:id/...` for a change. */
 export const inWorkspace = (needed) => async (w) => {
   const { id } = w.req.params;

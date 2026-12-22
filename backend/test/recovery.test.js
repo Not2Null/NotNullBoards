@@ -94,6 +94,29 @@ test("a link runs out, and no other link opens it", async () => {
   assert.equal((await p.send("GET", "/me")).status, 200, "nothing happened to the account");
 });
 
+test("nobody can shut somebody out of recovery: links stop counting when they stop working", async () => {
+  const p = await person(server, "Pestered");
+  const c = new Client(server);
+  for (let i = 0; i < 3; i++) await askForReset(p.user.email);
+  await c.ok("POST", "/auth/forgot", { email: p.user.email });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal((await mails(p.user.email, RESET)).length, 3, "a fourth one isn't sent while three work");
+  await server.sql(`UPDATE tickln.mail_links SET created_at = created_at - interval '31 minutes', expires_at = expires_at - interval '31 minutes'
+    WHERE kind = 'reset' AND user_id = $1`, [p.user.id]);
+  const token = tokenOf(await askForReset(p.user.email));
+  assert.equal((await c.send("POST", "/auth/reset/check", { token })).status, 204);
+});
+
+test("a new password ends the links that were sent for another one", async () => {
+  const p = await person(server, "Careful");
+  const token = tokenOf(await askForReset(p.user.email));
+  await p.ok("POST", "/me/password", { current: "correct horse", next: "a brand new horse" });
+  const c = new Client(server);
+  assert.equal((await c.send("POST", "/auth/reset/check", { token })).status, 404);
+  assert.equal((await c.send("POST", "/auth/reset", { token, password: "a stranger's horse" })).status, 404);
+  await c.ok("POST", "/auth/login", { email: p.user.email, password: "a brand new horse" });
+});
+
 test("the Host header can't put another site into the link", async () => {
   const p = await person(server, "Host");
   const { port } = new URL(server.url);

@@ -4,8 +4,8 @@ import { getTask, toBoard, toLabel, toList, toMember } from "../board-data.js";
 import { ApiError, invalid, Problem } from "../errors.js";
 import { hashToken, newToken, requireSession } from "../session.js";
 import { forget } from "../updates.js";
-import { id, isId, LABEL_COLORS, nullable, oneOf, parse, starterLists, text } from "../validate.js";
-import { addEvent, atLeast, checkLimit, inWorkspace, membership, uniqueName } from "../work.js";
+import { COLORS, id, isId, LABEL_COLORS, nullable, oneOf, parse, starterLists, text } from "../validate.js";
+import { addEvent, atLeast, checkLimit, inWorkspace, lockMyself, membership, uniqueName } from "../work.js";
 
 const INVITE_DAYS = 7;
 const INVITE_ROLES = ["admin", "member", "viewer"];
@@ -30,7 +30,7 @@ export function workspaceRoutes({ db, command }) {
   router.use(["/workspaces", "/invites"], requireSession);
 
   // With a board name it makes the workspace and its first board together, or neither.
-  router.post("/workspaces", command(async () => {}, async (w) => {
+  router.post("/workspaces", command(lockMyself, async (w) => {
     const input = parse(w.body, { name }, { boardName: text("The board name", 80), lists: starterLists });
     if (input.lists && !input.boardName) throw invalid({ boardName: new Problem("EMPTY", {}, "The board name") });
     await checkLimit(w.q, "LIMIT_WORKSPACES", "members", "user_id", w.user.id, 100);
@@ -95,6 +95,13 @@ export function workspaceRoutes({ db, command }) {
     }
     changed(w);
     return { member: toMember({ ...target, role }) };
+  }, {
+    // The name belongs to somebody else, who may delete their account while the answer is remembered.
+    remember: ({ member: { userId, role } }) => ({ member: { userId, role } }),
+    async again(w, { member }) {
+      const { rows } = await w.q("SELECT name, color FROM tickln.users WHERE id = $1", [member.userId]);
+      return { member: toMember({ name: "", color: COLORS[0], ...rows[0], user_id: member.userId, role: member.role }) };
+    },
   }));
 
   // Everybody may leave, viewers too. Removing somebody else needs an admin.
@@ -154,6 +161,7 @@ export function workspaceRoutes({ db, command }) {
     // Lock the workspace, then look again: the link may have been withdrawn while this waited.
     await w.q("SELECT 1 FROM tickln.workspaces WHERE id = $1 FOR UPDATE", [w.invite.workspace_id]);
     w.invite = await findInvite(w.q, w.body?.token);
+    await lockMyself(w);
   }, async (w) => {
     const { workspace_id: workspaceId, role, workspace_expires_at: end } = w.invite;
     if (w.user.demo && !end) throw new ApiError("DEMO_CANT_JOIN");
