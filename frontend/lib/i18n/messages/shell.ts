@@ -1,0 +1,78 @@
+// The frame of the app: page titles, sidebar, connection and membership news.
+import type { Messages, Translation } from '../types';
+
+export const en = {
+  'meta.description': 'Tickln is a shared task board for small teams: lists, tasks and people, updated live for everyone on the board.',
+  'meta.account': 'Account',
+  'meta.start': 'Start',
+  'meta.settings': 'Workspace settings',
+  'meta.invite': 'Invitation',
+  'meta.register': 'Create account',
+  'meta.signIn': 'Sign in',
+
+  'notFound.title': 'Page not found',
+  'notFound.body': 'This link is out of date, or the page was moved. {link}.',
+  'notFound.link': 'Back to Tickln',
+
+  'shell.loading': 'Loading your workspace',
+  'shell.unreachableTitle': "The server can't be reached",
+  'shell.unreachable': 'Check your connection. Tickln keeps trying and opens by itself as soon as the server answers.',
+  'shell.removedFrom': 'You’re no longer in “{name}”.',
+  'shell.removed': 'You’re no longer in a workspace.',
+
+  'nav.workspaces': 'Workspaces',
+  'nav.workspacesAndBoards': 'Workspaces and boards',
+  'nav.expand': 'Expand sidebar',
+  'nav.collapse': 'Collapse sidebar',
+  'nav.home': 'Tickln home',
+  'nav.account': 'Account',
+  'nav.noWorkspaces': 'No workspaces yet.',
+  'nav.newWorkspace': 'New workspace',
+  'nav.loadingBoards': 'Loading boards…',
+  'nav.boardsIn': 'Boards in {name}',
+  'nav.noBoards': 'No boards yet.',
+  'nav.newBoard': 'New board',
+  'nav.settings': 'Workspace settings',
+  'nav.workspaceNameField': 'Name',
+  'nav.workspaceNamePlaceholder': 'Team or company name',
+  'nav.boardNamePlaceholder': 'Sprint 14, Launch, Hiring…',
+  'nav.newBoardHint': 'A new board starts empty. Add lists from the board, such as “To do”, “Doing” and “Done”.',
+} as const satisfies Messages;
+
+export const ar: Translation<typeof en> = {
+  'meta.description': 'Tickln لوحة مهام مشتركة للفرق الصغيرة: قوائم ومهام وأشخاص، يرى كل من على اللوحة تغييراتها فور حدوثها.',
+  'meta.account': 'الحساب',
+  'meta.start': 'البدء',
+  'meta.settings': 'إعدادات مساحة العمل',
+  'meta.invite': 'دعوة',
+  'meta.register': 'إنشاء حساب',
+  'meta.signIn': 'تسجيل الدخول',
+
+  'notFound.title': 'الصفحة غير موجودة',
+  'notFound.body': 'الرابط قديم، أو نُقلت الصفحة. {link}.',
+  'notFound.link': 'العودة إلى Tickln',
+
+  'shell.loading': 'جارٍ تحميل مساحة العمل',
+  'shell.unreachableTitle': 'تعذّر الوصول إلى الخادم',
+  'shell.unreachable': 'تحقّق من اتصالك. يواصل Tickln المحاولة ويفتح تلقائيًا حين يستجيب الخادم.',
+  'shell.removedFrom': 'انتهت عضويتك في «{name}».',
+  'shell.removed': 'انتهت عضويتك في إحدى مساحات العمل.',
+
+  'nav.workspaces': 'مساحات العمل',
+  'nav.workspacesAndBoards': 'مساحات العمل واللوحات',
+  'nav.expand': 'توسيع الشريط الجانبي',
+  'nav.collapse': 'طي الشريط الجانبي',
+  'nav.home': 'الصفحة الرئيسية',
+  'nav.account': 'الحساب',
+  'nav.noWorkspaces': 'لا توجد مساحات عمل بعد.',
+  'nav.newWorkspace': 'مساحة عمل جديدة',
+  'nav.loadingBoards': 'جارٍ تحميل اللوحات…',
+  'nav.boardsIn': 'لوحات {name}',
+  'nav.noBoards': 'لا توجد لوحات بعد.',
+  'nav.newBoard': 'لوحة جديدة',
+  'nav.settings': 'إعدادات مساحة العمل',
+  'nav.workspaceNameField': 'الاسم',
+  'nav.workspaceNamePlaceholder': 'اسم الفريق أو الشركة',
+  'nav.boardNamePlaceholder': 'دورة العمل 14، الإطلاق، التوظيف…',
+  'nav.newBoardHint': 'تبدأ اللوحة الجديدة فارغة. أضف إليها قوائم مثل «للتنفيذ» و«قيد التنفيذ» و«مكتملة».',
+};
