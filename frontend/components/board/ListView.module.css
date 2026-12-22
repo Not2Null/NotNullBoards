@@ -1,5 +1,7 @@
 /* The same tasks as one ruled page: a table, and on a phone rows one above the other. The archive uses it too. */
 .wrap {
+  /* What is hidden from the eye inside the table is placed against this box, so it can not make the page taller. */
+  position: relative;
   flex: 1;
   min-height: 0;
   min-width: 0;

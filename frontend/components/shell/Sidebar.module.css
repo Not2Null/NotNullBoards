@@ -33,6 +33,7 @@
   align-items: center;
 }
 .scroll {
+  position: relative;
   flex: 1;
   overflow: auto;
   padding: var(--s-2) var(--s-2) var(--s-4);

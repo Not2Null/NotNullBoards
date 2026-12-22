@@ -89,6 +89,12 @@ try {
   await last.focus();
   await page.keyboard.press('m');
   check(results, 'and can be moved with the dialog', await page.getByRole('dialog').waitFor().then(() => true, () => false));
+
+  // As a table the same tasks scroll inside it, and the page itself stays the size of the window.
+  await page.goto(`${url}/list`);
+  await page.getByRole('table').waitFor();
+  const tall = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
+  check(results, 'a long table scrolls inside itself, not the page', tall[0] <= tall[1], `${tall[0]} in ${tall[1]}`);
 } catch (e) {
   check(results, 'long lists run', false, e.message.split('\n')[0]);
   await shot(page, 'long-lists-failure').catch(() => {});
