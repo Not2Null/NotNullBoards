@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { api, describeError, fieldErrors } from '@/lib/api';
 import { newId } from '@/lib/ids';
-import { PERSON_COLOURS } from '@/lib/person-colours';
+import { PERSON_COLOUR_NAMES, PERSON_COLOURS } from '@/lib/person-colours';
 import { useSession } from '@/lib/session-store';
 import { toast } from '@/lib/toast-store';
 import { Avatar } from '@/components/ui/Avatar';
@@ -112,7 +112,7 @@ export function Account() {
                 type="button"
                 role="radio"
                 aria-checked={user.color === c}
-                aria-label={t('account.colourOption', { colour: c })}
+                aria-label={t(`colour.${PERSON_COLOUR_NAMES[c]}`)}
                 className={styles.swatch}
                 style={{ background: c, width: 28, height: 28 }}
                 onClick={() => void saveColour(c)}

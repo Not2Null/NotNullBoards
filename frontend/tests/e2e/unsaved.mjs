@@ -61,9 +61,9 @@ try {
   check(results, 'a conflict shows both texts', said.includes('Their words') && said.includes('My long text'), said.replace(/\s+/g, ' ').slice(0, 160));
   check(results, 'my text is still in the box', (await box.inputValue()) === 'My long text');
   await shot(page, 'unsaved-conflict');
-  await page.getByRole('button', { name: 'Keep my change' }).click();
+  await page.getByRole('button', { name: 'Keep my changes' }).click();
   await conflict.waitFor({ state: 'hidden' });
-  check(results, '“Keep my change” saves my text', (await read(id)).description === 'My long text');
+  check(results, '“Keep my changes” saves my text', (await read(id)).description === 'My long text');
 
   // A checklist conflict keeps what the other person added.
   id = tasks[2];
@@ -75,10 +75,10 @@ try {
   hold.on = true;
   await call(page, 'PATCH', `/tasks/${id}`, { version: 2, checklist: [{ id: 'one', text: 'One', done: false }, { id: 'two', text: 'Added by somebody else', done: false }] });
   await page.getByRole('checkbox', { name: 'Not done: One' }).click();
-  await page.getByRole('button', { name: 'Keep my change' }).click();
+  await page.getByRole('button', { name: 'Keep my changes' }).click();
   await conflict.waitFor({ state: 'hidden' });
   const items = (await read(id)).checklist.map((c) => `${c.text}:${c.done}`).join(', ');
-  check(results, '“Keep my change” on a checklist keeps the other person’s new item', items === 'One:true, Added by somebody else:false', items);
+  check(results, '“Keep my changes” on a checklist keeps the other person’s new item', items === 'One:true, Added by somebody else:false', items);
   hold.on = false;
 
   // The date field, typed key by key and then left half finished.

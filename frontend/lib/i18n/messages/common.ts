@@ -17,7 +17,7 @@ export const en = {
   'common.notifications': 'Notifications',
   'common.loading': 'Loading',
   'common.loadingTasks': 'Loading tasks',
-  'common.didNotLoad': 'Something did not load',
+  'common.didNotLoad': 'This didn’t load',
   'common.skipToContent': 'Skip to content',
   'common.language': 'Language',
   'common.justNow': 'just now',
