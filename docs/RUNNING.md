@@ -92,9 +92,8 @@ With Docker:
 
 ```sh
 mkdir -p backups
-docker compose exec -T api node src/backup.js backup /tmp/tickln.dump
-docker compose cp api:/tmp/tickln.dump backups/tickln.dump
-docker compose exec -T api rm /tmp/tickln.dump
+(umask 077; docker compose run --rm -T api sh -c 'node src/backup.js backup /tmp/b.dump >&2 && cat /tmp/b.dump' > backups/tickln.part) \
+  && mv backups/tickln.part backups/tickln.dump
 ```
 
 Without: `npm run backup --prefix backend` writes `backups/tickln-<time>.dump`. It needs `pg_dump`, the same version as the server or newer.
