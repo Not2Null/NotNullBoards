@@ -16,6 +16,7 @@ export function PriorityMark({ priority, withWord = false }: { priority: Priorit
           <rect key={i} x={i * 4} y={6 - i * 3} width="3" height={4 + i * 3} rx="0.5" fill={i < level ? 'currentColor' : 'var(--line-strong)'} opacity={i < level ? 1 : 0.5} />
         ))}
       </svg>
+      {priority === 'urgent' ? <span aria-hidden="true">!</span> : null}
       {withWord ? <span>{t(`priority.${priority}`)}</span> : <span className="visually-hidden">{t(`priority.long.${priority}`)}</span>}
     </span>
   );

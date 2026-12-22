@@ -15,6 +15,7 @@ import { IconChevronDown, IconChevronRight, IconPlus, IconSidebar } from '@/comp
 import type { BoardSummary, WorkspaceRef } from '@/lib/types';
 import styles from './Sidebar.module.css';
 import { useT } from '@/components/i18n/LocaleProvider';
+import { LanguageMenu } from '@/components/i18n/LanguageSwitch';
 
 export function Sidebar() {
   const collapsed = useUi((s) => s.collapsed);
@@ -85,6 +86,7 @@ export function Sidebar() {
             {user ? <Avatar name={user.name} color={user.color} /> : null}
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><bdi>{user?.name ?? t('nav.account')}</bdi></span>
           </Link>
+          <LanguageMenu />
         </div>
       </aside>
       <NewWorkspaceDialog open={newWsOpen} onClose={() => setNewWsOpen(false)} />

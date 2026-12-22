@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
-  height: var(--topbar-h);
+  min-height: var(--topbar-h);
   padding: 0 var(--s-4);
   border-bottom: var(--hairline);
 }

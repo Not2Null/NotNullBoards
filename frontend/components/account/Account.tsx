@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import styles from '@/components/workspace/workspace.module.css';
 import { useT } from '@/components/i18n/LocaleProvider';
+import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
+import { Switch } from '@/components/ui/Switch';
 
 type Theme = 'system' | 'light' | 'dark';
 const THEME_KEY = 'tickln-theme';
@@ -133,12 +135,27 @@ export function Account() {
           {t('account.appearance')}
         </h2>
         <p className={styles.hint}>{t('account.appearanceHint')}</p>
-        <div className={styles.theme} role="radiogroup" aria-labelledby="theme-h">
-          {(['system', 'light', 'dark'] as const).map((option) => (
-            <button key={option} type="button" role="radio" aria-checked={theme === option} onClick={() => setTheme(option)}>
-              {t(option === 'system' ? 'account.themeSystem' : option === 'light' ? 'account.themeLight' : 'account.themeDark')}
-            </button>
-          ))}
+        <div>
+          <Switch
+            label={t('account.appearance')}
+            value={theme}
+            onChange={setTheme}
+            options={[
+              { value: 'system', label: t('account.themeSystem') },
+              { value: 'light', label: t('account.themeLight') },
+              { value: 'dark', label: t('account.themeDark') },
+            ]}
+          />
+        </div>
+      </section>
+
+      <section className={styles.section} aria-labelledby="language-h">
+        <h2 id="language-h" className={styles.h2}>
+          {t('common.language')}
+        </h2>
+        <p className={styles.hint}>{t('account.languageHint')}</p>
+        <div>
+          <LanguageSwitch />
         </div>
       </section>
 

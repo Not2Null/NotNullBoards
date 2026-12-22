@@ -85,32 +85,6 @@
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.theme {
-  display: inline-flex;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-1);
-  overflow: hidden;
-}
-.theme button {
-  min-height: 36px;
-  padding: 0 var(--s-3);
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-  cursor: pointer;
-  border-right: var(--hairline);
-}
-.theme button:last-child {
-  border-right: 0;
-}
-.theme button[aria-checked='true'] {
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
 @media (max-width: 719px) {
   .page {
     padding: var(--s-4) var(--s-4) var(--s-10);

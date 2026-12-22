@@ -1,0 +1,21 @@
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-detail);
+  line-height: var(--lh-detail);
+  color: var(--ink-3);
+}
+.failed {
+  color: var(--danger);
+  font-weight: 600;
+}
+.retry {
+  min-height: var(--target);
+  padding: 0 var(--s-1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+}

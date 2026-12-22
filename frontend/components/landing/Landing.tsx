@@ -12,6 +12,7 @@ import { SampleBoard } from './SampleBoard';
 import styles from './landing.module.css';
 import { toast } from '@/lib/toast-store';
 import { useT } from '@/components/i18n/LocaleProvider';
+import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
 
 const noNews = () => () => {};
 
@@ -42,7 +43,8 @@ export function Landing() {
     <div className={styles.page}>
       <header className={styles.top}>
         <span className={styles.wordmark}>Tickln</span>
-        <nav aria-label={t('landing.accountNav')} style={{ display: 'flex', gap: 8 }}>
+        <nav aria-label={t('landing.accountNav')} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <LanguageSwitch />
           <Link href="/sign-in" style={{ alignSelf: 'center', fontSize: 'var(--fs-sm)', color: 'var(--ink-2)', textDecoration: 'none', padding: '0 8px', minHeight: 'var(--target)', display: 'inline-flex', alignItems: 'center' }}>
             {t('auth.signIn')}
           </Link>

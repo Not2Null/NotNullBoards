@@ -15,6 +15,7 @@ import { useT } from '@/components/i18n/LocaleProvider';
 import type { Activity, Comment, Label, Member, Priority, Task } from '@/lib/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
 import { IconArchive, IconChevronLeft, IconClose, IconUndo } from '@/components/ui/icons';
 import { PRIORITY_ORDER } from './labels';
@@ -542,21 +543,18 @@ function TaskBody(p: BodyProps) {
           {labels.map((l) => {
             const on = task.labelIds.includes(l.id);
             return (
-              <button
+              <Chip
                 key={l.id}
-                type="button"
-                className={styles.labelChip}
-                aria-pressed={on}
+                colour={l.color}
+                pressed={on}
                 disabled={readOnly}
-                style={{ background: `var(--label-${l.color}-bg)`, color: `var(--label-${l.color}-fg)` }}
                 onClick={() => {
                   const next = on ? task.labelIds.filter((x) => x !== l.id) : [...task.labelIds, l.id];
                   void save({ labelIds: next }, 'labels');
                 }}
               >
-                {on ? '✓ ' : ''}
                 {l.name}
-              </button>
+              </Chip>
             );
           })}
         </div>

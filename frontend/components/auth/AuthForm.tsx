@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import styles from './auth.module.css';
 import { useT } from '@/components/i18n/LocaleProvider';
+import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
 
 /**
  * What is wrong with a field or with the whole form. Kept as what happened, not as a sentence, so that it is said
@@ -26,6 +27,7 @@ export function AuthShell({ title, lede, children, footer }: { title: string; le
         <Link href="/" className={styles.wordmark}>
           Tickln
         </Link>
+        <LanguageSwitch />
       </header>
       <main id="main" className={styles.center}>
         <div className={styles.card}>

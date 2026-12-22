@@ -13,6 +13,8 @@ type Props = {
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** Docked to the bottom edge at full width, for phones. Use <Sheet>. */
+  sheet?: boolean;
   /** Element to focus first. Defaults to the first focusable control. */
   initialFocus?: React.RefObject<HTMLElement | null>;
 };
@@ -21,7 +23,7 @@ type Props = {
  * Native modal dialog: the browser traps focus and inerts the page behind it. On close we hand
  * focus back to whatever opened the dialog, so keyboard users land where they were.
  */
-export function Dialog({ open, onClose, title, children, footer, wide, initialFocus }: Props) {
+export function Dialog({ open, onClose, title, children, footer, wide, sheet, initialFocus }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -57,7 +59,7 @@ export function Dialog({ open, onClose, title, children, footer, wide, initialFo
   return (
     <dialog
       ref={ref}
-      className={`${styles.dialog} ${wide ? styles.wide : ''}`}
+      className={`${styles.dialog} ${wide ? styles.wide : ''} ${sheet ? styles.sheet : ''}`}
       aria-labelledby={titleId}
       onClick={(e) => {
         // a click on the backdrop (outside the box) closes the dialog

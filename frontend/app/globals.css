@@ -246,6 +246,29 @@ a {
   }
 }
 
+/* Icons: 20px on touch. Those that point somewhere follow the writing direction. */
+@media (pointer: coarse) {
+  .icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+:root:dir(rtl) svg[data-mirror] {
+  transform: scaleX(-1);
+}
+
+/* Forced colours keep outlines and borders, not backgrounds: say what is chosen in another way. */
+@media (forced-colors: active) {
+  [aria-current='page'],
+  [aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
 /* Skip link: appears only when focused */
 .skip-link {
   position: fixed;
