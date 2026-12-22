@@ -43,6 +43,9 @@ export type TextField = 'title' | 'description';
 
 export type Outcome = { ok: true } | { ok: false; message: string };
 
+/** Where a task was before a move: the list and its neighbours there. */
+export type MovedFrom = { listId: string; afterId: string | null; beforeId: string | null };
+
 type BoardStatus = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
 
 export type BoardStore = BoardState & {
@@ -61,7 +64,14 @@ export type BoardStore = BoardState & {
   reset: () => void;
   reload: () => Promise<void>;
 
-  moveTask: (taskId: string, listId: string, afterId: string | null, isUndo?: boolean) => Promise<void>;
+  /**
+   * Moves a task, and offers to undo it when it changed lists, or always with `say: 'always'`.
+   * Resolves with false when the task could not be moved.
+   */
+  moveTask: (taskId: string, listId: string, afterId: string | null, say?: 'always') => Promise<boolean>;
+  /** Tasks that somebody else has just changed, for the short mark on their slips. */
+  marks: Record<string, true>;
+  setListFinished: (listId: string, finished: boolean) => Promise<void>;
   createTask: (listId: string, title: string) => Promise<Outcome>;
   /** `seen` is the task version from when the person began to type; without it, the version on the screen now. */
   saveTask: (taskId: string, patch: Partial<Task>, seen?: number) => Promise<SaveResult>;
@@ -109,6 +119,7 @@ export const boardStore = create<BoardStore>((set, get) => {
   let joinTimer: ReturnType<typeof setTimeout> | undefined;
   let inOrder = createInOrder();
   let detailTimers: Record<string, ReturnType<typeof setTimeout>> = {};
+  let markTimers: Record<string, ReturnType<typeof setTimeout>> = {};
   /** The read of a task's details that is running. News about the task makes its answer worthless. */
   let reading: Record<string, symbol> = {};
   /** Goes up with every reset, so that what another person started stays silent. */
@@ -202,9 +213,20 @@ export const boardStore = create<BoardStore>((set, get) => {
     }
   }
 
+  /** Marks a task for as long as `--dur-mark` says. Somebody else changed it. */
+  function mark(taskId: string) {
+    clearTimeout(markTimers[taskId]);
+    set({ marks: { ...get().marks, [taskId]: true } });
+    markTimers[taskId] = setTimeout(() => {
+      delete markTimers[taskId];
+      set({ marks: omit(get().marks, taskId) });
+    }, 900);
+  }
+
   function sideEffects(e: BoardEvent) {
     if (e.type !== 'task' && e.type !== 'comment' && e.type !== 'comment-removed') return;
     const taskId = e.type === 'task' ? e.task.id : e.type === 'comment' ? e.comment.taskId : e.taskId;
+    if (e.userId !== get().userId) mark(taskId);
     if (e.type === 'task') putInDetail(e.task);
     const d = get().detail[taskId];
     if (reading[taskId] || (d && e.type === 'task')) {
@@ -317,7 +339,56 @@ export const boardStore = create<BoardStore>((set, get) => {
     if (boardId && status === 'ready') void joinAndCatchUp(boardId);
   });
 
-  const nothing = { status: 'idle' as BoardStatus, loadError: null, live: false, userId: null, detail: {}, drafts: {} };
+  /** Puts a task where `listId` and `afterId` say. Answers with where it was, as the server saw it. */
+  async function move(taskId: string, listId: string, afterId: string | null): Promise<{ task: Task | undefined; from: MovedFrom }> {
+    const s = get();
+    const before = s.tasks[taskId]!;
+    // Only used when the answer gets lost: the server's `from` knows better, with what others did in between.
+    const here = tasksInList(s, before.listId);
+    const at = here.findIndex((t) => t.id === taskId);
+    const local: MovedFrom = { listId: before.listId, afterId: predecessorId(s, taskId), beforeId: here[at + 1]?.id ?? null };
+    const mutationId = newId();
+    const answer = await change(
+      { mutationId, change: withTask(taskId, { listId, position: positionAfter(s, listId, taskId, afterId) }) },
+      () =>
+        inOrder.run(taskId, async () => {
+          const seen = inOrder.versionFor(taskId, before.version);
+          const r = await api<{ task: Task; from?: MovedFrom }>(`/tasks/${taskId}/move`, { method: 'POST', body: { listId, afterId }, mutationId });
+          inOrder.saved(taskId, seen, r.task.version);
+          return r;
+        }),
+      (r) => learn(r.task),
+    );
+    return { task: answer?.task, from: answer?.from ?? local };
+  }
+
+  /** Takes a move back, if the task is still where that move put it. Says what happened either way. */
+  async function undoMove(boardId: string, title: string, from: MovedFrom, landed: Pick<Task, 'id' | 'listId' | 'position'>) {
+    const s = get();
+    const refused = (key: 'toast.undoGone' | 'toast.undoMoved' | 'toast.undoListGone') => void toast(tr(key, { title }), { tone: 'error', ttlMs: 7000 });
+    if (s.boardId !== boardId) return refused('toast.undoGone');
+    const task = s.tasks[landed.id];
+    if (!task) return refused('toast.undoGone');
+    if (task.listId !== landed.listId || task.position !== landed.position) return refused('toast.undoMoved');
+    if (!s.lists[from.listId]) return refused('toast.undoListGone');
+
+    // The task that stood before it may be gone by now: then before the one that stood after it, else at the end.
+    const there = tasksInList(s, from.listId).filter((t) => t.id !== task.id);
+    let after = from.afterId;
+    if (after && !there.some((t) => t.id === after)) {
+      const next = there.findIndex((t) => t.id === from.beforeId);
+      after = next >= 0 ? (there[next - 1]?.id ?? null) : (there.at(-1)?.id ?? null);
+    }
+    const mine = person;
+    try {
+      await move(task.id, from.listId, after);
+      if (mine === person) toast(tr('toast.undone', { title }));
+    } catch (err) {
+      if (mine === person) toast(tr('toast.undoFailed', { title, reason: describeError(err) }), { tone: 'error' });
+    }
+  }
+
+  const nothing = { status: 'idle' as BoardStatus, loadError: null, live: false, userId: null, detail: {}, drafts: {}, marks: {} };
 
   return {
     ...base,
@@ -334,7 +405,7 @@ export const boardStore = create<BoardStore>((set, get) => {
       queue = [];
       pending = [];
       startFrom(emptyBoard(boardId));
-      set({ ...base, userId, detail: {} });
+      set({ ...base, userId, detail: {}, marks: {} });
       await get().reload();
     },
 
@@ -351,6 +422,8 @@ export const boardStore = create<BoardStore>((set, get) => {
       person += 1;
       Object.values(detailTimers).forEach(clearTimeout);
       detailTimers = {};
+      Object.values(markTimers).forEach(clearTimeout);
+      markTimers = {};
       reading = {};
       queue = [];
       pending = [];
@@ -382,35 +455,39 @@ export const boardStore = create<BoardStore>((set, get) => {
 
     // ----- tasks -----
 
-    async moveTask(taskId, listId, afterId, isUndo = false) {
+    async moveTask(taskId, listId, afterId, say) {
       const s = get();
       const before = s.tasks[taskId];
-      if (!before) return;
-      const cameAfter = predecessorId(s, taskId);
+      if (!before) return false;
+      const { boardId } = s;
       const mine = person;
-      const mutationId = newId();
       try {
-        await change(
-          { mutationId, change: withTask(taskId, { listId, position: positionAfter(s, listId, taskId, afterId) }) },
-          () =>
-            inOrder.run(taskId, async () => {
-              const seen = inOrder.versionFor(taskId, before.version);
-              const answer = await api<{ task: Task }>(`/tasks/${taskId}/move`, { method: 'POST', body: { listId, afterId }, mutationId });
-              inOrder.saved(taskId, seen, answer.task.version);
-              return answer;
-            }),
-          (r) => learn(r.task),
-        );
-        // Moving inside a list is easy to put right by hand; a wrong list is easy to miss.
-        if (mine === person && !isUndo && listId !== before.listId) {
+        const r = await move(taskId, listId, afterId);
+        // Moving inside a list by hand is easy to put right; a wrong list is easy to miss.
+        if (mine === person && (say === 'always' || listId !== before.listId)) {
+          // Where the server put it; without its answer, where the screen has it.
+          const landed = r.task ?? get().tasks[taskId] ?? before;
           toast(tr('toast.moved', { title: before.title, list: s.lists[listId]?.name ?? tr('toast.anotherList') }), {
-            ttlMs: 6000,
-            action: { label: tr('common.undo'), run: () => get().moveTask(taskId, before.listId, cameAfter, true) },
+            ttlMs: 8000,
+            action: { label: tr('common.undo'), run: () => undoMove(boardId, before.title, r.from, landed) },
           });
         }
+        return true;
       } catch (err) {
         if (mine === person) toast(tr('toast.moveFailed', { title: before.title, reason: describeError(err) }), { tone: 'error' });
+        return false;
       }
+    },
+
+    async setListFinished(listId, finished) {
+      if (!get().lists[listId]) return;
+      const mine = person;
+      // Only one list of a board has the mark, so giving it to one takes it from the other.
+      const out = await patchList(listId, { finished }, (s) => ({
+        ...s,
+        lists: Object.fromEntries(Object.entries(s.lists).map(([id, l]) => [id, id === listId ? { ...l, finished } : finished && l.finished ? { ...l, finished: false } : l])),
+      }));
+      if (!out.ok && mine === person) toast(tr('toast.finishedFailed', { reason: out.message }), { tone: 'error' });
     },
 
     async createTask(listId, title) {

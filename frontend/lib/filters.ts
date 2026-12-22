@@ -61,7 +61,8 @@ function addDays(key: string, n: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-export function matches(t: Task, f: Filters, today: string): boolean {
+/** `finished`: the lists for finished work, whose tasks are never overdue. */
+export function matches(t: Task, f: Filters, today: string, finished?: ReadonlySet<string>): boolean {
   if (f.q.trim()) {
     const needle = f.q.trim().toLowerCase();
     const hay = `${t.title}\n${t.description}\n#${t.number}`.toLowerCase();
@@ -77,7 +78,7 @@ export function matches(t: Task, f: Filters, today: string): boolean {
       if (t.dueOn) return false;
       break;
     case 'overdue':
-      if (!t.dueOn || t.dueOn >= today) return false;
+      if (!t.dueOn || t.dueOn >= today || finished?.has(t.listId)) return false;
       break;
     case 'today':
       if (t.dueOn !== today) return false;
