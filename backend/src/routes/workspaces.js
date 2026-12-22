@@ -17,7 +17,7 @@ const MEMBER = "SELECT m.*, u.name, u.color FROM tickln.members m JOIN tickln.us
 
 export function workspaceRoutes({ db, command }) {
   const router = Router();
-  const changed = (w) => w.after.push((live) => live.workspaceChanged(w.workspace.id));
+  const changed = (w) => w.news.push({ type: "workspace", id: w.workspace.id });
 
   router.get("/invites/:token", async (req, res) => {
     const invite = await findInvite((sql, params) => db.query(sql, params), req.params.token);
@@ -37,7 +37,7 @@ export function workspaceRoutes({ db, command }) {
     const workspace = (await w.q("INSERT INTO tickln.workspaces (name, expires_at) VALUES ($1, $2) RETURNING *", [
       input.name, w.user.expires_at])).rows[0];
     await w.q("INSERT INTO tickln.members (workspace_id, user_id, role) VALUES ($1, $2, 'owner')", [workspace.id, w.user.id]);
-    w.after.push((live) => live.memberAdded(workspace.id, w.user.id));
+    w.news.push({ type: "joined", workspaceId: workspace.id, userId: w.user.id });
     return { workspace: toWorkspace(workspace), ...(input.boardName && (await createBoard(w.q, workspace.id, input.boardName, input.lists))) };
   }));
 
@@ -74,7 +74,7 @@ export function workspaceRoutes({ db, command }) {
   router.delete("/workspaces/:id", command(inWorkspace("owner"), async (w) => {
     const boards = await lockBoards(w);
     await w.q("DELETE FROM tickln.workspaces WHERE id = $1", [w.workspace.id]);
-    w.after.push((live) => live.workspaceDeleted(w.workspace.id, boards));
+    w.news.push({ type: "deleted", workspaceId: w.workspace.id, boardIds: boards });
   }));
 
   router.patch("/workspaces/:id/members/:userId", command(inWorkspace("admin"), async (w) => {
@@ -115,7 +115,7 @@ export function workspaceRoutes({ db, command }) {
     // Somebody who was removed must not come back with a link they still have.
     await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND ($2 OR created_by = $3)", [w.workspace.id, !leaving, target.user_id]);
     await w.q("DELETE FROM tickln.members WHERE workspace_id = $1 AND user_id = $2", [w.workspace.id, target.user_id]);
-    w.after.push((live) => live.memberRemoved(w.workspace.id, target.user_id, boards));
+    w.news.push({ type: "left", workspaceId: w.workspace.id, userId: target.user_id, boardIds: boards });
     changed(w);
   }));
 
@@ -165,7 +165,7 @@ export function workspaceRoutes({ db, command }) {
     if (rows.length) {
       // A sample person lives at least as long as every sample workspace they are in.
       if (w.user.demo) await w.q("UPDATE tickln.users SET expires_at = greatest(expires_at, $2) WHERE id = $1", [w.user.id, end]);
-      w.after.push((live) => live.memberAdded(workspaceId, w.user.id), (live) => live.workspaceChanged(workspaceId));
+      w.news.push({ type: "joined", workspaceId, userId: w.user.id }, { type: "workspace", id: workspaceId });
     }
     return { workspaceId, boardId: w.invite.open_board };
   }));

@@ -8,8 +8,8 @@ const RETRY = new Set(["40001", "40P01"]); // serialization failure, deadlock
  *   query(sql, params) -> { rows }, exec(script), tx(async (q) => ...), snapshot(async (q) => ...), close()
  * Inside a transaction use only the `q` it hands you.
  */
-export async function openDb({ databaseUrl, pgliteDir }) {
-  return databaseUrl ? openPostgres(databaseUrl) : openPglite(pgliteDir);
+export async function openDb({ databaseUrl, directUrl, pgliteDir }) {
+  return databaseUrl ? openPostgres(databaseUrl, directUrl || databaseUrl) : openPglite(pgliteDir);
 }
 
 function withRetry(run) {
@@ -26,7 +26,7 @@ function withRetry(run) {
 
 const READ_ONLY = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY";
 
-async function openPostgres(connectionString) {
+async function openPostgres(connectionString, directUrl) {
   const { default: pg } = await import("pg");
   const pool = new pg.Pool({ connectionString, max: 10, connectionTimeoutMillis: 10_000, query_timeout: 15_000 });
   // An idle connection can drop at any time. Without a listener that ends the process.
@@ -54,6 +54,7 @@ async function openPostgres(connectionString) {
   });
   return {
     kind: "postgres",
+    directUrl,
     query: (sql, params) => pool.query(sql, params),
     tx,
     snapshot: (fn) => tx(async (q) => (await q(READ_ONLY), fn(q))),

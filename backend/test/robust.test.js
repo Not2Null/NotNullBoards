@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -54,6 +54,7 @@ test("input: every problem is named, nothing breaks the server", async (ctx) => 
   assert.equal(headers.get("x-powered-by"), null);
   assert.equal(headers.get("x-content-type-options"), "nosniff");
   assert.equal(headers.get("cache-control"), "no-store");
+  assert.equal(headers.get("keep-alive"), "timeout=75", "proxies close idle connections first, never this server");
   assert.match(headers.get("content-security-policy"), /default-src 'none'/);
 });
 
@@ -250,8 +251,9 @@ test("a local database survives a restart and refuses a second process", async (
   const dir = await mkdtemp(path.join(tmpdir(), "tickln-"));
   ctx.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const options = { databaseUrl: null, pgliteDir: path.join(dir, "db") };
+  const files = (await readdir(new URL("../migrations", import.meta.url))).sort();
   let db = await openDb(options);
-  assert.equal((await migrate(db)).length, 5);
+  assert.deepEqual(await migrate(db), files);
   await db.close();
   db = await openDb(options);
   assert.deepEqual(await migrate(db), []);

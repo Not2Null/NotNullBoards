@@ -3,6 +3,7 @@ import { Router } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { createDemo } from "../demo.js";
 import { ApiError, invalid } from "../errors.js";
+import { RateLimitStore } from "../rate-limits.js";
 import { clearCookie, requireSession, startSession, toUser } from "../session.js";
 import { anyPassword, COLORS, email, hexColor, newPassword, parse, text } from "../validate.js";
 
@@ -10,21 +11,21 @@ const MINUTE = 60_000;
 
 export function accountRoutes({ db, live, config, command }) {
   const router = Router();
-  const limit = (max, windowMs, options = {}) => rateLimit({
-    windowMs, limit: max, standardHeaders: "draft-7", legacyHeaders: false, validate: { xForwardedForHeader: false },
+  const limit = (name, max, windowMs, options = {}) => rateLimit({
+    windowMs, limit: max, standardHeaders: "draft-7", legacyHeaders: false, validate: { xForwardedForHeader: false }, store: new RateLimitStore(db, name),
     handler: (req, res, next) => next(new ApiError("TOO_MANY_TRIES", { seconds: Math.max(1, Math.ceil((req.rateLimit.resetTime - Date.now()) / 1000)) })),
     ...options,
   });
   const { limits } = config;
   // Counted per address and account, so that nobody can lock another person out.
-  const perAccount = limit(limits.login, 15 * MINUTE, {
+  const perAccount = limit("account", limits.login, 15 * MINUTE, {
     skipSuccessfulRequests: true,
     keyGenerator: (req) => `${ipKeyGenerator(req.ip)} ${String(req.body?.email).trim().toLowerCase().slice(0, 254)}`,
   });
-  const perPerson = limit(limits.login, 15 * MINUTE, { skipSuccessfulRequests: true, keyGenerator: (req) => req.session.user.id });
+  const perPerson = limit("person", limits.login, 15 * MINUTE, { skipSuccessfulRequests: true, keyGenerator: (req) => req.session.user.id });
   const noOne = bcrypt.hashSync("nobody has this password", config.bcryptCost);
 
-  router.post("/auth/register", limit(limits.register, 60 * MINUTE), async (req, res) => {
+  router.post("/auth/register", limit("register", limits.register, 60 * MINUTE), async (req, res) => {
     const input = parse(req.body, { name: text("Name", 80), email, password: newPassword });
     const hash = await bcrypt.hash(input.password, config.bcryptCost);
     const user = await db.tx(async (q) => {
@@ -36,37 +37,37 @@ export function accountRoutes({ db, live, config, command }) {
       await startSession(q, config, req, res, rows[0].id);
       return rows[0];
     });
-    if (req.session) live.endSessions([req.session.hash]);
+    if (req.session) await live.tell([{ type: "sessions", hashes: [req.session.hash] }]);
     res.json({ user: toUser(user) });
   });
 
-  router.post("/auth/login", limit(limits.address, 15 * MINUTE), perAccount, async (req, res) => {
+  router.post("/auth/login", limit("address", limits.address, 15 * MINUTE), perAccount, async (req, res) => {
     const input = parse(req.body, { email: (v) => text("Email", 254)(v).toLowerCase(), password: anyPassword });
     const user = (await db.query("SELECT * FROM tickln.users WHERE email = $1", [input.email])).rows[0];
     // Compare even without an account, so that the time taken doesn't tell which emails exist.
     const ok = await bcrypt.compare(input.password, user?.password_hash ?? noOne);
     if (!ok || !user?.password_hash) throw new ApiError("BAD_CREDENTIALS");
     await db.tx((q) => startSession(q, config, req, res, user.id));
-    if (req.session) live.endSessions([req.session.hash]);
+    if (req.session) await live.tell([{ type: "sessions", hashes: [req.session.hash] }]);
     res.json({ user: toUser(user) });
   });
 
   router.post("/auth/logout", async (req, res) => {
     if (req.session) {
       await db.query("DELETE FROM tickln.sessions WHERE token_hash = $1", [req.session.hash]);
-      live.endSessions([req.session.hash]);
+      await live.tell([{ type: "sessions", hashes: [req.session.hash] }]);
     }
     clearCookie(config, res);
     res.status(204).end();
   });
 
-  router.post("/demo", limit(limits.demo, 60 * MINUTE), async (req, res) => {
+  router.post("/demo", limit("demo", limits.demo, 60 * MINUTE), async (req, res) => {
     const demo = await db.tx(async (q) => {
       const made = await createDemo(q, config);
       await startSession(q, config, req, res, made.user.id, config.demoMs);
       return made;
     });
-    if (req.session) live.endSessions([req.session.hash]);
+    if (req.session) await live.tell([{ type: "sessions", hashes: [req.session.hash] }]);
     res.json({ user: toUser(demo.user), workspaceId: demo.workspaceId, boardId: demo.boardId });
   });
 
@@ -85,7 +86,7 @@ export function accountRoutes({ db, live, config, command }) {
       "UPDATE tickln.users SET name = coalesce($2, name), color = coalesce($3, color) WHERE id = $1 RETURNING *",
       [w.user.id, input.name ?? null, input.color ?? null])).rows[0];
     const { rows } = await w.q("SELECT workspace_id FROM tickln.members WHERE user_id = $1", [w.user.id]);
-    w.after.push((l) => rows.forEach((r) => l.workspaceChanged(r.workspace_id)));
+    w.news.push(...rows.map((r) => ({ type: "workspace", id: r.workspace_id })));
     return { user: toUser(user) };
   }));
 
@@ -97,7 +98,7 @@ export function accountRoutes({ db, live, config, command }) {
     await w.q("UPDATE tickln.users SET password_hash = $2 WHERE id = $1", [w.user.id, await bcrypt.hash(input.next, config.bcryptCost)]);
     const { rows } = await w.q("DELETE FROM tickln.sessions WHERE user_id = $1 AND token_hash <> $2 RETURNING token_hash", [
       w.user.id, w.req.session.hash]);
-    w.after.push((l) => l.endSessions(rows.map((r) => r.token_hash)));
+    w.news.push({ type: "sessions", hashes: rows.map((r) => r.token_hash) });
   }, { secret: true }));
 
   return router;

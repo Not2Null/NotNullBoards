@@ -56,7 +56,7 @@ export function boardRoutes({ db, command }) {
     if (next.name !== w.board.name || next.archived !== w.board.archived) {
       await w.q("UPDATE tickln.boards SET name = $2, archived = $3 WHERE id = $1", [next.id, next.name, next.archived]);
       await addEvent(w, next.id, "board", { board: toBoard(next) });
-      w.after.push((live) => live.workspaceChanged(next.workspace_id));
+      w.news.push({ type: "workspace", id: next.workspace_id });
     }
     return { board: toBoard(next) };
   }));

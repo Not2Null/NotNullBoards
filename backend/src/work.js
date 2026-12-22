@@ -53,7 +53,7 @@ export function commands({ db, live }) {
       .update(JSON.stringify([req.method, req.path, secret ? null : (req.body ?? null)])).digest("hex");
 
     const work = await db.tx(async (q) => {
-      const w = { q, req, user: req.session.user, body: req.body, mutationId: id, firstSeq: new Map(), unread: new Set(), after: [] };
+      const w = { q, req, user: req.session.user, body: req.body, mutationId: id, firstSeq: new Map(), unread: new Set(), news: [] };
       const stored = async () => {
         const row = (await q("SELECT * FROM tickln.mutations WHERE user_id = $1 AND id = $2", [w.user.id, id])).rows[0];
         if (row && row.fingerprint !== fingerprint) throw new ApiError("MUTATION_REUSED");
@@ -73,21 +73,20 @@ export function commands({ db, live }) {
         await q("UPDATE tickln.mutations SET status = $3, body = $4 WHERE user_id = $1 AND id = $2", [
           w.user.id, id, w.answer ? 200 : 204, w.answer ? JSON.stringify(w.answer) : null]);
       }
+      await live.announce(q, messagesOf(w)); // other processes hear of it with the commit
       return w;
     });
 
     if (work.answer) res.json(work.answer);
     else res.status(204).end();
     // The change is saved. A problem while telling others must not turn into an error for this client.
-    try {
-      for (const tell of work.after) await tell(live);
-      for (const [boardId, seq] of work.firstSeq) await live.publish(boardId, seq);
-      await live.tellUnread(work.unread);
-    } catch (err) {
-      console.error("Live update failed, clients will catch up:", err);
-    }
+    await live.deliver(messagesOf(work));
   };
 }
+
+/** Everything a change has to tell, as messages for deliver in live.js. */
+export const messagesOf = ({ news = [], firstSeq, unread }) => [
+  ...news, ...[...firstSeq].map(([id, seq]) => ({ type: "board", id, seq })), ...(unread?.size ? [{ type: "unread", userIds: [...unread] }] : [])];
 
 /** Opens the workspace in `/workspaces/:id/...` for a change. */
 export const inWorkspace = (needed) => async (w) => {

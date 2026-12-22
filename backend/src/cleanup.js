@@ -6,14 +6,16 @@ export async function cleanUp({ db, live }) {
     for (const { id } of rows) {
       const boards = await q("SELECT id FROM tickln.boards WHERE workspace_id = $1 ORDER BY id FOR UPDATE", [id]);
       await q("DELETE FROM tickln.workspaces WHERE id = $1", [id]);
-      workspaces.push({ id, boards: boards.rows.map((b) => b.id) });
+      workspaces.push({ type: "deleted", workspaceId: id, boardIds: boards.rows.map((b) => b.id) });
     }
+    await live.announce(q, workspaces);
     return workspaces;
   });
-  for (const { id, boards } of gone) await live.workspaceDeleted(id, boards);
+  await live.deliver(gone);
   await db.query("DELETE FROM tickln.users WHERE demo AND expires_at <= now()");
   await db.query("DELETE FROM tickln.sessions WHERE expires_at <= now()");
   await db.query("DELETE FROM tickln.invites WHERE expires_at <= now()");
+  await db.query("DELETE FROM tickln.rate_limits WHERE resets_at <= now()");
   await db.query("DELETE FROM tickln.mutations WHERE created_at < now() - interval '2 days'");
   await db.query("DELETE FROM tickln.events WHERE created_at < now() - interval '7 days'");
   live.endExpired();

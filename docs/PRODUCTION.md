@@ -37,6 +37,12 @@ The details are in [EXPERIENCE.md](EXPERIENCE.md).
 | Release | Dockerfiles without root, compose file, GitHub Actions: types, lint, all suites on both databases, browser suite, audit, image build. Docker isn't on this computer, so images are proven only in CI | Green run |
 | Load | 200 people on 20 boards, p50/p95/p99 from click to the other screen | Numbers with the machine |
 
+### State
+
+| Step | State | Where it is tested |
+|---|---|---|
+| Several processes | Done | `backend/test/processes.test.js`: two real processes on one PostgreSQL. A move on one is seen on the other, tries are counted together, `LISTEN` is cut while things happen, a process is killed and its people move over through a balancer without sticky sessions |
+
 ## Not done, on purpose
 
 File uploads (paid storage and scanning), billing, calendar sync, editing or reading without a connection (a cached board could show up for the next person), single sign-on.

@@ -25,7 +25,9 @@ export async function startServer(config) {
 
     const isAllowedOrigin = (origin) => config.origins.includes(origin) || (!config.production && LOCAL.test(origin));
     httpServer = createServer(app);
-    live = createLive({ httpServer, db, isAllowedOrigin });
+    // Longer than any proxy keeps an idle connection. With Node's five seconds a proxy may send a request into one that is just closing.
+    httpServer.keepAliveTimeout = 75_000;
+    live = createLive({ httpServer, db, isAllowedOrigin, heartbeatMs: config.heartbeatMs });
     const command = commands({ db, live });
     const deps = { db, live, config, command };
 
@@ -59,12 +61,14 @@ export async function startServer(config) {
     });
 
     const sweep = () => cleanUp({ db, live }).catch((err) => console.error("Clean-up failed, trying again later:", err));
+    await live.start();
     await sweep();
     timer = setInterval(sweep, 10 * 60_000);
 
     await new Promise((resolve, reject) => httpServer.once("error", reject).listen(config.port, resolve));
   } catch (err) {
     clearInterval(timer);
+    await live?.close().catch(() => {});
     await db.close();
     throw err;
   }

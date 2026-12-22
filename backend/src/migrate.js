@@ -1,9 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { getTask, toList } from "./board-data.js";
+import { announce } from "./bus.js";
 import { loadConfig } from "./config.js";
 import { openDb } from "./db.js";
-import { addEvent } from "./work.js";
+import { addEvent, messagesOf } from "./work.js";
 
 const DIR = new URL("../migrations/", import.meta.url);
 
@@ -44,6 +45,7 @@ export async function copyOldData(db) {
       const list = !task && (await q("SELECT l.*, (SELECT t.created_by FROM tickln.tasks t WHERE t.list_id = l.id LIMIT 1) AS owner FROM tickln.lists l WHERE l.id = $1", [id])).rows[0];
       const w = { q, mutationId: null, user: { id: list ? list.owner : task.createdBy }, firstSeq: new Map() };
       await addEvent(w, list ? list.board_id : task.boardId, made, list ? { list: toList(list) } : { task });
+      await announce(db, q, null, messagesOf(w)); // servers that are running show it at once
     }
   });
 }

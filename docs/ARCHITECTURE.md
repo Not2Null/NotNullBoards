@@ -1,7 +1,7 @@
 # Architecture of the API
 
-One Node process serves HTTP and Socket.IO. Express handles requests, PostgreSQL holds everything that matters,
-and the process keeps only rate-limit counters and open sockets in memory.
+A Node process serves HTTP and Socket.IO. Express handles requests, PostgreSQL holds everything that matters, and a process keeps
+only its open sockets in memory. [Several processes](#several-processes) can share one PostgreSQL; with PGlite there is one.
 
 ```
 browser ── /api ────────► Express ──► one transaction ──► PostgreSQL or PGlite
@@ -18,7 +18,9 @@ browser ── /api ────────► Express ──► one transactio
 | `src/routes/` | The endpoints. `mine.js` has what belongs to one person across workspaces |
 | `src/errors.js`, `src/validate.js` | The one list of errors with their stable reasons, and the rules for fields |
 | `src/updates.js` | Mentions and updates: who gets one, reading them, counting the unread |
-| `src/live.js` | Rooms, presence, sending events |
+| `src/live.js` | Rooms, presence, sending events, catching up |
+| `src/bus.js` | Messages between processes: `LISTEN`, `NOTIFY` and noticing a dead line |
+| `src/rate-limits.js` | Counts tries in the database |
 | `src/demo.js`, `src/cleanup.js` | Sample workspaces, and deleting what has run out (every ten minutes) |
 
 ## How a change works
@@ -27,7 +29,7 @@ browser ── /api ────────► Express ──► one transactio
 2. A transaction locks the board row and then reads the caller's role. Changes to one board run one after the other; different boards don't wait for each other.
 3. The mutation id is stored in the same transaction. A copy that arrives meanwhile waits, then gets the stored answer.
 4. The change is made, the task version goes up, and the event gets the board's next `seq`. If anything fails, all of it is undone, so `seq` has no gaps.
-5. After the commit the process reads the events that weren't sent yet and sends them in order.
+5. After the commit every process reads the events it hasn't sent yet and sends them in order.
 
 An update for a person ("assigned", "mentioned", "commented") is written in step 4, in the same transaction. After the commit the process counts
 the person's unread updates and sends the number to all their sockets, one count after the other, so the last number sent is the newest.
@@ -45,6 +47,22 @@ so `updates` finds its workspace through the task and the board. Removing a memb
 a change that comes later doesn't find the member any more.
 
 **Roles.** They are read from the database for every request and every room join, never from the session. A stranger gets `404`, the same as for something that doesn't exist.
+
+## Several processes
+
+A change that has something to tell writes messages: `{type: "board", id, seq}`, `workspace`, `joined`, `left`, `deleted`, `unread`, `sessions`, `presence`.
+They are announced with `NOTIFY` inside the same transaction, so PostgreSQL hands them out after the commit, in the order of the commits, or never.
+They carry ids only. Each process, also the one that made the change, does what they say to its own sockets; for a board it reads the rows after the last `seq` it sent.
+
+- **`LISTEN` has a connection of its own.** It can't go through a transaction pooler: set `DATABASE_URL_DIRECT` when `DATABASE_URL` does.
+  Each process sends itself a message every ten seconds. If it doesn't hear it, the log says so and it connects again.
+- **After a break** what was announced is gone. The process then compares its sockets with the database: missing events by `seq`, ended sessions, lost memberships, presence and unread numbers.
+- **Presence.** Each process writes who looks at a board there (`tickln.presence`) and renews its row in `tickln.processes` every ten seconds.
+  After thirty seconds without that, the others clear its people away. A process that stops in order removes itself.
+- **Rate limits** are counted in `tickln.rate_limits`, under a hash instead of the address or email. If the database can't be reached, signing in isn't possible anyway.
+- `NOTIFY` makes commits that announce something wait for each other for a moment. That is no limit at the size this is made for ([numbers](PRODUCTION.md)).
+
+`test/processes.test.js` starts two real processes on one PostgreSQL and moves, cuts and kills.
 
 ## Data
 
@@ -85,7 +103,7 @@ Settings are listed in `backend/.env.example`. Without any, the server uses port
 
 - **Updates in many workspaces.** The number of unread updates is counted each time, not stored. With 320,000 updates and 150,000 tasks a request took about 30 ms.
 - **Removing a member** writes one event for each task they were assigned to. With very many tasks this takes a moment, and the boards wait.
-- **One process.** Events, presence and rate limits are not shared between processes. Two or more would need a Socket.IO adapter and a shared counter.
+
 - **Visitor addresses.** See [below](#visitor-addresses).
 - **Email.** Addresses aren't verified and there is no password reset, because the app sends no email.
 - **Invitation links** are stored readable in the database, unlike session tokens.
