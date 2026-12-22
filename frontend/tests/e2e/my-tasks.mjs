@@ -4,8 +4,8 @@ import { BASE, call, check, makeAll, openPage, playwright, report, shot } from '
 
 const pw = await playwright();
 const results = [];
-// Fourteen hours ahead of UTC: for most of the day “today” here is another date than the server's.
-const me = await openPage(pw, { timezoneId: 'Pacific/Kiritimati' });
+// A place where “today” is another date than in UTC at the hour the test runs: fourteen hours ahead, or eleven behind.
+const me = await openPage(pw, { timezoneId: new Date().getUTCHours() >= 10 ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago' });
 const P = me.page;
 
 const a = await makeAll(P, ['Send the invoice', 'Call the printer', 'Plan the offsite', 'Tidy the archive', 'Already shipped', 'Somebody else']);
