@@ -1,0 +1,23 @@
+/**
+ * The browser always talks to its own origin: /api and /socket.io.
+ * In development those are proxied to the API on port 4000. Set TICKLN_API_ORIGIN to point elsewhere
+ * (for example a staging API behind the same host).
+ */
+const apiOrigin = process.env.TICKLN_API_ORIGIN || 'http://localhost:4000';
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
+  // Socket.IO requests /socket.io/?EIO=4 with a trailing slash; don't redirect it away.
+  skipTrailingSlashRedirect: true,
+  async rewrites() {
+    return [
+      { source: '/api/:path*', destination: `${apiOrigin}/api/:path*` },
+      { source: '/socket.io', destination: `${apiOrigin}/socket.io` },
+      { source: '/socket.io/:path*', destination: `${apiOrigin}/socket.io/:path*` },
+    ];
+  },
+};
+
+export default nextConfig;

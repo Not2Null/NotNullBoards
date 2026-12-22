@@ -1,0 +1,24 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# env files: never commit values; copy .env.example for local settings
+.env
+.env*.local
+.env.development
+.env.production
+
+# tests
+/test-results/
+/playwright-report/
+tests/e2e/screenshots/
+tests/e2e/.run/
+
+# misc
+.DS_Store
+*.tsbuildinfo
+npm-debug.log*
