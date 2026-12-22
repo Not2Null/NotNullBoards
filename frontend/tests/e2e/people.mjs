@@ -80,7 +80,8 @@ try {
   // Signing in leads back to the same address, which the new person may not open.
   await page.getByText('you may no longer have access', { exact: false }).waitFor();
   await page.waitForTimeout(500);
-  check(results, 'the next person doesn’t see the last person’s board', (await page.getByText('Secret plan').count()) === 0 && (await page.getByText('Workspace 1', { exact: true }).count()) === 0);
+  const seen = [await page.getByText('Secret plan').count(), await page.getByText('Workspace 1', { exact: true }).count()];
+  check(results, 'the next person doesn’t see the last person’s board', seen.join() === '0,0', `their task: ${seen[0]}, their workspace: ${seen[1]}`);
   await call(page, 'POST', '/auth/logout');
 
   // Signing in stays on this site.

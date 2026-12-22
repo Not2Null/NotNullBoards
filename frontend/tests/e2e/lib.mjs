@@ -75,8 +75,8 @@ export async function call(page, method, path, body) {
 let made = 0;
 /** Registers a new person on the page and gives them a workspace, a board and a list with tasks. Opens nothing. */
 export async function makeAll(page, titles = ['Water the plants']) {
+  const n = ++made; // before anything that waits, so that people made at the same time are numbered in the order of the calls
   await page.goto('/sign-in');
-  const n = ++made;
   const email = `qa-${process.pid}-${Date.now().toString(36)}-${n}@example.com`;
   await call(page, 'POST', '/auth/register', { name: `Person ${n}`, email, password: 'correct horse 42' });
   const ws = (await call(page, 'POST', '/workspaces', { name: `Workspace ${n}` })).workspace.id;
