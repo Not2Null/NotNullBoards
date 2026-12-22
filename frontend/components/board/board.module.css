@@ -499,17 +499,6 @@
   }
 }
 
-/* Under a finger the switch and the shortest choices are a full target each way. */
-@media (pointer: coarse) {
-  .view {
-    min-height: var(--target);
-    min-width: var(--target);
-  }
-  .choices > * {
-    min-width: var(--target);
-  }
-}
-
 /* A narrower window: the words that can go, go. */
 @media (min-width: 720px) and (max-width: 1100px) {
   .liveWord,
@@ -541,6 +530,24 @@
   .names .ws,
   .names .sep {
     display: none;
+  }
+}
+
+/* Under a finger the switch and the shortest choices are a full target each way. */
+@media (pointer: coarse) {
+  .view {
+    min-height: var(--target);
+    min-width: var(--target);
+  }
+  .choices > * {
+    min-width: var(--target);
+    justify-content: center;
+  }
+  .chips button {
+    min-height: var(--target);
+  }
+  .ws {
+    padding-block: calc((var(--target) - var(--lh-sm)) / 2);
   }
 }
 

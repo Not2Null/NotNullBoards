@@ -170,6 +170,17 @@
     display: block;
     padding-block: calc((var(--target) - var(--lh-base)) / 2);
   }
+  .sortBtn {
+    min-width: var(--target);
+  }
+  /* The title's own padding is the row's air. */
+  .table td {
+    padding-block: 0;
+  }
+  .rows li {
+    padding-block: 0 var(--s-2);
+    gap: 0;
+  }
 }
 
 /* The archive: the same rows, with the way back at the end of each. */
