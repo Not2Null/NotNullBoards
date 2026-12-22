@@ -1,3 +1,5 @@
+import { log } from "./log.js";
+
 /**
  * Every error a client can get: reason -> [status, code, English text].
  * The reason never changes its meaning, so that a client can translate it. {names} in the text are sent as values.
@@ -143,11 +145,11 @@ const answer = (err, status = err.status) => ({
   status, body: { error: { code: err.code, message: err.message, reason: err.reason, values: err.values, ...err.extra } } });
 
 /** Turns anything that was thrown into an answer without internals. */
-export function toAnswer(err) {
+export function toAnswer(err, id) {
   if (err instanceof ApiError) return answer(err);
   if (err?.type === "entity.too.large") return answer(new ApiError("TOO_LARGE"));
   if (err?.type === "entity.parse.failed") return answer(new ApiError("BAD_JSON"));
   if (err instanceof URIError || (err?.status >= 400 && err?.status < 500)) return answer(new ApiError("BAD_REQUEST"), err.status ?? 400);
-  console.error("Request failed:", err);
+  log.error("Request failed", err, { id });
   return answer(new ApiError(isConnectionError(err) ? "UNAVAILABLE" : "INTERNAL"));
 }

@@ -13,8 +13,10 @@ export class ApiError extends Error {
   /** What is wrong with each field of a refused request. */
   readonly problems: Record<string, FieldProblem> | undefined;
   readonly current: unknown;
+  /** Names this request in the log of the server. */
+  readonly requestId: string | null;
 
-  constructor(status: number, body: ApiErrorBody | null) {
+  constructor(status: number, body: ApiErrorBody | null, requestId: string | null = null) {
     const err = body?.error;
     super(err?.message ?? `Request failed (${status})`);
     this.name = 'ApiError';
@@ -24,6 +26,7 @@ export class ApiError extends Error {
     this.values = err?.values ?? {};
     this.problems = err?.problems;
     this.current = err?.current;
+    this.requestId = requestId;
   }
 }
 
@@ -92,7 +95,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
       if (res.ok || res.status >= 500) throw new NetworkError(method !== 'GET');
     }
   }
-  if (!res.ok) throw new ApiError(res.status, data as ApiErrorBody | null);
+  if (!res.ok) throw new ApiError(res.status, data as ApiErrorBody | null, res.headers.get('X-Request-Id'));
   return data as T;
 }
 
@@ -142,5 +145,7 @@ export function describeError(err: unknown): string {
   if (!(err instanceof ApiError)) return t('error.unknown');
   const first = err.code === 'VALIDATION' ? Object.values(err.problems ?? {})[0] : undefined;
   if (first) return sayProblem(first);
-  return translateKnown(locale, `error.${err.reason}`, err.values) ?? translateKnown(locale, `error.${err.code}`, err.values) ?? t('error.unknown');
+  const words = translateKnown(locale, `error.${err.reason}`, err.values) ?? translateKnown(locale, `error.${err.code}`, err.values) ?? t('error.unknown');
+  // When the server is at fault, whoever runs it finds the cause with this number. Otherwise it would only be noise.
+  return err.status >= 500 && err.requestId ? t('error.withId', { message: words, id: err.requestId }) : words;
 }

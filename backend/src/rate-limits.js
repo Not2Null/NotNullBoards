@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import { ApiError } from "./errors.js";
+import { log } from "./log.js";
 
 export const MINUTE = 60_000;
 
@@ -37,7 +38,7 @@ export class RateLimitStore {
   /** Runs after the answer has gone out, where an error could reach nobody. */
   async decrement(key) {
     await this.db.query("UPDATE tickln.rate_limits SET hits = greatest(hits - 1, 0) WHERE key = $1", [this.key(key)])
-      .catch((err) => console.error("A successful try stays counted:", err.message));
+      .catch((err) => log.error("A successful try stays counted", err));
   }
   async resetKey(key) {
     await this.db.query("DELETE FROM tickln.rate_limits WHERE key = $1", [this.key(key)]);

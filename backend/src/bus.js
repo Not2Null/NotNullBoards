@@ -1,3 +1,5 @@
+import { log } from "./log.js";
+
 /**
  * Messages between API processes that share one PostgreSQL, over LISTEN/NOTIFY.
  * A message is announced inside the transaction it belongs to: PostgreSQL delivers it after the commit, in the order of
@@ -39,7 +41,7 @@ export function listen({ db, from, onMessage, onBack, pingMs }) {
     const lost = (err) => {
       if (client !== mine) return;
       client = null;
-      if (!closed) console.error("The LISTEN connection is lost, connecting again:", err?.message ?? "closed");
+      if (!closed) log.error("The LISTEN connection is lost, connecting again", err);
       again();
     };
     mine.on("error", lost).on("end", lost);
@@ -61,7 +63,7 @@ export function listen({ db, from, onMessage, onBack, pingMs }) {
     clearTimeout(retry);
     wait = Math.min(5000, wait * 2 || 250);
     retry = setTimeout(() => connect().then(onBack, (err) => {
-      console.error("The LISTEN connection can't be opened, trying again:", err.message);
+      log.error("The LISTEN connection can't be opened, trying again", err);
       again();
     }), wait * (0.5 + Math.random() / 2));
   }
@@ -71,7 +73,7 @@ export function listen({ db, from, onMessage, onBack, pingMs }) {
     const asked = client;
     if (!asked) return;
     if (!heard) {
-      console.error("The LISTEN connection hears nothing. It needs a direct connection to PostgreSQL, not a transaction pooler: set DATABASE_URL_DIRECT.");
+      log.error("The LISTEN connection hears nothing. It needs a direct connection to PostgreSQL, not a transaction pooler: set DATABASE_URL_DIRECT.");
       client = null;
       asked.end().catch(() => {});
       return again();

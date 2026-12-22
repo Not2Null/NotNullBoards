@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Server } from "socket.io";
 import { announce, listen } from "./bus.js";
 import { ApiError } from "./errors.js";
+import { log } from "./log.js";
 import { findSession } from "./session.js";
 import { countUnread } from "./updates.js";
 import { boardAccess } from "./work.js";
@@ -18,7 +19,7 @@ function inTurn(job) {
   const start = (key) => {
     const turn = { next: null };
     turns.set(key, turn);
-    turn.now = job(key).catch((err) => console.error("Presence failed:", err)).then(() => {
+    turn.now = job(key).catch((err) => log.error("Presence failed", err)).then(() => {
       if (!turn.next) turns.delete(key); // returns nothing: a returned promise would be waited for, and the next turn waits for this one
     });
     return turn.now;
@@ -59,7 +60,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
 
   function onBack() {
     breaks += 1;
-    catchUp().catch((err) => console.error("Catching up failed:", err));
+    catchUp().catch((err) => log.error("Catching up failed", err));
   }
 
   io.use(async (socket, next) => {
@@ -69,7 +70,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
       socket.data = { userId: session.user.id, hash: session.hash, expiresAt: +session.expiresAt };
       next();
     } catch (err) {
-      console.error("Socket sign-in failed:", err);
+      log.error("Socket sign-in failed", err);
       next(new Error("UNAVAILABLE"));
     }
   });
@@ -101,7 +102,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
         if (breaks !== before) await catchUp(); // it ran before this board was known
       } catch (err) {
         socket.leave(room);
-        if (!(err instanceof ApiError)) console.error("Joining a board failed:", err);
+        if (!(err instanceof ApiError)) log.error("Joining a board failed", err);
         reply({ ok: false, code: err instanceof ApiError ? err.code : "UNAVAILABLE" });
       }
     });
@@ -118,7 +119,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
     socket.on("disconnect", () => boards.forEach(showPresence));
 
     signedIn.then(() => joinWorkspaces(socket)).then(() => breaks !== breaksBefore && catchUp()).catch((err) => {
-      if (!(err instanceof ApiError)) console.error("Joining workspaces failed:", err);
+      if (!(err instanceof ApiError)) log.error("Joining workspaces failed", err);
       socket.disconnect(true); // the client reconnects and tries again
     });
   });
@@ -166,7 +167,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
           elsewhere = rows.flatMap((r) => r.user_ids);
         }
       } catch (err) {
-        console.error("Presence of other processes is unknown for now:", err.message); // the next heartbeat tries again
+        log.error("Presence of other processes is unknown for now", err); // the next heartbeat tries again
       }
     }
     if (rooms.has(boardRoom(boardId))) {
@@ -252,7 +253,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
       try {
         await on[message.type]?.(message);
       } catch (err) {
-        console.error("Live update failed, clients will catch up:", err);
+        log.error("Live update failed, clients will catch up", err);
       }
     }
   }
@@ -299,7 +300,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
     announce: (tx, messages) => announce(db, tx, me, messages),
     /** For a change that has no transaction of its own: tells the others and does it here. */
     async tell(messages) {
-      await announce(db, q, me, messages).catch((err) => console.error("Other processes weren't told:", err.message));
+      await announce(db, q, me, messages).catch((err) => log.error("Other processes weren't told", err));
       await deliver(messages);
     },
     isUp: () => !bus || bus.isUp(),
@@ -310,7 +311,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
       if (!bus) return;
       await bus.start();
       await heartbeat();
-      beating = setInterval(() => heartbeat().catch((err) => console.error("Heartbeat failed, trying again:", err.message)), heartbeatMs);
+      beating = setInterval(() => heartbeat().catch((err) => log.error("Heartbeat failed, trying again", err)), heartbeatMs);
     },
     /** Closes the HTTP server too, and takes this process off the boards. */
     async close() {
@@ -323,7 +324,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
         const { rows } = await tx("DELETE FROM tickln.presence WHERE process_id = $1 RETURNING board_id", [me]);
         await tx("DELETE FROM tickln.processes WHERE id = $1", [me]);
         await announce(db, tx, me, rows.map((r) => ({ type: "presence", id: r.board_id })));
-      }).catch((err) => console.error("This process stays listed until its heartbeat runs out:", err.message));
+      }).catch((err) => log.error("This process stays listed until its heartbeat runs out", err));
     },
   };
 }

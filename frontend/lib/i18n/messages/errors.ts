@@ -4,6 +4,7 @@ import type { Messages, Translation } from '../types';
 
 export const en = {
   'error.unknown': 'Something went wrong. Try again.',
+  'error.withId': '{message} (Error number {id})',
   'error.offline': "You're offline or the server can't be reached.",
   'error.noAnswer': "The server didn't answer, so this may or may not be saved. Try again.",
 
@@ -80,6 +81,7 @@ export const en = {
 
 export const ar: Translation<typeof en> = {
   'error.unknown': 'حدث خطأ. أعد المحاولة.',
+  'error.withId': '{message} (رقم الخطأ {id})',
   'error.offline': 'أنت غير متصل، أو تعذّر الوصول إلى الخادم.',
   'error.noAnswer': 'لم يصل رد من الخادم، وقد لا يكون التغيير محفوظًا. أعد المحاولة.',
 

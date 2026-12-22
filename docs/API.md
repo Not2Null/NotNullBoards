@@ -14,6 +14,8 @@ Where the two differ, this page is newer: [new boards](#new-boards), [finished l
   When no answer comes, the change may still have been made. Repeat a request that creates something with the same id, or it may be there twice.
   Not used by `/auth/*` and `/demo`. Links are never remembered: repeating `POST /workspaces/:id/invites` answers with the same invitation and a new link, and the first link ends.
 - Success is `200` with a body or `204` without one.
+- Every answer has an `X-Request-Id`. The server's log has the same number; the app shows it when the server is at fault.
+- `GET /health/live`: the process answers. `GET /health/ready`: it can work, else `503` with `{ok, database, live}`. `GET /health` is the older one and asks the database only.
 
 Try it with the server running (`npm start` in `backend`):
 

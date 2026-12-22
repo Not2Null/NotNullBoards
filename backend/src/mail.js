@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { log } from "./log.js";
 import { writeMail } from "./mail-texts.js";
 
 const WAIT = [0, 2_000, 15_000]; // before each try
@@ -54,7 +55,7 @@ export async function createMailer({ from, smtpUrl, resendKey, httpUrl, dir, wai
       } catch (err) {
         // The address isn't logged. The id is enough to find the message at the provider.
         const last = err.permanent || i === wait.length - 1;
-        console.error(`Mail ${message.id} (${message.kind}) failed, ${last ? "giving up" : "trying again"}: ${err.message}`);
+        log.error(`Mail failed, ${last ? "giving up" : "trying again"}`, err, { mail: message.id, kind: message.kind });
         if (last) return;
       }
     }
@@ -70,7 +71,7 @@ export async function createMailer({ from, smtpUrl, resendKey, httpUrl, dir, wai
     },
     /** Runs what leads to a message after the answer has gone out. Nobody waits for it, so a problem is only logged. */
     later(kind, job) {
-      const work = Promise.resolve().then(job).catch((err) => console.error(`Mail (${kind}) couldn't be prepared:`, err.message)).finally(() => running.delete(work));
+      const work = Promise.resolve().then(job).catch((err) => log.error(`Mail (${kind}) couldn't be prepared`, err)).finally(() => running.delete(work));
       running.add(work);
     },
     /** Waits for what is on its way, at most `ms`. */

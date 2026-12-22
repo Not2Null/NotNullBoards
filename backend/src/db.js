@@ -1,5 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { log } from "./log.js";
 
 const RETRY = new Set(["40001", "40P01"]); // serialization failure, deadlock
 
@@ -30,7 +31,7 @@ async function openPostgres(connectionString, directUrl) {
   const { default: pg } = await import("pg");
   const pool = new pg.Pool({ connectionString, max: 10, connectionTimeoutMillis: 10_000, query_timeout: 15_000 });
   // An idle connection can drop at any time. Without a listener that ends the process.
-  pool.on("error", (err) => console.error("Database connection lost:", err.message));
+  pool.on("error", (err) => log.error("Database connection lost", err));
 
   const tx = withRetry(async (fn) => {
     const client = await pool.connect();

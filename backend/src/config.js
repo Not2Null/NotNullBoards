@@ -27,6 +27,9 @@ export function loadConfig(env = process.env) {
     trustProxy: /^\s*\d*\s*$/.test(env.TRUST_PROXY ?? "") ? Number(env.TRUST_PROXY ?? 0) : env.TRUST_PROXY,
     mail: mailSettings(env),
     heartbeatMs: Number(env.HEARTBEAT_MS) || 10_000,
+    // How long a process that was told to stop still answers, but says that it isn't ready. Gives proxies time to notice.
+    drainMs: Number(env.DRAIN_MS) || 0,
+    logRequests: env.LOG_REQUESTS !== "off",
     passwordCost: 15,
     sessionMs: 30 * 24 * HOUR,
     demoMs: 24 * HOUR,
