@@ -51,7 +51,9 @@ tickln.example {
 }
 ```
 
-To try it without a proxy, leave `APP_ORIGIN=http://localhost:3000`. More API processes: `docker compose up -d --scale api=2`.
+To try it without a proxy, leave `APP_ORIGIN=http://localhost:3000`, and use Chrome or Firefox: in production the session
+cookie is `Secure`, and WebKit (tested as Playwright's build, not in Safari) doesn't send such a cookie over plain http, so
+creating an account lands on the sign-in page again. With HTTPS in front this doesn't arise. More API processes: `docker compose up -d --scale api=2`.
 
 ## First start without Docker
 
