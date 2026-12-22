@@ -9,6 +9,8 @@ type Channels = {
   presence: (boardId: string, userIds: string[]) => void;
   workspace: (workspaceId: string) => void;
   removed: (workspaceId: string) => void;
+  /** How many of my updates are unread, sent whenever one is added, read or removed. */
+  updates: (unread: number) => void;
   unauthorized: () => void;
 };
 
@@ -85,6 +87,7 @@ class Realtime {
     s.on('presence', (p: { boardId: string; userIds: string[] }) => this.emit('presence', p.boardId, p.userIds));
     s.on('workspace', (p: { workspaceId: string }) => this.emit('workspace', p.workspaceId));
     s.on('removed', (p: { workspaceId: string }) => this.emit('removed', p.workspaceId));
+    s.on('updates', (p: { unread: number }) => this.emit('updates', p.unread));
     return s;
   }
 
