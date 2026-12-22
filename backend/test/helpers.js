@@ -105,16 +105,18 @@ export const addTask = async (client, listId, title) => (await client.ok("POST",
 
 /**
  * Sends requests while something else holds a row they need, so that they really wait for each other when it lets go.
- * With `gap` they line up in the order they are given, that many milliseconds apart.
+ * With `gap` they line up in the order they are given, at least that many milliseconds apart: PostgreSQL says when one is waiting.
  * (PGlite does one thing after the other; there it only checks the order in which they were sent.)
  */
 export async function overlap(server, table, id, requests, gap = 0) {
   const sent = [];
+  const waiting = async () => (await server.sql("SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"))[0].n;
   const holding = server.db.tx(async (q) => {
     await q(`SELECT 1 FROM tickln.${table} WHERE id = $1 FOR UPDATE`, [id]);
     for (const send of requests) {
       sent.push(send());
       if (gap) await new Promise((r) => setTimeout(r, gap));
+      if (gap && server.db.kind === "postgres") await until(async () => (await waiting()) >= sent.length, "the request to wait in line");
     }
     await new Promise((r) => setTimeout(r, 150));
   });
@@ -122,8 +124,8 @@ export async function overlap(server, table, id, requests, gap = 0) {
   return Promise.all(sent);
 }
 
-export async function until(check, what = "condition") {
-  const end = Date.now() + 8000;
+export async function until(check, what = "condition", longest = 8000) {
+  const end = Date.now() + longest;
   for (;;) {
     const value = await check();
     if (value) return value;

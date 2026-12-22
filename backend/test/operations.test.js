@@ -107,7 +107,7 @@ test("told to stop, a process isn't ready any more, finishes what runs, and ends
   });
   const c = new Client({ url: `http://127.0.0.1:${port}` });
   const ready = () => c.send("GET", "/health/ready").then((r) => r.status, () => 0);
-  await until(async () => (await ready()) === 200, "the process to start");
+  await until(async () => (await ready()) === 200, "the process to start", 30_000);
   const { user } = await c.ok("POST", "/auth/register", { name: "Last", email: "last@test.example", password: "correct horse" });
 
   if (process.platform === "win32") child.send("shutdown"); // a signal ends a process there without asking

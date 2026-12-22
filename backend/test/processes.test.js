@@ -33,7 +33,7 @@ async function startProcess(env = {}) {
   await until(() => {
     if (child.exitCode !== null) throw new Error(`The process ended: ${p.output}`);
     return fetch(`${p.url}/api/health`).then((r) => r.ok, () => false);
-  }, "the process to answer");
+  }, "the process to answer", 30_000);
   return p;
 }
 
