@@ -19,8 +19,26 @@ export function RealtimeBridge() {
     const onOnline = () => realtime.reconnect();
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
+    const lost = (wsId: string, name: string | undefined) => {
+      toast(name ? `You’re no longer in “${name}”.` : 'You’re no longer in a workspace.', { tone: 'error', ttlMs: 9000 });
+      if (pathname.startsWith(`/w/${wsId}`)) router.replace('/account');
+    };
+    // Workspace news isn't numbered like board events, so after a pause everything about workspaces is read again.
+    const afterPause = async () => {
+      const { user, workspaces: before } = useSession.getState();
+      await useSession.getState().refreshWorkspaces();
+      const now = useSession.getState();
+      if (!user || now.user?.id !== user.id) return;
+      const mine = now.workspaces.map((w) => w.id);
+      for (const w of before) if (!mine.includes(w.id)) lost(w.id, w.name);
+      await useWorkspaces.getState().refreshAll(mine);
+    };
     const offs = [
-      realtime.on('connected', (c) => useConnection.getState().set(c)),
+      realtime.on('connected', (c) => {
+        const back = c && useConnection.getState().state === 'reconnecting';
+        useConnection.getState().set(c);
+        if (back) void afterPause();
+      }),
       realtime.on('workspace', (wsId) => {
         void useWorkspaces.getState().refresh(wsId);
         void useSession.getState().refreshWorkspaces();
@@ -28,8 +46,7 @@ export function RealtimeBridge() {
       realtime.on('removed', (wsId) => {
         const name = useSession.getState().workspaces.find((w) => w.id === wsId)?.name;
         void useSession.getState().refreshWorkspaces();
-        toast(name ? `You were removed from “${name}”.` : 'You were removed from a workspace.', { tone: 'error', ttlMs: 9000 });
-        if (pathname.startsWith(`/w/${wsId}`)) router.replace('/account');
+        lost(wsId, name);
       }),
       realtime.on('unauthorized', () => {
         void useSession.getState().load();

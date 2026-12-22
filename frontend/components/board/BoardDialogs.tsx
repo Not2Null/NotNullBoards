@@ -44,7 +44,7 @@ export function NewTaskDialog({ open, onClose, initialListId }: { open: boolean;
   return (
     <Dialog open={open} onClose={onClose} title="New task">
       <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-4)' }}>
-        <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} error={error} maxLength={300} autoFocus placeholder="What needs doing?" />
+        <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} error={error} maxLength={255} autoFocus placeholder="What needs doing?" />
         <SelectField label="List" value={chosen} onChange={(e) => setListId(e.target.value)}>
           {ordered.map((l) => (
             <option key={l.id} value={l.id}>

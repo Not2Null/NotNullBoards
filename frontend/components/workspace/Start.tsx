@@ -2,8 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, describeError } from '@/lib/api';
-import { newId } from '@/lib/ids';
+import { create, describeError } from '@/lib/api';
 import { useSession } from '@/lib/session-store';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
@@ -39,7 +38,7 @@ export function Start() {
     }
     setBusy(true);
     try {
-      const r = await api<{ workspace: { id: string } }>('/workspaces', { method: 'POST', body: { name: name.trim() }, mutationId: newId() });
+      const r = await create<{ workspace: { id: string } }>('/workspaces', { name: name.trim() });
       await useSession.getState().refreshWorkspaces();
       router.replace(`/w/${r.workspace.id}`);
     } catch (err) {

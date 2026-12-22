@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, describeError } from '@/lib/api';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { api, create, describeError } from '@/lib/api';
 import { newId } from '@/lib/ids';
 import { useSession } from '@/lib/session-store';
 import { useWorkspaces } from '@/lib/workspace-store';
 import { toast } from '@/lib/toast-store';
-import type { BoardSummary, Label, LabelColour, Member, Role } from '@/lib/types';
+import { formatDayLong } from '@/lib/format';
+import type { BoardSummary, Label, LabelColour, Member, OpenInvite, Role } from '@/lib/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -71,9 +72,9 @@ export function WorkspaceSettings({ workspaceId }: { workspaceId: string }) {
 
       <NameSection workspaceId={workspaceId} name={data.workspace.name} canManage={canManage} />
 
-      <MembersSection workspaceId={workspaceId} members={data.members} role={role} isOwner={isOwner} canManage={canManage} userId={userId} />
+      <MembersSection workspaceId={workspaceId} members={data.members} role={role} isOwner={isOwner} userId={userId} />
 
-      {canManage ? <InviteSection workspaceId={workspaceId} canOwner={isOwner} /> : null}
+      {canManage ? <InviteSection workspaceId={workspaceId} isOwner={isOwner} members={data.members} /> : null}
 
       <LabelsSection workspaceId={workspaceId} labels={data.labels} canManage={canManage} />
 
@@ -133,7 +134,7 @@ function NameSection({ workspaceId, name, canManage }: { workspaceId: string; na
   );
 }
 
-function MembersSection({ workspaceId, members, role, isOwner, canManage, userId }: { workspaceId: string; members: Member[]; role: Role | undefined; isOwner: boolean; canManage: boolean; userId: string | null }) {
+function MembersSection({ workspaceId, members, role, isOwner, userId }: { workspaceId: string; members: Member[]; role: Role | undefined; isOwner: boolean; userId: string | null }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Member | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -193,7 +194,7 @@ function MembersSection({ workspaceId, members, role, isOwner, canManage, userId
             {members.map((m) => {
               const self = m.userId === userId;
               const canChange = isOwner && !self;
-              const canRemove = !self && (isOwner || (canManage && m.role !== 'owner' && role === 'admin'));
+              const canRemove = !self && (isOwner || (role === 'admin' && m.role !== 'owner' && m.role !== 'admin'));
               return (
                 <tr key={m.userId}>
                   <td>
@@ -251,19 +252,46 @@ function MembersSection({ workspaceId, members, role, isOwner, canManage, userId
   );
 }
 
-function InviteSection({ workspaceId, canOwner }: { workspaceId: string; canOwner: boolean }) {
+function InviteSection({ workspaceId, isOwner, members }: { workspaceId: string; isOwner: boolean; members: Member[] }) {
   const [role, setRole] = useState<Role>('member');
-  const [link, setLink] = useState<{ url: string; expires: string } | null>(null);
+  const [link, setLink] = useState<{ id: string; url: string; expires: string } | null>(null);
+  const [open, setOpen] = useState<OpenInvite[] | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLInputElement>(null);
 
-  async function create() {
+  // Read again when the members change: removing or demoting somebody withdraws links.
+  const refresh = useCallback(
+    () =>
+      api<{ invites: OpenInvite[] }>(`/workspaces/${workspaceId}/invites`).then(
+        (r) => {
+          setOpen(r.invites);
+          setListError(null);
+        },
+        (err) => setListError(describeError(err)),
+      ),
+    [workspaceId],
+  );
+  useEffect(() => void refresh(), [refresh, members]);
+
+  async function withdraw(invite: OpenInvite) {
+    try {
+      await api(`/workspaces/${workspaceId}/invites/${invite.id}`, { method: 'DELETE', mutationId: newId() });
+      toast('The link no longer works.');
+    } catch (err) {
+      toast(`Couldn't withdraw that link. ${describeError(err)}`, { tone: 'error' });
+    }
+    await refresh();
+  }
+
+  async function createLink() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ invite: { token: string; role: Role; expiresAt: string } }>(`/workspaces/${workspaceId}/invites`, { method: 'POST', body: { role }, mutationId: newId() });
-      setLink({ url: `${window.location.origin}/invite/${r.invite.token}`, expires: r.invite.expiresAt });
+      const { invite } = await create<{ invite: OpenInvite & { token: string } }>(`/workspaces/${workspaceId}/invites`, { role });
+      setLink({ id: invite.id, url: `${window.location.origin}/invite/${invite.token}`, expires: invite.expiresAt });
+      await refresh();
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -290,13 +318,13 @@ function InviteSection({ workspaceId, canOwner }: { workspaceId: string; canOwne
       <p className={styles.hint}>Anyone with the link can join with the role you choose. The link works for 7 days.</p>
       <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <SelectField label="Role for the new person" value={role} onChange={(e) => setRole(e.target.value as Role)} style={{ minWidth: 200 }}>
-          {ROLES.filter((r) => r !== 'owner' || canOwner).map((r) => (
+          {ROLES.filter((r) => r !== 'owner' && (r !== 'admin' || isOwner)).map((r) => (
             <option key={r} value={r}>
               {ROLE_TEXT[r]}
             </option>
           ))}
         </SelectField>
-        <Button variant="primary" busy={busy} onClick={create}>
+        <Button variant="primary" busy={busy} onClick={createLink}>
           Create invite link
         </Button>
       </div>
@@ -305,13 +333,41 @@ function InviteSection({ workspaceId, canOwner }: { workspaceId: string; canOwne
           {error}
         </p>
       ) : null}
-      {link ? (
+      {link && (!open || open.some((i) => i.id === link.id)) ? (
         <div style={{ display: 'grid', gap: 'var(--s-2)' }}>
           <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
             <input ref={field} readOnly value={link.url} aria-label="Invite link" className={styles.code} style={{ flex: '1 1 320px', minHeight: 36, fontSize: 'var(--fs-sm)' }} onFocus={(e) => e.currentTarget.select()} />
             <Button onClick={copy}>Copy link</Button>
           </div>
-          <p className={styles.hint}>Expires {new Date(link.expires).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. Until then, anyone who has the link can join.</p>
+          <p className={styles.hint}>Expires {new Date(link.expires).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. Until then, anyone who has the link can join. Copy it now: it isn&rsquo;t shown again.</p>
+        </div>
+      ) : null}
+      {listError ? (
+        <p role="alert" style={{ color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>
+          The open links didn&rsquo;t load. {listError}
+        </p>
+      ) : null}
+      {open ? (
+        <div className={styles.stack}>
+          <h3 id="open-links-h" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, margin: 0 }}>
+            Open links · {open.length}
+          </h3>
+          {open.length === 0 ? <p className={styles.hint}>No link is open. Nobody can join until you create one.</p> : null}
+          <ul aria-labelledby="open-links-h" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--s-2)' }}>
+            {open.map((i) => {
+              const by = members.find((m) => m.userId === i.createdBy)?.name ?? 'a former member';
+              return (
+                <li key={i.id} style={{ display: 'flex', gap: 'var(--s-3)', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', fontSize: 'var(--fs-sm)' }}>
+                  <span>
+                    {ROLE_TEXT[i.role]} <span style={{ color: 'var(--ink-3)' }}>· made by {by} · until {formatDayLong(i.expiresAt.slice(0, 10))}</span>
+                  </span>
+                  <Button size="small" aria-label={`Withdraw the ${i.role} link made by ${by}`} onClick={() => void withdraw(i)}>
+                    Withdraw
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       ) : null}
     </section>
@@ -332,7 +388,7 @@ function LabelsSection({ workspaceId, labels, canManage }: { workspaceId: string
     }
     setBusy(true);
     try {
-      await api(`/workspaces/${workspaceId}/labels`, { method: 'POST', body: { name: name.trim(), color: colour }, mutationId: newId() });
+      await create(`/workspaces/${workspaceId}/labels`, { name: name.trim(), color: colour });
       await useWorkspaces.getState().load(workspaceId);
       setName('');
       setError(null);

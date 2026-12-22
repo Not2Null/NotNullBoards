@@ -4,17 +4,12 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError, describeError } from '@/lib/api';
+import { safeNext } from '@/lib/safe-next';
 import { useSession } from '@/lib/session-store';
 import type { User } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import styles from './auth.module.css';
-
-/** Where to go after signing in. Only same-site paths are allowed. */
-export function safeNext(raw: string | null, fallback = '/start'): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return fallback;
-  return raw;
-}
 
 export function AuthShell({ title, lede, children, footer }: { title: string; lede?: string; children: React.ReactNode; footer?: React.ReactNode }) {
   return (

@@ -134,7 +134,7 @@ function QuickAdd({ listId, listName, announce }: { listId: string; listName: st
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={onKey}
-        maxLength={300}
+        maxLength={255}
         data-quick-add={listId}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `add-err-${listId}` : undefined}

@@ -3,8 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { api, describeError } from '@/lib/api';
-import { newId } from '@/lib/ids';
+import { create, describeError } from '@/lib/api';
 import { useSession } from '@/lib/session-store';
 import { useUi } from '@/lib/ui-store';
 import { useWorkspaces } from '@/lib/workspace-store';
@@ -172,7 +171,7 @@ function NewWorkspaceDialog({ open, onClose }: { open: boolean; onClose: () => v
     }
     setBusy(true);
     try {
-      const r = await api<{ workspace: { id: string; name: string } }>('/workspaces', { method: 'POST', body: { name: name.trim() }, mutationId: newId() });
+      const r = await create<{ workspace: { id: string; name: string } }>('/workspaces', { name: name.trim() });
       await useSession.getState().refreshWorkspaces();
       setName('');
       onClose();
@@ -214,7 +213,7 @@ function NewBoardDialog({ open, onClose, workspaceId }: { open: boolean; onClose
     }
     setBusy(true);
     try {
-      const r = await api<{ board: BoardSummary }>(`/workspaces/${workspaceId}/boards`, { method: 'POST', body: { name: name.trim() }, mutationId: newId() });
+      const r = await create<{ board: BoardSummary }>(`/workspaces/${workspaceId}/boards`, { name: name.trim() });
       await load(workspaceId);
       setName('');
       onClose();

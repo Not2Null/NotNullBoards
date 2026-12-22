@@ -140,7 +140,7 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
         ) : status === 'missing' ? (
           <div style={{ padding: 'var(--s-6) var(--s-4)' }}>
             <EmptyState title="That board isn't in this workspace">
-              It may have been archived or removed. <a href={`/w/${workspaceId}`} style={{ textDecoration: 'underline' }}>Go to the workspace</a>.
+              It may have been removed, or you may no longer have access. <a href={`/w/${workspaceId}`} style={{ textDecoration: 'underline' }}>Go to the workspace</a>.
             </EmptyState>
           </div>
         ) : status === 'error' ? (
@@ -164,7 +164,7 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
           />
         )}
       </div>
-      {children}
+      {status === 'missing' ? null : children}
       <NewTaskDialog open={newTaskOpen} onClose={() => setNewTaskOpen(false)} />
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <RenameBoardDialog open={renameOpen} onClose={() => setRenameOpen(false)} />

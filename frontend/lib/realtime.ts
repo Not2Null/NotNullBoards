@@ -50,7 +50,11 @@ class Realtime {
 
   /** Connect once. Safe to call many times. */
   start(): Socket {
-    if (this.socket) return this.socket;
+    if (this.socket) {
+      // A socket that was refused doesn't try again by itself.
+      if (!this.socket.connected && !this.socket.active) this.socket.connect();
+      return this.socket;
+    }
     const s = io({
       path: '/socket.io',
       withCredentials: true,

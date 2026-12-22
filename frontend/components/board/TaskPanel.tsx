@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLiveSearchParams } from '@/lib/url-filters';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { boardStore, useBoard, type SaveResult } from '@/lib/board-store';
-import { listsInOrder, tasksInList } from '@/lib/board-core';
+import { boardStore, useBoard, type Draft, type TextField } from '@/lib/board-store';
+import { listsInOrder, mergeChecklist, tasksInList } from '@/lib/board-core';
 import { formatDayLong, timeAgo } from '@/lib/format';
 import { newId } from '@/lib/ids';
 import { useSession } from '@/lib/session-store';
@@ -21,7 +21,14 @@ import styles from './TaskPanel.module.css';
 import { PriorityMark } from './task-bits';
 
 type Props = { taskId: string; workspaceId: string; boardId: string };
-type Conflict = { patch: Partial<Task>; changed: string[] } | null;
+/** What this person wanted (`patch`) and what those fields were when they changed them (`base`). */
+type Conflict = { patch: Partial<Task>; base: Partial<Task> };
+type Drafts = Partial<Record<TextField, Draft>>;
+
+const NO_DRAFTS: Drafts = {};
+const TEXT_FIELDS: TextField[] = ['title', 'description'];
+const pick = (task: Task, patch: Partial<Task>) => Object.fromEntries(Object.keys(patch).map((k) => [k, task[k as keyof Task]])) as Partial<Task>;
+const without = <T extends object>(record: T, keys: string[]) => Object.fromEntries(Object.entries(record).filter(([k]) => !keys.includes(k))) as T;
 
 export function TaskPanel({ taskId, workspaceId, boardId }: Props) {
   const router = useRouter();
@@ -109,6 +116,7 @@ export function TaskPanel({ taskId, workspaceId, boardId }: Props) {
       ) : (
         <div className={styles.body}>
           <TaskBody
+            key={task.id}
             task={task}
             canEdit={canEdit}
             isAdmin={isAdmin}
@@ -163,92 +171,176 @@ type BodyProps = {
 function TaskBody(p: BodyProps) {
   const { task, canEdit, members, labels } = p;
   const readOnly = !canEdit || task.archived;
-  const [titleDraft, setTitleDraft] = useState(task.title);
+  const drafts: Drafts = useBoard((s) => s.drafts[task.id]) ?? NO_DRAFTS;
+  const setDraft = useBoard((s) => s.setDraft);
   const [editingTitle, setEditingTitle] = useState(false);
-  const [titleError, setTitleError] = useState<string | null>(null);
-  const [descDraft, setDescDraft] = useState(task.description);
+  const [focused, setFocused] = useState<TextField | null>(null);
+  const [failed, setFailed] = useState<Partial<Record<TextField, string>>>({});
   const [error, setError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<Conflict>(null);
-  const [saving, setSaving] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [saving, setSaving] = useState<string[]>([]);
+  const [due, setDue] = useState<string | null>(null);
+  const [dueError, setDueError] = useState<string | null>(null);
   const [checkDraft, setCheckDraft] = useState('');
   const [commentDraft, setCommentDraft] = useState('');
   const [commentError, setCommentError] = useState<string | null>(null);
   const [postingComment, setPostingComment] = useState(false);
-  const titleInput = useRef<HTMLInputElement>(null);
+  const sending = useRef<Partial<Record<TextField, string>>>({});
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
-  // Local drafts follow the task when it changes from elsewhere, unless the reader is typing in that field.
-  const [seenTitle, setSeenTitle] = useState(task.title);
-  if (task.title !== seenTitle) {
-    setSeenTitle(task.title);
-    if (!editingTitle) setTitleDraft(task.title);
-  }
-  const [seenDesc, setSeenDesc] = useState(task.description);
-  const [descFocused, setDescFocused] = useState(false);
-  if (task.description !== seenDesc) {
-    setSeenDesc(task.description);
-    if (!descFocused) setDescDraft(task.description);
-  }
+  // While a save runs the task already shows the text, so a difference means: typed, but not saved.
+  const unsaved = (field: TextField) => drafts[field] !== undefined && drafts[field].text !== task[field];
+  const inConflict = (field: TextField) => conflict !== null && field in conflict.patch;
 
-  // A change by somebody else that arrives while this person is typing must not be overwritten without a word.
-  const typingSince = useRef<number | undefined>(undefined);
+  // The text is saved after all, for example because the event came after the answer got lost.
+  useEffect(() => {
+    for (const f of TEXT_FIELDS) if (drafts[f] && drafts[f].text === task[f] && sending.current[f] === undefined) setDraft(task.id, f, null);
+  }, [drafts, task, setDraft]);
 
   async function save(patch: Partial<Task>, field: string, seen?: number) {
+    const texts = TEXT_FIELDS.filter((f) => f in patch);
+    const base = pick(task, patch);
+    for (const f of texts) sending.current[f] = patch[f];
     setError(null);
-    setSaving(field);
-    const r: SaveResult = await boardStore.getState().saveTask(task.id, patch, seen);
-    setSaving(null);
-    if (r.kind === 'conflict') {
-      setConflict({ patch, changed: r.changed });
-    } else if (r.kind === 'error') {
-      setError(r.message);
+    setFailed((now) => without(now, texts));
+    setSaving((now) => [...now, field]);
+    const r = await boardStore.getState().saveTask(task.id, patch, seen);
+    setSaving((now) => now.filter((x, i) => i !== now.indexOf(field)));
+    for (const f of texts) {
+      if (sending.current[f] === patch[f]) delete sending.current[f];
+      const now = boardStore.getState().drafts[task.id]?.[f];
+      // What was typed since then builds on the text that is saved now.
+      if (r.kind === 'saved' && now) setDraft(task.id, f, now.text === patch[f] ? null : { text: now.text, seen: r.task.version });
+    }
+    if (r.kind === 'saved') {
+      // Ticking another item doesn't settle a checklist conflict; choosing again does settle the others.
+      setConflict((now) => {
+        if (!now || field === 'conflict') return null;
+        const rest = without(now.patch, Object.keys(patch).filter((k) => k !== 'checklist'));
+        return Object.keys(rest).length ? { ...now, patch: rest } : null;
+      });
+    } else if (r.kind === 'conflict') {
+      setConflict((now) => {
+        if (!now || field === 'conflict') return { patch, base };
+        const both = { patch: { ...now.patch, ...patch }, base: { ...base, ...now.base } };
+        if (now.patch.checklist && patch.checklist) both.patch.checklist = mergeChecklist(base.checklist ?? [], patch.checklist, now.patch.checklist);
+        return both;
+      });
+    } else if (texts.length && field !== 'conflict') {
+      setFailed((now) => ({ ...now, ...Object.fromEntries(texts.map((f) => [f, `${r.message} Your text is still here.`])) }));
     } else {
-      setConflict(null);
+      setError(r.message);
+    }
+    if (r.kind !== 'saved' && !open.current && boardStore.getState().userId === p.currentUserId) {
+      const why = r.kind === 'conflict' ? 'Somebody else changed it at the same time.' : r.message;
+      toast(`Your change to “${task.title}” isn’t saved. ${why}${texts.length ? ' Open the task to find your text.' : ''}`, { tone: 'error', ttlMs: 9000 });
     }
     return r;
   }
 
-  function startTitleEdit() {
-    typingSince.current = task.version;
-    setEditingTitle(true);
-    setTimeout(() => titleInput.current?.focus(), 0);
+  function type(field: TextField, text: string) {
+    // The version from when the typing began: a change by somebody else after it must not be overwritten without a word.
+    setDraft(task.id, field, { text, seen: drafts[field]?.seen ?? task.version });
   }
 
-  function commitTitle() {
-    const t = titleDraft.trim();
-    setEditingTitle(false);
-    if (!t) {
-      setTitleError('A task needs a title. Your change was not saved.');
-      setTitleDraft(task.title);
+  function discard(field: TextField) {
+    setDraft(task.id, field, null);
+    setFailed((now) => without(now, [field]));
+  }
+
+  function commit(field: TextField) {
+    setFocused(null);
+    if (field === 'title') setEditingTitle(false);
+    const draft = boardStore.getState().drafts[task.id]?.[field];
+    if (!draft || readOnly || inConflict(field)) return;
+    const text = field === 'title' ? draft.text.trim() : draft.text;
+    if (sending.current[field] === text) return;
+    if (field === 'title' && !text) {
+      setFailed((now) => ({ ...now, title: 'A task needs a title.' }));
       return;
     }
-    setTitleError(null);
-    if (t !== task.title) void save({ title: t }, 'title', typingSince.current);
+    if (text === task[field]) return discard(field);
+    setDraft(task.id, field, { ...draft, text });
+    void save({ [field]: text }, field, draft.seen);
+  }
+
+  /** Leaving the field saves it, unless the person is on the way to the buttons that decide about the text. */
+  function onBlurText(field: TextField, to: EventTarget | null) {
+    if (to instanceof Element && to.closest('[data-unsaved]')) setFocused(null);
+    else commit(field);
   }
 
   function onTitleKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       e.preventDefault();
-      commitTitle();
+      commit('title');
     }
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      setTitleDraft(task.title);
-      setTitleError(null);
+      if (inConflict('title')) return;
+      discard('title');
       setEditingTitle(false);
     }
   }
 
-  function resolveUseTheirs() {
-    const current = boardStore.getState().tasks[task.id] ?? boardStore.getState().detail[task.id]?.task;
-    if (current) {
-      setTitleDraft(current.title);
-      setDescDraft(current.description);
-    }
+  /** My side of the conflict: the text as it is typed now, and my checklist change on top of their list. */
+  function mySide(c: Conflict): Partial<Task> {
+    const mine = { ...c.patch };
+    if (mine.title !== undefined) mine.title = drafts.title?.text.trim() || mine.title;
+    if (mine.description !== undefined) mine.description = drafts.description?.text ?? mine.description;
+    if (mine.checklist) mine.checklist = mergeChecklist(c.base.checklist ?? [], mine.checklist, task.checklist);
+    return mine;
+  }
+
+  function keepMine(c: Conflict) {
+    const mine = mySide(c);
+    for (const f of TEXT_FIELDS) if (mine[f] !== undefined) setDraft(task.id, f, { text: mine[f], seen: task.version });
+    void save(mine, 'conflict', task.version);
+  }
+
+  function takeTheirs(c: Conflict) {
+    for (const f of TEXT_FIELDS) if (f in c.patch) discard(f);
     setConflict(null);
   }
 
+  function changeDue(value: string) {
+    setDueError(null);
+    // Typing a year goes through 0002, 0020 and 0202. The server takes 2000 to 2099.
+    if (!/^20\d\d-/.test(value)) return setDue(value);
+    setDue(null);
+    if (value !== task.dueOn) void save({ dueOn: value }, 'due');
+  }
+
+  function leaveDue(input: HTMLInputElement) {
+    const partial = input.validity.badInput;
+    if (due === null && !partial) return;
+    setDue(null);
+    if (due === '' && !partial) {
+      if (task.dueOn) void save({ dueOn: null }, 'due');
+      return;
+    }
+    input.value = task.dueOn ?? '';
+    setDueError('That date wasn’t saved. Enter a day, a month and a year from 2000 to 2099.');
+  }
+
   const nameOf = (id: string) => members.find((m) => m.userId === id)?.name ?? 'Someone';
+  const labelOf = (id: string) => labels.find((l) => l.id === id)?.name ?? 'A deleted label';
+  const unsavedNote = (field: TextField) =>
+    unsaved(field) && !inConflict(field) && (failed[field] || focused !== field) ? (
+      <Unsaved
+        message={readOnly ? 'This text isn’t saved, and you can’t change this task now.' : failed[field] ?? 'This text isn’t saved yet.'}
+        failed={!!failed[field]}
+        onSave={readOnly ? undefined : () => commit(field)}
+        onDiscard={() => discard(field)}
+      />
+    ) : null;
   const lastInTarget = (listId: string) => tasksInList(boardStore.getState(), listId).filter((t) => t.id !== task.id).at(-1)?.id ?? null;
 
   return (
@@ -269,34 +361,30 @@ function TaskBody(p: BodyProps) {
           </div>
         ) : null}
         <span className="visually-hidden">Task {task.number}</span>
-        {editingTitle && !readOnly ? (
+        {unsaved('title') || (editingTitle && !readOnly) ? (
           <>
             <input
-              ref={titleInput}
               id="task-title"
               className={styles.titleInput}
-              value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value)}
+              value={drafts.title?.text ?? task.title}
+              readOnly={readOnly}
+              onChange={(e) => type('title', e.target.value)}
               onKeyDown={onTitleKey}
-              onBlur={commitTitle}
+              onFocus={() => setFocused('title')}
+              onBlur={(e) => onBlurText('title', e.relatedTarget)}
               aria-label="Task title"
-              aria-invalid={titleError ? true : undefined}
-              aria-describedby={titleError ? 'title-err' : undefined}
-              maxLength={200}
-              autoFocus
+              aria-invalid={failed.title ? true : undefined}
+              maxLength={255}
+              autoFocus={editingTitle}
             />
-            {titleError ? (
-              <p id="title-err" className={styles.error} role="alert">
-                {titleError}
-              </p>
-            ) : null}
+            {unsavedNote('title')}
           </>
         ) : (
           <h2 id="task-title" tabIndex={-1} className={styles.heading}>
             {readOnly ? (
               task.title
             ) : (
-              <button type="button" className={styles.title} onClick={startTitleEdit} aria-label={`Title: ${task.title}. Select to edit`}>
+              <button type="button" className={styles.title} onClick={() => setEditingTitle(true)} aria-label={`Title: ${task.title}. Select to edit`}>
                 {task.title}
               </button>
             )}
@@ -308,13 +396,22 @@ function TaskBody(p: BodyProps) {
         <div className={styles.conflict} role="alert">
           <strong>This task changed while you were editing.</strong>
           <span>
-            Someone else changed {conflict.changed.length ? conflict.changed.map((f) => FIELD_WORD[f] ?? f).join(', ') : 'this task'}. Your text is still here.
+            Someone else changed {Object.keys(conflict.patch).map((f) => FIELD_WORD[f] ?? f).join(' and ')}.{' '}
+            {TEXT_FIELDS.some((f) => f in conflict.patch) ? 'Your text is still here.' : 'Your change isn’t saved yet.'}
           </span>
+          {Object.entries(mySide(conflict)).map(([f, mine]) => (
+            <dl key={f} className={styles.versions}>
+              <dt>{f === 'checklist' ? 'Their list' : 'Theirs'}</dt>
+              <dd tabIndex={0}>{valueText(f, task[f as keyof Task], nameOf, labelOf)}</dd>
+              <dt>{f === 'checklist' ? 'With your change' : 'Yours'}</dt>
+              <dd tabIndex={0}>{valueText(f, mine, nameOf, labelOf)}</dd>
+            </dl>
+          ))}
           <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
-            <Button size="small" variant="primary" onClick={() => void save(conflict.patch, 'conflict')}>
+            <Button size="small" variant="primary" busy={saving.includes('conflict')} onClick={() => keepMine(conflict)}>
               Keep my change
             </Button>
-            <Button size="small" onClick={resolveUseTheirs}>
+            <Button size="small" onClick={() => takeTheirs(conflict)}>
               Use theirs
             </Button>
           </div>
@@ -384,13 +481,23 @@ function TaskBody(p: BodyProps) {
                 type="date"
                 aria-labelledby="k-due"
                 className={styles.date}
-                value={task.dueOn ?? ''}
-                onChange={(e) => void save({ dueOn: e.target.value || null }, 'due')}
+                value={due ?? task.dueOn ?? ''}
+                onChange={(e) => changeDue(e.target.value)}
+                onBlur={(e) => leaveDue(e.target)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') leaveDue(e.currentTarget);
+                }}
+                aria-describedby={dueError ? 'due-err' : undefined}
               />
               {task.dueOn ? (
                 <button type="button" className={styles.linkBtn} onClick={() => void save({ dueOn: null }, 'due')}>
                   Clear date
                 </button>
+              ) : null}
+              {dueError ? (
+                <p id="due-err" className={styles.error} role="alert">
+                  {dueError}
+                </p>
               ) : null}
             </>
           )}
@@ -451,24 +558,21 @@ function TaskBody(p: BodyProps) {
       </div>
 
       <section className={styles.section} aria-labelledby="desc-h">
-        <h3 id="desc-h">Description {saving === 'description' ? <span className={styles.small}>· Saving…</span> : null}</h3>
+        <h3 id="desc-h">Description {saving.includes('description') ? <span className={styles.small}>· Saving…</span> : null}</h3>
         <textarea
           className={styles.textarea}
           aria-labelledby="desc-h"
-          value={descDraft}
-          disabled={readOnly}
+          value={drafts.description?.text ?? task.description}
+          readOnly={readOnly}
+          data-esc-closes={readOnly ? 'yes' : undefined}
           maxLength={10000}
-          onFocus={() => {
-              typingSince.current = task.version;
-              setDescFocused(true);
-            }}
           placeholder={readOnly ? 'No description' : 'Add context, links or next steps'}
-          onChange={(e) => setDescDraft(e.target.value)}
-          onBlur={() => {
-            setDescFocused(false);
-            if (descDraft !== task.description) void save({ description: descDraft }, 'description', typingSince.current);
-          }}
+          aria-invalid={failed.description ? true : undefined}
+          onFocus={() => setFocused('description')}
+          onChange={(e) => type('description', e.target.value)}
+          onBlur={(e) => onBlurText('description', e.relatedTarget)}
         />
+        {unsavedNote('description')}
       </section>
 
       <section className={styles.section} aria-labelledby="check-h">
@@ -619,6 +723,36 @@ function TaskBody(p: BodyProps) {
   );
 }
 
+/** Text that is typed but not saved, and what to do with it. */
+function Unsaved({ message, failed, onSave, onDiscard }: { message: string; failed: boolean; onSave?: () => void; onDiscard: () => void }) {
+  return (
+    // Pressing a button here must not count as leaving the field, which would save the text first.
+    <div className={styles.unsaved} data-unsaved onMouseDown={(e) => e.preventDefault()}>
+      <p className={failed ? styles.error : styles.small} role={failed ? 'alert' : undefined}>
+        {message}
+      </p>
+      {onSave ? (
+        <Button size="small" onClick={onSave}>
+          Save again
+        </Button>
+      ) : null}
+      <Button size="small" variant="ghost" onClick={onDiscard}>
+        Discard my text
+      </Button>
+    </div>
+  );
+}
+
+/** One side of a conflict, as people read it. */
+function valueText(field: string, value: unknown, nameOf: (id: string) => string, labelOf: (id: string) => string): string {
+  if (field === 'priority') return PRIORITY_LABEL[value as Priority];
+  if (field === 'dueOn') return value ? formatDayLong(value as string) : 'No date';
+  if (field === 'assigneeIds') return (value as string[]).map(nameOf).join(', ') || 'Nobody';
+  if (field === 'labelIds') return (value as string[]).map(labelOf).join(', ') || 'No labels';
+  if (field === 'checklist') return (value as Task['checklist']).map((c) => `${c.done ? '☑' : '☐'} ${c.text}`).join('\n') || 'No items';
+  return (value as string) || 'Empty';
+}
+
 function describeActivity(a: Activity, nameOf: (id: string) => string, lists: BodyProps['lists']): string {
   const who = nameOf(a.userId);
   switch (a.kind) {
@@ -667,8 +801,8 @@ const FIELD_WORD: Record<string, string> = {
   description: 'the description',
   priority: 'the priority',
   dueOn: 'the due date',
-  assigneeIds: 'people',
-  labelIds: 'labels',
+  assigneeIds: 'the people',
+  labelIds: 'the labels',
   checklist: 'the checklist',
 };
 

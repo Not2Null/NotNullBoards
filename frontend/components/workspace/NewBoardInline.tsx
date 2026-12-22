@@ -2,8 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { api, describeError } from '@/lib/api';
-import { newId } from '@/lib/ids';
+import { create, describeError } from '@/lib/api';
 import { useWorkspaces } from '@/lib/workspace-store';
 import type { BoardSummary } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
@@ -23,7 +22,7 @@ export function NewBoardInline({ workspaceId }: { workspaceId: string }) {
     }
     setBusy(true);
     try {
-      const r = await api<{ board: BoardSummary }>(`/workspaces/${workspaceId}/boards`, { method: 'POST', body: { name: name.trim() }, mutationId: newId() });
+      const r = await create<{ board: BoardSummary }>(`/workspaces/${workspaceId}/boards`, { name: name.trim() });
       await useWorkspaces.getState().load(workspaceId);
       router.replace(`/w/${workspaceId}/b/${r.board.id}`);
     } catch (err) {

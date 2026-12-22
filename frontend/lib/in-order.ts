@@ -5,7 +5,8 @@
  */
 export function createInOrder() {
   const last = new Map<string, Promise<unknown>>();
-  // taskId -> how far this tab's own saves moved a version: seen version -> version after our save
+  // taskId -> how far this tab's own saves moved a version: seen version -> version after our save.
+  // Kept after the last save, because an edit begun while it ran still names the version from before it.
   const own = new Map<string, Map<number, number>>();
 
   return {
@@ -13,9 +14,7 @@ export function createInOrder() {
       const result = (last.get(key) ?? Promise.resolve()).then(send, send);
       last.set(key, result);
       const done = () => {
-        if (last.get(key) !== result) return;
-        last.delete(key);
-        own.delete(key);
+        if (last.get(key) === result) last.delete(key);
       };
       result.then(done, done);
       return result;

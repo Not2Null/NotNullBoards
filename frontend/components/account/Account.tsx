@@ -147,8 +147,12 @@ export function Account() {
         <div>
           <Button
             onClick={async () => {
-              await signOut();
-              router.replace('/');
+              try {
+                await signOut();
+                router.replace('/');
+              } catch (err) {
+                toast(`You're still signed in. ${describeError(err)}`, { tone: 'error' });
+              }
             }}
           >
             Sign out

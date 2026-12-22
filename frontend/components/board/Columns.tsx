@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, closestCorners, useSensor, useSensors, type Announcements, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCorners, useSensor, useSensors, type Announcements, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { boardStore, useBoard } from '@/lib/board-store';
 import { compareTasks, listsInOrder, tasksInList } from '@/lib/board-core';
@@ -57,7 +57,9 @@ export function Columns({ filters, filtering, canEdit, members, labels, selected
   const dragDisabled = !canEdit || filtering;
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // Not the pointer sensor: it would also take touches, and lose them as soon as the browser starts to scroll.
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // Hold to pick up; a quick swipe still scrolls.
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );

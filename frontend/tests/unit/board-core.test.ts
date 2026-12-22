@@ -5,6 +5,7 @@ import {
   changedFields,
   emptyBoard,
   fromSnapshot,
+  mergeChecklist,
   positionAfter,
   predecessorId,
   putTask,
@@ -144,4 +145,21 @@ test('changedFields names only what differs', () => {
   const before = task({ id: 'x', title: 'A', priority: 'low' });
   const after = task({ id: 'x', title: 'B', priority: 'low', labelIds: ['l'] });
   assert.deepEqual(changedFields(before, after), ['title', 'labels']);
+});
+
+test('an archived task comes back only with a newer version', () => {
+  const s = putTask(putTask(emptyBoard(BOARD), task({ id: 'x' })), task({ id: 'x', version: 3, archived: true }));
+  assert.equal(putTask(s, task({ id: 'x', version: 2 })).tasks['x'], undefined);
+  assert.equal(putTask(s, task({ id: 'x', version: 4 })).tasks['x']!.version, 4);
+});
+
+test('a checklist change is carried over item by item', () => {
+  const item = (id: string, done = false, text = id) => ({ id, text, done });
+  const base = [item('a'), item('b'), item('c')];
+  const theirs = [item('c'), item('a', false, 'a, reworded'), item('new'), item('b')];
+  assert.deepEqual(mergeChecklist(base, [item('a'), item('b', true), item('c')], theirs), [item('c'), item('a', false, 'a, reworded'), item('new'), item('b', true)], 'a tick');
+  assert.deepEqual(mergeChecklist(base, [item('a'), item('c')], theirs).map((c) => c.id), ['c', 'a', 'new'], 'a removal');
+  assert.deepEqual(mergeChecklist(base, [...base, item('mine')], theirs).map((c) => c.id), ['c', 'a', 'new', 'b', 'mine'], 'an addition');
+  assert.deepEqual(mergeChecklist(base, [item('a', true), item('b'), item('c')], [item('c')]), [item('c'), item('a', true)], 'ticked here, removed there: my change is kept');
+  assert.deepEqual(mergeChecklist(base, base, theirs), theirs);
 });

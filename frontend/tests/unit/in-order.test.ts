@@ -42,3 +42,11 @@ test('somebody else’s change in between is not counted as seen', async () => {
   await Promise.all([save(5, 7), save(5, 8)]);
   assert.deepEqual(sent, [5, 5]);
 });
+
+test('an edit begun during a save still counts it after the save has ended', async () => {
+  const order = createInOrder();
+  await order.run('t', async () => order.saved('t', 5, 6));
+  await wait(1);
+  assert.equal(order.versionFor('t', 5), 6);
+  assert.equal(order.versionFor('u', 5), 5);
+});

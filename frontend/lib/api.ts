@@ -1,3 +1,4 @@
+import { newId } from './ids';
 import type { ApiErrorBody } from './types';
 
 /** The server answered with an error. `code` is from the contract, e.g. TASK_STALE. */
@@ -18,11 +19,14 @@ export class ApiError extends Error {
   }
 }
 
-/** No answer at all: offline, the API is down, or the request was aborted by the network. */
+/** No answer from the API: offline, the API is down, or the connection was cut. A change may still have been saved. */
 export class NetworkError extends Error {
-  constructor() {
+  readonly change: boolean;
+
+  constructor(change: boolean) {
     super('Could not reach the server');
     this.name = 'NetworkError';
+    this.change = change;
   }
 }
 
@@ -64,27 +68,56 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     res = await fetch(url, init);
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
-    throw new NetworkError();
+    throw new NetworkError(method !== 'GET');
   }
 
   if (res.status === 204) return undefined as T;
-  const text = await res.text();
+  const text = await res.text().catch(() => {
+    throw new NetworkError(method !== 'GET');
+  });
   let data: unknown = null;
   if (text) {
     try {
       data = JSON.parse(text);
     } catch {
-      // A proxy or crashed server answered with HTML. Treat it as unreachable, not as a valid reply.
-      if (res.ok) throw new NetworkError();
+      // The web server or a proxy answered in the API's place, so the API itself can't be reached.
+      if (res.ok || res.status >= 500) throw new NetworkError(method !== 'GET');
     }
   }
   if (!res.ok) throw new ApiError(res.status, data as ApiErrorBody | null);
   return data as T;
 }
 
+const unanswered = new Map<string, string>();
+const keyOf = (path: string, body: unknown) => JSON.stringify([path, body]);
+
+/** The mutation id for making something new: the one from last time if the same request got no answer. */
+export function idForNew(path: string, body: unknown): string {
+  return unanswered.get(keyOf(path, body)) ?? newId();
+}
+
+/**
+ * Makes something new. When the answer is lost, nobody knows whether it was saved; trying again with the same id
+ * gets the first answer instead of a second copy. Other changes set a value, so repeating them does no harm.
+ */
+export async function create<T>(path: string, body: unknown, mutationId = idForNew(path, body)): Promise<T> {
+  const key = keyOf(path, body);
+  try {
+    const answer = await api<T>(path, { method: 'POST', body, mutationId });
+    unanswered.delete(key);
+    return answer;
+  } catch (err) {
+    if (err instanceof NetworkError || (err instanceof ApiError && err.status >= 500)) unanswered.set(key, mutationId);
+    else unanswered.delete(key);
+    throw err;
+  }
+}
+
 /** Plain-language message for any error an action can produce. */
 export function describeError(err: unknown): string {
-  if (err instanceof NetworkError) return "You're offline or the server can't be reached. Nothing was saved.";
+  if (err instanceof NetworkError) {
+    return err.change ? "The server didn't answer, so this may or may not be saved. Try again." : "You're offline or the server can't be reached.";
+  }
   if (err instanceof ApiError) {
     switch (err.code) {
       case 'UNAUTHENTICATED':

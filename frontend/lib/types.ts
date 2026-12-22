@@ -54,6 +54,8 @@ export type WorkspaceDetail = {
   labels: Label[];
 };
 
+/** An open invitation link. The token comes only with the answer that made it. */
+export type OpenInvite = { id: string; role: Role; createdBy: string; expiresAt: string };
 export type InvitePreview = { workspaceName: string; role: Role };
 
 export type ApiErrorBody = {

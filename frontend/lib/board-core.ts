@@ -1,7 +1,7 @@
 // Pure board state: snapshot, live events, ordering and conflict helpers. No React, no network.
 // Imports here are type-only so the unit tests can run this file directly with Node.
 import { generateKeyBetween } from 'fractional-indexing';
-import type { BoardEvent, BoardSnapshot, BoardSummary, List, Task } from './types';
+import type { BoardEvent, BoardSnapshot, BoardSummary, CheckItem, List, Task } from './types';
 
 export type BoardState = {
   boardId: string;
@@ -10,6 +10,8 @@ export type BoardState = {
   board: BoardSummary | null;
   lists: Record<string, List>;
   tasks: Record<string, Task>;
+  /** Archived tasks and the version that archived them, so that an older copy can't bring one back. */
+  gone: Record<string, number>;
   presence: string[];
 };
 
@@ -21,7 +23,7 @@ export function omit<T>(rec: Record<string, T>, key: string): Record<string, T> 
 }
 
 export function emptyBoard(boardId: string): BoardState {
-  return { boardId, seq: 0, board: null, lists: {}, tasks: {}, presence: [] };
+  return { boardId, seq: 0, board: null, lists: {}, tasks: {}, gone: {}, presence: [] };
 }
 
 export function fromSnapshot(snap: BoardSnapshot, boardId: string): BoardState {
@@ -29,7 +31,7 @@ export function fromSnapshot(snap: BoardSnapshot, boardId: string): BoardState {
   for (const l of snap.lists) if (!l.archived) lists[l.id] = l;
   const tasks: Record<string, Task> = {};
   for (const t of snap.tasks) if (!t.archived) tasks[t.id] = t;
-  return { boardId, seq: snap.seq, board: snap.board, lists, tasks, presence: [] };
+  return { boardId, seq: snap.seq, board: snap.board, lists, tasks, gone: {}, presence: [] };
 }
 
 /** Plain < on strings: never localeCompare, positions are ASCII keys. */
@@ -55,13 +57,14 @@ export function tasksInList(state: BoardState, listId: string): Task[] {
  */
 export function putTask(state: BoardState, task: Task): BoardState {
   if (task.boardId !== state.boardId) return state;
-  if (task.archived) {
-    if (!(task.id in state.tasks)) return state;
-    return { ...state, tasks: omit(state.tasks, task.id) };
-  }
-  const existing = state.tasks[task.id];
-  if (existing && existing.version > task.version) return state;
-  return { ...state, tasks: { ...state.tasks, [task.id]: task } };
+  if (versionOf(state, task.id) > task.version) return state;
+  if (task.archived) return { ...state, tasks: omit(state.tasks, task.id), gone: { ...state.gone, [task.id]: task.version } };
+  return { ...state, tasks: { ...state.tasks, [task.id]: task }, gone: omit(state.gone, task.id) };
+}
+
+/** The newest version of a task we know of, on the board or archived. 0 when we never saw it. */
+export function versionOf(state: BoardState, taskId: string): number {
+  return state.tasks[taskId]?.version ?? state.gone[taskId] ?? 0;
 }
 
 export function putList(state: BoardState, list: List): BoardState {
@@ -178,4 +181,17 @@ export function changedFields(before: Task, after: Task): string[] {
     if (JSON.stringify(before[f]) !== JSON.stringify(after[f])) out.push(FIELD_NAMES[f]);
   }
   return out;
+}
+
+/**
+ * One person's checklist change on top of somebody else's. `base` is the list that person changed, `mine` what they made of it.
+ * Only what they added, changed or removed is carried over; every other item stays as it is in `theirs`.
+ */
+export function mergeChecklist(base: CheckItem[], mine: CheckItem[], theirs: CheckItem[]): CheckItem[] {
+  const before = new Map(base.map((c) => [c.id, JSON.stringify(c)]));
+  const kept = new Set(mine.map((c) => c.id));
+  const changed = new Map(mine.filter((c) => before.get(c.id) !== JSON.stringify(c)).map((c) => [c.id, c]));
+  const out = theirs.filter((c) => kept.has(c.id) || !before.has(c.id)).map((c) => changed.get(c.id) ?? c);
+  const there = new Set(out.map((c) => c.id));
+  return [...out, ...[...changed.values()].filter((c) => !there.has(c.id))];
 }

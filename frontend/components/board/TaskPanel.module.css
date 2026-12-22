@@ -132,10 +132,20 @@
   line-height: var(--lh-base);
   resize: vertical;
 }
-.textarea:disabled {
+.textarea:read-only {
   background: var(--sunken);
   color: var(--ink-2);
-  resize: none;
+}
+.unsaved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+.unsaved p {
+  flex: 1 1 220px;
+  margin: 0;
 }
 .chip {
   display: inline-flex;
@@ -230,6 +240,22 @@
   border-radius: var(--r-1);
   background: var(--danger-tint);
   font-size: var(--fs-sm);
+}
+.versions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-1) var(--s-3);
+  margin: 0;
+}
+.versions dt {
+  color: var(--ink-2);
+}
+.versions dd {
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .notice {
   padding: var(--s-2) var(--s-3);

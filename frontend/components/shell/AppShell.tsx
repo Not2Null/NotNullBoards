@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (status === 'offline') {
     return (
       <div className={styles.center}>
-        <ErrorState title="You're offline" message="Tickln can't reach the server. Check your connection, then try again." onRetry={() => void load()} center />
+        <ErrorState title="The server can't be reached" message="Check your connection. Tickln keeps trying and opens by itself as soon as the server answers." onRetry={() => void load()} center />
       </div>
     );
   }
