@@ -21,15 +21,14 @@
   list-style: none;
   margin: var(--s-2) 0 0;
   padding: 0;
-  border-top: var(--hairline);
+  display: grid;
+  gap: var(--s-2);
 }
 .row {
   display: grid;
   grid-template-columns: var(--target) minmax(0, 1fr);
   align-items: center;
   column-gap: var(--s-1);
-  padding: var(--s-1) 0;
-  border-bottom: var(--hairline);
 }
 .tick {
   display: grid;
@@ -44,34 +43,29 @@
   margin: 0;
   accent-color: var(--accent);
 }
-/* A name on a ruled line: the field shows its edge when it is being written in. */
+/* The names are fields like the two above, so that it is plain they can be changed. */
 .name {
   min-width: 0;
   min-height: var(--target);
-  padding: 0 var(--s-2);
-  border: 1px solid transparent;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r-1);
-  background: transparent;
+  background: var(--surface);
   font-size: var(--fs-input);
   line-height: var(--lh-input);
-}
-.name:hover:not(:disabled) {
-  border-color: var(--line-strong);
-}
-.name:focus-visible {
-  background: var(--surface);
-  border-color: var(--line-strong);
 }
 .name[aria-invalid='true'] {
   border-color: var(--danger);
 }
 .row[data-off] .name {
+  border-color: var(--line);
+  background: transparent;
   color: var(--ink-3);
   text-decoration: line-through;
 }
 .finished {
   grid-column: 2;
-  padding: 0 var(--s-2) var(--s-1);
+  padding-block: var(--s-1) 0;
 }
 .row[data-off] .finished {
   visibility: hidden;
@@ -131,7 +125,8 @@
   margin-top: var(--s-3);
   color: var(--ink-2);
 }
-@media (max-width: 1023px) {
+/* Narrower than this the columns beside the form cut their names short, so the form stands alone. */
+@media (max-width: 1199px) {
   .layout {
     grid-template-columns: minmax(0, 480px);
   }

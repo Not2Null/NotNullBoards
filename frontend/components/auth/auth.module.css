@@ -135,9 +135,6 @@
   padding: var(--s-2) 0;
   border-bottom: var(--hairline);
 }
-.fact:first-child {
-  border-top: var(--hairline);
-}
 .fact dt {
   color: var(--ink-3);
   font-size: var(--fs-sm);

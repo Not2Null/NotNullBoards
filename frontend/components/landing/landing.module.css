@@ -199,6 +199,9 @@
     padding-inline-start: 0;
     border-inline-start: 0;
   }
+}
+/* Three steps still fit side by side on a tablet. */
+@media (max-width: 719px) {
   .steps ol {
     grid-template-columns: minmax(0, 1fr);
   }

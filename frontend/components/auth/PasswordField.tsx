@@ -30,14 +30,15 @@ export function PasswordField({ label, hint, error, ...rest }: Props) {
           {...AS_TYPED}
           spellCheck={false}
           aria-invalid={error ? true : undefined}
-          aria-describedby={[hint ? `${id}-hint` : '', error ? `${id}-err` : ''].filter(Boolean).join(' ') || undefined}
+          aria-describedby={[hint && !error ? `${id}-hint` : '', error ? `${id}-err` : ''].filter(Boolean).join(' ') || undefined}
           {...rest}
         />
         <button type="button" className={styles.reveal} aria-pressed={shown} aria-controls={id} onClick={() => setShown((s) => !s)}>
           {t(shown ? 'auth.hide' : 'auth.show')}
         </button>
       </div>
-      {hint ? (
+      {/* The message about what is wrong says the rule again, so only one of the two shows. */}
+      {hint && !error ? (
         <span id={`${id}-hint`} className={field.hint}>
           {hint}
         </span>

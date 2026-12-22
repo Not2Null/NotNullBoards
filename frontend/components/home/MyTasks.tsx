@@ -111,7 +111,7 @@ export function MyTasks() {
                     <li key={task.id}>
                       <Link href={`/w/${task.workspace.id}/b/${task.board.id}/t/${task.id}`} className={styles.task}>
                         <span className={`${styles.date} ${group === 'overdue' ? styles.late : group === 'today' ? styles.now : ''}`}>
-                          {task.dueOn ? <time dateTime={task.dueOn}>{day(task.dueOn)}</time> : <span aria-hidden="true">·</span>}
+                          {task.dueOn ? <time dateTime={task.dueOn}>{day(task.dueOn)}</time> : null}
                         </span>
                         <span className={styles.what}>
                           <span className={styles.taskTitle} dir="auto">
