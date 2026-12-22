@@ -89,6 +89,32 @@ test("while an account is deleted, nothing new begins with it", { skip: !postgre
   }
 });
 
+test("a workspace made or joined while the account is being deleted stops the deletion", { skip: !postgres && "PGlite does one thing after the other" }, async () => {
+  const host = await team(server, []);
+  const attempts = {
+    "making a workspace": (p) => p.send("POST", "/workspaces", { name: "Just in time" }),
+    "joining a workspace": (p, token) => p.send("POST", "/invites/join", { token }),
+  };
+  for (const [what, attempt] of Object.entries(attempts)) {
+    const p = (await team(server, ["member"])).member;
+    const { invite } = await host.owner.ok("POST", `/workspaces/${host.workspace.id}/invites`, { role: "viewer" });
+    const { ifDeleted } = await p.ok("GET", "/me/account");
+    // The deletion has dealt with every workspace it knows, and doesn't hold the row of the person yet.
+    const held = disturb.hold("SELECT password_hash FROM tickln.users WHERE id = $1 FOR UPDATE");
+    const going = p.send("POST", "/me/delete", { password: OLD, deletes: [], leaves: ifDeleted.map((x) => x.id) });
+    await held.reached;
+    const made = await attempt(p, invite.token);
+    assert.ok(made.status < 300, `${what}: ${made.status}`);
+    held.release();
+    const answer = await going;
+    assert.deepEqual([answer.status, answer.body?.error?.reason, answer.body?.error?.current.length], [409, "ACCOUNT_STALE", ifDeleted.length + 1], what);
+    // Nothing of the deletion happened, and the new facts are the ones in the answer.
+    const now = (await p.ok("GET", "/me/account")).ifDeleted;
+    const byId = (list) => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
+    assert.deepEqual(byId(answer.body.error.current), byId(now), what);
+  }
+});
+
 test("a remembered answer to a new role holds no name, and repeating the request still gets one", async () => {
   const t = await team(server, ["member"]);
   await t.member.ok("PATCH", "/me", { name: "Zenobia Quill" });
