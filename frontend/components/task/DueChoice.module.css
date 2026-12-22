@@ -1,0 +1,58 @@
+.due {
+  display: grid;
+  gap: var(--s-1);
+}
+.quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--s-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  background: none;
+  text-align: start;
+}
+.quick:hover {
+  background: var(--hover);
+}
+.quick[aria-pressed='true'] {
+  border-color: var(--line-strong);
+  font-weight: 600;
+}
+.day {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-2) 0;
+  margin-top: var(--s-1);
+  border-top: var(--hairline);
+}
+.date input {
+  min-height: var(--target);
+  padding: 0 var(--s-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  background: var(--surface);
+  font-size: var(--fs-input);
+}
+.error {
+  padding: 0 var(--s-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--danger);
+}
+@media (forced-colors: active) {
+  /* Every choice has a border here, so the chosen one has a heavier one. */
+  .quick[aria-pressed='true'] {
+    border: 2px solid Highlight;
+  }
+}

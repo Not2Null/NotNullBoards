@@ -1,0 +1,83 @@
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+.inline:has([aria-invalid='true']) {
+  align-items: flex-start;
+}
+.inline:has([aria-invalid='true']) > button {
+  margin-top: calc(var(--lh-sm) + var(--s-1));
+}
+/* A button on the line of a field is as tall as the field. */
+.inline > button {
+  min-height: max(var(--target), calc(var(--lh-input) + var(--s-2) * 2 + 2px));
+}
+.grow {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+.colours {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.legend {
+  padding: 0;
+  margin-bottom: var(--s-1);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  /* The ring of the chosen colour reaches the edge of its target; the row still starts where the text does. */
+  margin-inline-start: calc((var(--target) - 26px) / -2);
+}
+.swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  cursor: pointer;
+}
+.swatch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.dot {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-round);
+  pointer-events: none;
+}
+.swatch input:checked + .dot {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--ink);
+}
+.swatch input:focus-visible + .dot {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+}
+.preview {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+}
+.password {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 380px;
+}

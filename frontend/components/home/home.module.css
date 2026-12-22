@@ -1,0 +1,192 @@
+/* “My tasks” and “Updates”: ruled lines, as in a planner. No boxes around things that a line already separates. */
+.groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+  align-content: start;
+}
+.groupTitle {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--line-strong);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: 600;
+}
+.groupDate {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.groupCount {
+  margin-inline-start: auto;
+  font-weight: 400;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+}
+.overdue {
+  color: var(--danger);
+}
+.today {
+  color: var(--accent);
+}
+.upcoming,
+.none {
+  color: var(--ink);
+}
+.rows,
+.threads,
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rows li + li {
+  border-top: var(--hairline);
+}
+.task {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 52px;
+  padding: var(--s-2) var(--s-2);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.task:hover {
+  background: var(--hover);
+}
+.date {
+  flex: none;
+  width: 56px;
+  font-size: var(--fs-detail);
+  line-height: var(--lh-detail);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.late {
+  color: var(--danger);
+  font-weight: 600;
+}
+.now {
+  color: var(--accent);
+  font-weight: 600;
+}
+.what {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.taskTitle {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.where {
+  font-size: var(--fs-detail);
+  line-height: var(--lh-detail);
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread {
+  padding: var(--s-4) 0;
+  border-top: var(--hairline);
+}
+.thread:first-child {
+  border-top: 1px solid var(--line-strong);
+}
+.threadHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: var(--r-round);
+}
+.thread[data-unread] .dot {
+  background: var(--accent);
+}
+.threadTitle {
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.threadLink {
+  text-decoration: none;
+}
+.threadLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+  /* A taller target that takes no more room: the padding and the margin cancel each other. */
+  .threadLink {
+    display: block;
+    padding-block: var(--s-3);
+    margin-block: calc(-1 * var(--s-3));
+  }
+}
+.entries {
+  margin-top: var(--s-3);
+  margin-inline-start: calc(8px + var(--s-3));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-3);
+}
+.entry {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+}
+.sentence {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s-2);
+  align-items: baseline;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+}
+.entry[data-unread] .sentence {
+  color: var(--ink);
+}
+.who {
+  font-weight: 600;
+}
+.when {
+  font-size: var(--fs-detail);
+  line-height: var(--lh-detail);
+  color: var(--ink-3);
+}
+.excerpt {
+  margin-top: 2px;
+  padding-inline-start: var(--s-3);
+  border-inline-start: 2px solid var(--line);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}

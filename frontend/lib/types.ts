@@ -9,7 +9,8 @@ export type WorkspaceRef = { id: string; name: string; role: Role };
 export type Workspace = { id: string; name: string; role?: Role };
 export type Member = { userId: string; name: string; color: string; role: Role };
 export type BoardSummary = { id: string; workspaceId: string; name: string; archived: boolean };
-export type List = { id: string; boardId: string; name: string; position: string; archived: boolean };
+/** inished: the list for finished work, where nothing is overdue. Absent in events from before it existed. */
+export type List = { id: string; boardId: string; name: string; position: string; archived: boolean; finished?: boolean };
 export type Label = { id: string; name: string; color: LabelColour };
 export type CheckItem = { id: string; text: string; done: boolean };
 
@@ -34,7 +35,8 @@ export type Task = {
   updatedAt: string;
 };
 
-export type Comment = { id: string; taskId: string; userId: string; body: string; createdAt: string };
+// `version` and `editedAt` are missing from events stored before comments could be edited: read them as 1 and null.
+export type Comment = { id: string; taskId: string; userId: string; body: string; createdAt: string; version?: number; editedAt?: string | null };
 export type Activity = { id: string; taskId: string; userId: string; kind: string; data: Record<string, unknown>; createdAt: string };
 
 export type BoardSnapshot = { seq: number; board: BoardSummary; lists: List[]; tasks: Task[] };
@@ -50,6 +52,8 @@ export type BoardEvent = { seq: number; boardId: string; mutationId: string | nu
 export type WorkspaceDetail = {
   workspace: Workspace;
   members: Member[];
+  /** People who left and still appear on tasks, comments or history. */
+  formerMembers?: { userId: string; name: string; color: string }[];
   boards: BoardSummary[];
   labels: Label[];
 };
@@ -58,6 +62,15 @@ export type WorkspaceDetail = {
 export type OpenInvite = { id: string; role: Role; createdBy: string; expiresAt: string };
 export type InvitePreview = { workspaceName: string; role: Role };
 
+export type FieldProblem = { code: string; values?: Record<string, unknown> };
 export type ApiErrorBody = {
-  error: { code: string; message: string; fields?: Record<string, string>; current?: unknown };
+  error: {
+    code: string;
+    message: string;
+    reason?: string;
+    values?: Record<string, unknown>;
+    fields?: Record<string, string>;
+    problems?: Record<string, FieldProblem>;
+    current?: unknown;
+  };
 };

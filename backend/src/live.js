@@ -1,6 +1,7 @@
 import { Server } from "socket.io";
 import { ApiError } from "./errors.js";
 import { findSession } from "./session.js";
+import { countUnread } from "./updates.js";
 import { boardAccess } from "./work.js";
 
 const boardRoom = (id) => `board:${id}`;
@@ -18,6 +19,8 @@ export function createLive({ httpServer, db, isAllowedOrigin }) {
   });
   const sent = new Map(); // board id -> last seq that went out
   const queue = new Map(); // board id -> the send that is running
+  const toTell = new Set(); // people whose number of unread updates may have changed
+  let telling = Promise.resolve();
   const q = (sql, params) => db.query(sql, params);
 
   io.use(async (socket, next) => {
@@ -37,7 +40,7 @@ export function createLive({ httpServer, db, isAllowedOrigin }) {
     socket.join([userRoom(userId), sessionRoom(hash)]);
     // The session may have ended between the sign-in above and joining its room, where nobody could reach this socket yet.
     const signedIn = findSession(db, socket.handshake.headers.cookie).then((session) => {
-      if (!session) throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
+      if (!session) throw new ApiError("UNAUTHENTICATED");
     });
 
     socket.on("board:join", async (message, ack) => {
@@ -108,8 +111,22 @@ export function createLive({ httpServer, db, isAllowedOrigin }) {
     }
   }
 
+  /** Sends each person's number to all their screens. One after the other, so that the last number sent is the newest. */
+  function tellUnread(userIds) {
+    for (const id of userIds) if (io.of("/").adapter.rooms.has(userRoom(id))) toTell.add(id);
+    if (!toTell.size) return telling.catch(() => {});
+    return (telling = telling.catch(() => {}).then(async () => {
+      const ids = [...toTell];
+      toTell.clear();
+      if (!ids.length) return;
+      const unread = await countUnread(q, ids);
+      for (const id of ids) io.to(userRoom(id)).emit("updates", { unread: unread.get(id) ?? 0 });
+    }));
+  }
+
   return {
     io,
+    tellUnread,
     /** Sends what was saved since the last send, in order. Reading it back keeps two quick changes from swapping. */
     publish(boardId, firstSeq) {
       const run = (queue.get(boardId) ?? Promise.resolve()).catch(() => {}).then(() => send(boardId, firstSeq));
@@ -124,9 +141,11 @@ export function createLive({ httpServer, db, isAllowedOrigin }) {
       boardIds.forEach(presence);
     },
     workspaceDeleted(workspaceId, boardIds) {
+      const people = [...(io.of("/").adapter.rooms.get(workspaceRoom(workspaceId)) ?? [])].map((id) => io.of("/").sockets.get(id)?.data.userId).filter(Boolean);
       io.to(workspaceRoom(workspaceId)).emit("removed", { workspaceId });
       io.in(workspaceRoom(workspaceId)).socketsLeave(boardIds.map(boardRoom));
       io.in(workspaceRoom(workspaceId)).socketsLeave(workspaceRoom(workspaceId));
+      return tellUnread(people);
     },
     endSessions: (hashes) => hashes.length && io.in(hashes.map(sessionRoom)).disconnectSockets(true),
     endExpired() {

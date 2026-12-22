@@ -183,6 +183,7 @@ test("old people and tickets are copied once, the old tables stay as they were",
   const seen = await rosa.ok("GET", `/boards/${board.id}`);
   assert.deepEqual(seen.tasks.map((x) => x.title), [...Array.from({ length: 130 }, (_, i) => `Ticket ${i + 1}`), "Untitled ticket"]);
   assert.deepEqual([seen.tasks[0].priority, seen.tasks[2].priority, seen.tasks[0].dueOn], ["low", "high", "2024-05-06"]);
+  assert.deepEqual(seen.lists.filter((l) => l.finished).map((l) => l.name), ["Done"]);
 
   // Work goes on: copied tasks move, new ones line up behind them, and copying again adds only what is new.
   await rosa.ok("POST", `/tasks/${seen.tasks[5].id}/move`, { listId: seen.lists[0].id, afterId: null });
@@ -231,6 +232,18 @@ test("the first old schema with first and last names is copied too", async (ctx)
   });
   ctx.after(() => server.close());
   assert.deepEqual(await server.sql("SELECT name FROM tickln.users"), [{ name: "Ana Reis" }]);
+
+  // A board that a later copy makes has its list for finished work; a choice made on an older board stays.
+  const marked = () => server.sql(`SELECT u.name, l.name AS list FROM tickln.lists l JOIN tickln.boards b ON b.id = l.board_id
+    JOIN tickln.members m ON m.workspace_id = b.workspace_id JOIN tickln.users u ON u.id = m.user_id WHERE l.finished ORDER BY u.name`);
+  await server.sql("INSERT INTO public.tickets (title, user_id) VALUES ('Old', 1)");
+  await copyOldData(server.db);
+  assert.deepEqual(await marked(), [{ name: "Ana Reis", list: "Done" }]);
+  await server.sql("UPDATE tickln.lists SET finished = false");
+  await server.sql("INSERT INTO public.users (first_name, last_name, email, password) VALUES ('Bo', 'Lund', 'bo@old.example', 'x')");
+  await server.sql("INSERT INTO public.tickets (title, user_id) VALUES ('Older', 1), ('His', 2)");
+  await copyOldData(server.db);
+  assert.deepEqual(await marked(), [{ name: "Bo Lund", list: "Done" }]);
 });
 
 test("a local database survives a restart and refuses a second process", async (ctx) => {
@@ -238,7 +251,7 @@ test("a local database survives a restart and refuses a second process", async (
   ctx.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const options = { databaseUrl: null, pgliteDir: path.join(dir, "db") };
   let db = await openDb(options);
-  assert.equal((await migrate(db)).length, 3);
+  assert.equal((await migrate(db)).length, 5);
   await db.close();
   db = await openDb(options);
   assert.deepEqual(await migrate(db), []);

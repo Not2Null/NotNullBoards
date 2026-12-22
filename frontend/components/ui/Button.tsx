@@ -9,6 +9,8 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: boolean;
   busy?: boolean;
   children?: ReactNode;
+  /** So that a caller can move the focus to the button. */
+  ref?: React.Ref<HTMLButtonElement>;
 };
 
 export function Button({ variant = 'secondary', size = 'md', icon = false, busy = false, className, children, disabled, type = 'button', ...rest }: Props) {

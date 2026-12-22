@@ -1,0 +1,74 @@
+.group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.legend {
+  padding: 0;
+  margin-block-end: var(--s-1);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  background: var(--sunken);
+  padding: 2px;
+  gap: 2px;
+}
+.option {
+  position: relative;
+  display: inline-flex;
+}
+/* The radio covers its segment, unseen: it takes the clicks, the keys and the focus. */
+.option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.option span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--target) - 6px);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-1);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.option input:hover + span {
+  color: var(--ink);
+}
+.option input:checked + span {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+.option input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .option span {
+    min-height: var(--target);
+  }
+}
+/* The Arabic choice on an English page uses the computer's own letters, so the Arabic files are not fetched for it. */
+:global(:root:lang(en)) .option[lang='ar'] span {
+  font-family: system-ui, sans-serif;
+}
+@media (forced-colors: active) {
+  .option input:checked + span {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

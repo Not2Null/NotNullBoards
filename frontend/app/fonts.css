@@ -1,0 +1,90 @@
+/* The four faces, self-hosted from public/fonts (sources and licences there; scripts/build-fonts.py).
+   "Tickln Sans" is a subset of Source Sans 3 and "Tickln Serif" of Source Serif 4: their licence keeps
+   the name "Source" for the unchanged files.
+   The browser fetches a file only when the page shows a character in its range, so Arabic files stay
+   on the server until there is Arabic to show. Each face has a fallback of the same width, so that
+   text does not move when the file arrives. */
+
+@font-face {
+  font-family: "Tickln Sans";
+  src: url("/fonts/v1/source-sans-3-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Tickln Sans";
+  src: url("/fonts/v1/source-sans-3-latin-ext.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Tickln Serif";
+  src: url("/fonts/v1/source-serif-4-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Tickln Serif";
+  src: url("/fonts/v1/source-serif-4-latin-ext.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Noto Sans Arabic";
+  src: url("/fonts/v1/noto-sans-arabic-arabic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Noto Naskh Arabic";
+  src: url("/fonts/v1/noto-naskh-arabic-arabic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: "Tickln Sans Fallback";
+  src: local("Arial");
+  size-adjust: 89.76%;
+  ascent-override: 114.08%;
+  descent-override: 44.56%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Tickln Serif Fallback";
+  src: local("Georgia");
+  size-adjust: 101.65%;
+  ascent-override: 101.92%;
+  descent-override: 32.96%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Noto Sans Arabic Fallback";
+  src: local("Arial");
+  size-adjust: 124.8%;
+  ascent-override: 110.1%;
+  descent-override: 59.14%;
+  line-gap-override: 0%;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Noto Naskh Arabic Fallback";
+  src: local("Times New Roman");
+  size-adjust: 113.06%;
+  ascent-override: 94.55%;
+  descent-override: 56.08%;
+  line-gap-override: 0%;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFF;
+}

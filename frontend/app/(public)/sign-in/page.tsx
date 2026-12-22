@@ -1,7 +1,11 @@
 import { Suspense } from 'react';
 import { SignInForm } from '@/components/auth/AuthForm';
+import { getT } from '@/lib/i18n/server';
 
-export const metadata = { title: 'Sign in' };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t('meta.signIn') };
+}
 
 export default function SignInPage() {
   return (

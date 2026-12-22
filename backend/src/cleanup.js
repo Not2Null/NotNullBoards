@@ -10,7 +10,7 @@ export async function cleanUp({ db, live }) {
     }
     return workspaces;
   });
-  for (const { id, boards } of gone) live.workspaceDeleted(id, boards);
+  for (const { id, boards } of gone) await live.workspaceDeleted(id, boards);
   await db.query("DELETE FROM tickln.users WHERE demo AND expires_at <= now()");
   await db.query("DELETE FROM tickln.sessions WHERE expires_at <= now()");
   await db.query("DELETE FROM tickln.invites WHERE expires_at <= now()");

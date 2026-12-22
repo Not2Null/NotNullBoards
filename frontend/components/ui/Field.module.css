@@ -17,8 +17,8 @@
   border-radius: var(--r-1);
   background: var(--surface);
   color: var(--ink);
-  font-size: var(--fs-base);
-  line-height: var(--lh-base);
+  font-size: var(--fs-input);
+  line-height: var(--lh-input);
 }
 .input::placeholder {
   color: var(--ink-3);

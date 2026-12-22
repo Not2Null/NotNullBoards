@@ -17,7 +17,7 @@ function registeredRoutes(router, found = []) {
 }
 
 const PUBLIC = ["GET /api/health", "POST /auth/register", "POST /auth/login", "POST /auth/logout", "POST /demo", "GET /invites/:token"];
-const OWN = ["GET /me", "PATCH /me", "POST /me/password", "POST /workspaces", "POST /invites/:token"];
+const OWN = ["GET /me", "PATCH /me", "POST /me/password", "POST /workspaces", "POST /invites/:token", "GET /me/tasks", "GET /updates", "POST /updates/read"];
 // Allowed for a viewer: reading, and leaving (checked separately).
 const READ = ["GET /workspaces/:id", "GET /boards/:id", "GET /boards/:id/archive", "GET /tasks/:id"];
 
@@ -51,6 +51,7 @@ test("every route refuses strangers, and viewers can't write", async () => {
     "PATCH /tasks/:id": [`/tasks/${task.id}`, { version: 1, title: "New" }],
     "POST /tasks/:id/move": [`/tasks/${task.id}/move`, { listId: t.done.id, afterId: null }],
     "POST /tasks/:id/comments": [`/tasks/${task.id}/comments`, { body: "New" }],
+    "PATCH /comments/:id": [`/comments/${comment.id}`, { version: 1, body: "New" }],
     "DELETE /comments/:id": [`/comments/${comment.id}`],
   };
   assert.deepEqual(registeredRoutes(server.app.router).sort(), [...PUBLIC, ...OWN, ...Object.keys(calls)].sort(), "a new route needs a line in this test");
@@ -112,8 +113,9 @@ test("invitations: preview, joining twice, withdrawal and expiry", async () => {
   const t = await team(server);
   const w = `/workspaces/${t.workspace.id}`;
   const { invite } = await t.owner.ok("POST", `${w}/invites`, { role: "viewer" });
-  assert.deepEqual(await new Client(server).ok("GET", `/invites/${invite.token}`), { workspaceName: "Team", role: "viewer" });
-  assert.deepEqual(await t.member.ok("POST", `/invites/${invite.token}`), { workspaceId: t.workspace.id });
+  assert.deepEqual(await new Client(server).ok("GET", `/invites/${invite.token}`), {
+    inviterName: "Owner", workspaceName: "Team", boardName: null, role: "viewer", expiresAt: invite.expiresAt });
+  assert.deepEqual(await t.member.ok("POST", `/invites/${invite.token}`), { workspaceId: t.workspace.id, boardId: null });
   assert.equal((await t.owner.ok("GET", w)).members.find((m) => m.userId === t.member.user.id).role, "member", "a link never lowers a role");
 
   const task = await addTask(t.member, t.list.id, "Made by somebody who leaves");
@@ -158,7 +160,7 @@ test("open invitations are listed without their token and can be withdrawn", asy
   const { token, ...invite } = (await t.owner.ok("POST", `${w}/invites`, { role: "admin" })).invite;
   const old = (await t.owner.ok("POST", `${w}/invites`, { role: "viewer" })).invite;
   await server.sql("UPDATE tickln.invites SET expires_at = now() WHERE id = $1", [old.id]);
-  assert.deepEqual(await t.admin.ok("GET", `${w}/invites`), { invites: [{ id: invite.id, role: "admin", createdBy: t.owner.user.id, expiresAt: invite.expiresAt }] });
+  assert.deepEqual(await t.admin.ok("GET", `${w}/invites`), { invites: [{ id: invite.id, role: "admin", boardId: null, createdBy: t.owner.user.id, expiresAt: invite.expiresAt }] });
   const other = await team(server, []);
   assert.equal((await other.owner.send("DELETE", `/workspaces/${other.workspace.id}/invites/${invite.id}`)).status, 404, "only through its own workspace");
   await t.admin.ok("DELETE", `${w}/invites/${invite.id}`);

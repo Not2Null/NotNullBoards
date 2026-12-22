@@ -35,6 +35,7 @@ try {
   A.on('response', (r) => r.request().method() === 'PATCH' && saves.push(r.status()));
   // Three quick ticks while every save takes a while.
   await A.getByRole('button', { name: /^Task \d+: Pack the boxes$/ }).click();
+  await A.getByRole('button', { name: 'Add checklist' }).click();
   for (const item of ['Tape', 'Labels', 'Boxes']) {
     await A.getByLabel('Add a checklist item').fill(item);
     await A.getByLabel('Add a checklist item').press('Enter');

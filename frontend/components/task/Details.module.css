@@ -1,0 +1,148 @@
+/* Compact rows: a quiet name, then what is chosen. Fine rules hold them together. */
+.details {
+  display: grid;
+  border-block: var(--hairline);
+  padding-block: var(--s-1);
+}
+.row,
+.add {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-2);
+}
+.name {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-3);
+}
+.content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-2);
+  min-width: 0;
+}
+.value,
+.plain,
+.select {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  min-height: var(--target);
+  max-width: 100%;
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  text-align: start;
+}
+.value,
+.select {
+  padding: 2px var(--s-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  background: transparent;
+}
+.value:hover,
+.value[aria-expanded='true'] {
+  background: var(--hover);
+}
+.select {
+  cursor: pointer;
+  color: var(--ink);
+}
+.select:hover {
+  border-color: var(--line-strong);
+  background: var(--hover);
+}
+.select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+.plain {
+  padding-inline: var(--s-2);
+}
+.group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  min-width: 0;
+}
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.none {
+  color: var(--ink-3);
+}
+.due {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  font-variant-numeric: tabular-nums;
+}
+.now {
+  color: var(--accent);
+  font-weight: 600;
+}
+.late {
+  color: var(--danger);
+  font-weight: 600;
+}
+.clear {
+  display: inline-grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--ink-3);
+}
+.clear:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+.adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-1);
+  min-width: 0;
+}
+.addButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--target);
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+.addButton:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+@media (forced-colors: active) {
+  /* The colour is the information. */
+  .dot {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}

@@ -175,6 +175,31 @@ test('details that were read before a new comment don’t hide it', async () => 
   assert.deepEqual([S().detail.t!.comments.length, S().tasks.t!.commentCount], [1, 1]);
 });
 
+test('an edited comment takes the place of the old one only with a higher version', async () => {
+  const two = (id: string, body: string, version?: number) => ({ ...comment(id, body), ...(version ? { version } : {}) });
+  const first = S().loadDetail('t');
+  (await next('GET', /^\/tasks\/t$/)).answer(200, { task: task({ commentCount: 2 }), comments: [two('c1', 'One', 1), two('c2', 'Two', 1)], activity: [] });
+  await first;
+  const shown = () => S().detail.t!.comments.map((c) => c.body);
+
+  event(2, { type: 'comment', comment: two('c1', 'One, edited', 2), commentCount: 2 });
+  assert.deepEqual(shown(), ['One, edited', 'Two'], 'a higher version replaces it where it stands');
+  event(3, { type: 'comment', comment: two('c1', 'Older', 1), commentCount: 2 });
+  event(4, { type: 'comment', comment: two('c1', 'Same version, other words', 2), commentCount: 2 });
+  event(5, { type: 'comment', comment: two('c1', 'No version counts as the first'), commentCount: 2 });
+  event(6, { type: 'comment', comment: two('c1', '', 3), commentCount: 2 });
+  event(7, { type: 'comment', comment: two('c3', ''), commentCount: 2 });
+  assert.deepEqual(shown(), ['One, edited', 'Two'], 'lower, equal and unversioned ones and empty text change nothing');
+
+  // The answer to my own save arrives after somebody's newer one, and a read from before both does too.
+  event(8, { type: 'comment', comment: two('c2', 'Newest', 3), commentCount: 2 });
+  S().takeComment(two('c2', 'My late answer', 2));
+  const late = S().loadDetail('t');
+  (await next('GET', /^\/tasks\/t$/)).answer(200, { task: task({ commentCount: 2 }), comments: [two('c1', 'One', 1), two('c2', 'Two', 1)], activity: [] });
+  await late;
+  assert.deepEqual(shown(), ['One, edited', 'Newest']);
+});
+
 test('an edit begun while my own save runs counts that save as seen', async () => {
   const one = S().saveTask('t', { title: 'First' });
   const seen = S().tasks.t!.version;

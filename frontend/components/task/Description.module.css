@@ -1,0 +1,48 @@
+.section {
+  min-width: 0;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-2);
+  min-height: var(--target);
+}
+.head h3 {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.edit {
+  margin-inline-start: auto;
+}
+.text {
+  /* As tall as the field with its two rows, so that what is below doesn't move when writing ends. */
+  min-height: calc(2 * var(--lh-input) + 2 * var(--s-2) + 2px);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  font-size: var(--fs-input);
+  line-height: var(--lh-input);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Nothing to write in: the words start where the heading does. */
+.text:not(.editable) {
+  min-height: 0;
+  padding-inline: 0;
+  border: 0;
+}
+.editable {
+  cursor: text;
+  border-color: var(--line);
+}
+.editable:hover {
+  border-color: var(--line-strong);
+}
+.none {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-3);
+}

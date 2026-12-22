@@ -1,0 +1,136 @@
+.set {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.legend {
+  padding: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.hint,
+.finished {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-3);
+}
+.lists {
+  list-style: none;
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.row {
+  display: grid;
+  grid-template-columns: var(--target) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--s-1);
+}
+.tick {
+  display: grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  cursor: pointer;
+}
+.tick input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+/* The names are fields like the two above, so that it is plain they can be changed. */
+.name {
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  background: var(--surface);
+  font-size: var(--fs-input);
+  line-height: var(--lh-input);
+}
+.name[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.row[data-off] .name {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.finished {
+  grid-column: 2;
+  padding-block: var(--s-1) 0;
+}
+.row[data-off] .finished {
+  visibility: hidden;
+}
+.error {
+  margin-top: var(--s-2);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+
+/* The form, and beside it the board it makes. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: var(--s-10);
+  align-items: start;
+}
+.form {
+  display: grid;
+  gap: var(--s-5);
+}
+.preview {
+  min-width: 0;
+  border-inline-start: var(--hairline);
+  padding-inline-start: var(--s-8);
+  pointer-events: none;
+}
+.previewName {
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+}
+/* The board's own row of columns, narrowed to sit beside the form. */
+.preview .previewColumns {
+  padding: var(--s-3) 0 0;
+  overflow: hidden;
+}
+.preview .previewColumn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+.previewBody {
+  padding: var(--s-2);
+  border-top: var(--hairline);
+  min-height: 160px;
+}
+.previewAdd {
+  display: block;
+  font-size: var(--fs-slip);
+  line-height: var(--lh-slip);
+  color: var(--ink-3);
+}
+.previewNone {
+  margin-top: var(--s-3);
+  color: var(--ink-2);
+}
+/* Narrower than this the columns beside the form cut their names short, so the form stands alone. */
+@media (max-width: 1199px) {
+  .layout {
+    grid-template-columns: minmax(0, 480px);
+  }
+  .preview {
+    display: none;
+  }
+}

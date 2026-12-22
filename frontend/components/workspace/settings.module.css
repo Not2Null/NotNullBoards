@@ -1,0 +1,139 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+/* The button stays on the line of the input when a message appears under it. */
+.inline:has([aria-invalid='true']) {
+  align-items: flex-start;
+}
+.inline:has([aria-invalid='true']) > button {
+  margin-top: calc(var(--lh-sm) + var(--s-1));
+}
+/* A button on the line of a field is as tall as the field. */
+.inline > button {
+  min-height: max(var(--target), calc(var(--lh-input) + var(--s-2) * 2 + 2px));
+}
+.grow {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+.quiet {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+}
+.error {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--danger);
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border-top: var(--hairline);
+}
+.rows > li {
+  border-bottom: var(--hairline);
+}
+
+/* People: one ruled line each. */
+.person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 190px 88px;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  min-height: 52px;
+  padding: var(--s-2) 0;
+}
+.who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.you {
+  color: var(--ink-3);
+}
+.role {
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.act {
+  justify-self: end;
+}
+
+/* Labels: what it looks like, then its name, its colour and the way to delete it. */
+.label {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 128px 88px;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding: var(--s-2) 0;
+}
+.chipCell {
+  min-width: 0;
+  display: flex;
+}
+.newLabel {
+  padding-top: var(--s-2);
+}
+
+.board {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 52px;
+  padding: var(--s-2) 0;
+}
+.board bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dialog {
+  display: grid;
+  gap: var(--s-4);
+}
+.dialog p {
+  color: var(--ink-2);
+}
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.invite {
+  max-width: 560px;
+}
+
+@media (max-width: 719px) {
+  .person {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .role {
+    grid-column: 2;
+  }
+  .act {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  .label {
+    grid-template-columns: minmax(0, 1fr) 120px;
+  }
+  .chipCell {
+    grid-column: 1 / -1;
+  }
+}

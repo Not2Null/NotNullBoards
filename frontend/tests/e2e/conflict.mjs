@@ -52,16 +52,16 @@ try {
   const kept = await alert.evaluate((el) => el.textContent ?? '');
   check(results, 'the conflict names the field in words', /the title/.test(kept), kept.replace(/\s+/g, ' ').slice(0, 120));
 
-  // Keep my change: the edit goes through over theirs.
-  await A.getByRole('button', { name: 'Keep my change' }).click();
+  // Keep my changes: the edit goes through over theirs.
+  await A.getByRole('button', { name: 'Keep my changes' }).click();
   await A.locator('#task-title', { hasText: 'Ship the lamp, my wording' }).waitFor({ timeout: 10000 }).then(
-    () => check(results, '“Keep my change” saves the text', true),
-    () => check(results, '“Keep my change” saves the text', false),
+    () => check(results, '“Keep my changes” saves the text', true),
+    () => check(results, '“Keep my changes” saves the text', false),
   );
 
   await alert.waitFor({ state: 'hidden', timeout: 10000 });
 
-  // Second conflict, resolved with “Use theirs”.
+  // Second conflict, resolved with “Use current version”.
   dropEvents = true;
   await B.getByRole('button', { name: /^Title:/ }).click();
   await B.getByLabel('Task title').fill('Ship the lamp (Ben)');
@@ -72,11 +72,11 @@ try {
   await A.getByLabel('Task title').press('Enter');
   await alert.waitFor({ timeout: 10000 }).then(
     async () => {
-      await A.getByRole('button', { name: 'Use theirs' }).click();
+      await A.getByRole('button', { name: 'Use current version' }).click();
       await A.locator('#task-title', { hasText: 'Ship the lamp (Ben)' }).waitFor({ timeout: 10000 });
-      check(results, '“Use theirs” takes the other version', true);
+      check(results, '“Use current version” takes the other version', true);
     },
-    () => check(results, '“Use theirs” takes the other version', false, 'no second conflict'),
+    () => check(results, '“Use current version” takes the other version', false, 'no second conflict'),
   );
 
   // The other change arrives while the first page is still typing.

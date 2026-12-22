@@ -1,0 +1,46 @@
+# Tickln: from working to ready for real people
+
+Goal: a small team can trust it with its work, find it easy from the first minute, and one developer can run it.
+Every line is either done and tested, or listed under "Not done". No change may weaken what the tests already prove (order, conflicts, roles).
+
+Branches, each with its own pull request on top of the one before, so they can be read:
+1. `tickln-2`: the rebuild plus the fixes from the independent review
+2. `tickln-experience`: design and the whole journey, in English and Arabic
+3. `tickln-production`: running it safely
+4. later: import from other tools
+
+## 2. Experience
+
+Principles, from what other teams published:
+- Structure is felt, not seen: fewer borders and icons, calmer sidebar, the work in front (Linear, March 2026).
+- Three inputs make a theme: base, accent, contrast (Linear, 2024).
+- One column at a time on a phone, the others one tap away; long press to drag, and always a way to move without dragging (37signals Card Table; WCAG 2.5.7, technique G219).
+- The empty first board is part of the introduction: add one task, invite one person, see it move.
+
+The details are in [EXPERIENCE.md](EXPERIENCE.md).
+
+## 3. Running it safely
+
+| What | How | Proof |
+|---|---|---|
+| More than one process | Events are already rows with a `seq`. After a commit: `NOTIFY` with the board id (delivered after commit, in commit order, below 8000 bytes). Each process reads the new rows and serves its own sockets. `LISTEN` needs its own direct connection, not one from a transaction pooler; after it reconnects it catches up by `seq`. Presence rows carry a process heartbeat and expire. Rate limits in PostgreSQL. PGlite stays the one-process mode. | Two API processes on one PostgreSQL: move on one, seen on the other; kill one, the browser moves over and catches up; cut the `LISTEN` connection |
+| Sticky sessions | Not needed when the browser uses WebSocket only (Socket.IO docs). That gives up the polling fallback, so a clear message and retry is shown where WebSocket is blocked. The upgrade through `next start` is not documented by Next, so a test guards it | Browser suite asserts the transport |
+| Email | A maintained mail package, SMTP or a provider's HTTP API (free Render services block SMTP ports). Without settings, messages go to a local folder | Tests read the message and use its link |
+| Password reset, address check | Random token, stored hashed, single use, short life; same answer and timing for unknown addresses; link built from `APP_ORIGIN`; no automatic sign-in; ends every session; a notice by email (OWASP Forgot Password) | Reuse, expiry, unknown address, Host header |
+| Passwords | At least 12 characters, up to 128, common ones refused from a list shipped with the server | |
+| Invitation links | Stored hashed, listed and withdrawn in settings | |
+| Account | Open sessions, end one or all, delete the account, download my data | |
+| Logs and health | One JSON line per request with an id that error answers also carry; live and ready checks; no bodies, tokens or addresses | |
+| Content Security Policy | Nonces force every page to be rendered per request, so choose per route; hash support in Next is experimental. Decide by measuring | Browser suite fails on any violation |
+| Backup | Backup and restore commands. The restore test needs a real `pg_dump`; if none can run here, it runs in CI and is marked so | Row counts and a sign-in after the restore |
+| Old database | A rehearsal of the copy on a restored backup, longer time limit for that step, written steps back | Needs a copy of the real data |
+| Release | Dockerfiles without root, compose file, GitHub Actions: types, lint, all suites on both databases, browser suite, audit, image build. Docker isn't on this computer, so images are proven only in CI | Green run |
+| Load | 200 people on 20 boards, p50/p95/p99 from click to the other screen | Numbers with the machine |
+
+## Not done, on purpose
+
+File uploads (paid storage and scanning), billing, calendar sync, editing or reading without a connection (a cached board could show up for the next person), single sign-on.
+
+## Decided by the owners
+
+Hosting, database, domain and mail accounts (a free Render database is deleted after 30 days plus 14, so not for real work), merging, and a licence.

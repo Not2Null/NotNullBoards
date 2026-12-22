@@ -12,7 +12,7 @@ export function accountRoutes({ db, live, config, command }) {
   const router = Router();
   const limit = (max, windowMs, options = {}) => rateLimit({
     windowMs, limit: max, standardHeaders: "draft-7", legacyHeaders: false, validate: { xForwardedForHeader: false },
-    handler: (req, res, next) => next(new ApiError(429, "TOO_MANY_TRIES", "Too many tries. Wait a few minutes and try again.")),
+    handler: (req, res, next) => next(new ApiError("TOO_MANY_TRIES", { seconds: Math.max(1, Math.ceil((req.rateLimit.resetTime - Date.now()) / 1000)) })),
     ...options,
   });
   const { limits } = config;
@@ -32,8 +32,7 @@ export function accountRoutes({ db, live, config, command }) {
         `INSERT INTO tickln.users (name, email, password_hash, color) VALUES ($1, $2, $3, $4)
          ON CONFLICT (email) DO NOTHING RETURNING *`,
         [input.name, input.email, hash, COLORS[Math.floor(Math.random() * COLORS.length)]]);
-      if (!rows[0]) throw new ApiError(409, "EMAIL_TAKEN", "This email already has an account. Sign in instead.", {
-        fields: { email: "This email already has an account." } });
+      if (!rows[0]) throw invalid({ email: "EMAIL_TAKEN" }, "EMAIL_TAKEN");
       await startSession(q, config, req, res, rows[0].id);
       return rows[0];
     });
@@ -46,7 +45,7 @@ export function accountRoutes({ db, live, config, command }) {
     const user = (await db.query("SELECT * FROM tickln.users WHERE email = $1", [input.email])).rows[0];
     // Compare even without an account, so that the time taken doesn't tell which emails exist.
     const ok = await bcrypt.compare(input.password, user?.password_hash ?? noOne);
-    if (!ok || !user?.password_hash) throw new ApiError(401, "BAD_CREDENTIALS", "The email or password isn't right.");
+    if (!ok || !user?.password_hash) throw new ApiError("BAD_CREDENTIALS");
     await db.tx((q) => startSession(q, config, req, res, user.id));
     if (req.session) live.endSessions([req.session.hash]);
     res.json({ user: toUser(user) });
@@ -91,10 +90,10 @@ export function accountRoutes({ db, live, config, command }) {
   }));
 
   router.post("/me/password", requireSession, perPerson, command(myself, async (w) => {
-    if (w.user.demo) throw new ApiError(403, "DEMO_ACCOUNT", "Sample accounts have no password.");
+    if (w.user.demo) throw new ApiError("DEMO_NO_PASSWORD");
     const input = parse(w.body, { current: anyPassword, next: newPassword });
     const { password_hash: old } = (await w.q("SELECT password_hash FROM tickln.users WHERE id = $1 FOR UPDATE", [w.user.id])).rows[0];
-    if (!old || !(await bcrypt.compare(input.current, old))) throw invalid({ current: "This isn't your current password." });
+    if (!old || !(await bcrypt.compare(input.current, old))) throw invalid({ current: "PASSWORD_WRONG" });
     await w.q("UPDATE tickln.users SET password_hash = $2 WHERE id = $1", [w.user.id, await bcrypt.hash(input.next, config.bcryptCost)]);
     const { rows } = await w.q("DELETE FROM tickln.sessions WHERE user_id = $1 AND token_hash <> $2 RETURNING token_hash", [
       w.user.id, w.req.session.hash]);

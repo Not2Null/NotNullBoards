@@ -1,0 +1,73 @@
+.conflict {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--r-1);
+  background: var(--danger-tint);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+.title {
+  font-weight: 600;
+}
+/* One above the other where the panel is narrow, side by side where there is room. */
+.versions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-2);
+}
+@container (min-width: 420px) {
+  .versions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.version {
+  display: grid;
+  align-content: start;
+  gap: var(--s-1);
+  padding: var(--s-2);
+  border: var(--hairline);
+  border-radius: var(--r-1);
+  background: var(--surface);
+}
+.version h4 {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.text {
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.text mark {
+  background: var(--danger-tint);
+  color: var(--ink);
+  /* Marked by a line as well as by a tint. */
+  text-decoration: underline;
+  text-decoration-color: var(--danger);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.mine .text mark {
+  background: var(--accent-tint);
+  text-decoration-color: var(--accent);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+@media (forced-colors: active) {
+  /* Both selectors, or the rule for one's own side stays ahead and leaves dark words on a dark ground. */
+  .text mark,
+  .mine .text mark {
+    background: Mark;
+    color: MarkText;
+  }
+}

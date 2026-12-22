@@ -1,29 +1,35 @@
+/* The same tasks as one ruled page: a table, and on a phone rows one above the other. The archive uses it too. */
 .wrap {
-  padding: var(--s-3) var(--s-4) var(--s-8);
-  overflow-x: auto;
+  flex: 1;
+  min-height: 0;
   min-width: 0;
+  overflow: auto;
+  padding: var(--s-2) var(--s-4) var(--s-8);
 }
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-sm);
-  min-width: 720px;
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  min-width: 660px;
 }
 .table th,
 .table td {
-  text-align: left;
-  padding: 8px 10px;
+  text-align: start;
+  padding: 6px 10px;
   border-bottom: var(--hairline);
   vertical-align: middle;
 }
+.table td {
+  height: 40px;
+}
 .table thead th {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-detail);
+  line-height: var(--lh-detail);
   font-weight: 600;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   position: sticky;
-  top: 0;
+  top: calc(-1 * var(--s-2));
   background: var(--paper);
   z-index: 1;
 }
@@ -31,33 +37,36 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 28px;
+  min-height: var(--target);
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
 }
 .sortBtn:hover {
   color: var(--ink);
 }
 .table tbody tr:hover {
-  background: var(--hover);
+  background: var(--surface);
 }
-.table tbody tr[data-selected='true'] {
+.table tbody tr[data-selected='true'],
+.table tbody tr[data-changed='true'],
+.rows li[data-selected='true'],
+.rows li[data-changed='true'] {
   background: var(--accent-tint);
+}
+.table tbody tr,
+.rows li {
+  transition: background-color var(--dur) var(--ease);
 }
 .num {
   width: 56px;
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
-  font-family: var(--font-mono);
 }
 .title {
-  min-width: 240px;
+  min-width: 220px;
 }
 .link {
   color: var(--ink);
@@ -71,26 +80,149 @@
 }
 .list {
   color: var(--ink-2);
-  white-space: nowrap;
 }
-.pri {
-  white-space: nowrap;
-}
+.pri,
 .due {
   white-space: nowrap;
 }
-.people,
-.labels {
-  white-space: nowrap;
-}
-.muted {
-  color: var(--ink-3);
+.group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .foot {
+  margin: var(--s-3) 0 0;
+  font-size: var(--fs-detail);
+  line-height: var(--lh-detail);
+  color: var(--ink-3);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: var(--hairline);
+}
+.rows li {
+  display: grid;
+  gap: 4px;
+  padding: var(--s-2) var(--s-1);
+  border-bottom: var(--hairline);
+}
+.rows .link {
+  display: block;
+  min-height: 28px;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+  font-size: var(--fs-detail);
+  line-height: var(--lh-detail);
+  color: var(--ink-3);
+}
+.number {
+  font-variant-numeric: tabular-nums;
+}
+.inList {
+  color: var(--ink-2);
+}
+.faces {
+  display: inline-flex;
+  margin-inline-start: auto;
+}
+.sort {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: var(--s-3) 0 0;
-  font-size: var(--fs-xs);
+  gap: var(--s-2);
+  padding-block-end: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.select {
+  min-height: var(--target);
+  padding-block: 0;
+  padding-inline: var(--s-2) var(--s-6);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  background: var(--surface);
+  font-size: var(--fs-input);
+}
+.reverse {
+  display: inline-grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* A task's title is the way into it: tall enough for a finger in the table, the rows and the archive. */
+@media (pointer: coarse) {
+  .link {
+    display: block;
+    padding-block: calc((var(--target) - var(--lh-base)) / 2);
+  }
+  .sortBtn {
+    min-width: var(--target);
+  }
+  /* The title's own padding is the row's air. */
+  .table td {
+    padding-block: 0;
+  }
+  .rows li {
+    padding-block: 0 var(--s-2);
+    gap: 0;
+  }
+}
+
+/* The archive: the same rows, with the way back at the end of each. */
+.section + .section {
+  margin-block-start: var(--s-6);
+}
+.heading {
+  font-size: var(--fs-detail);
+  line-height: var(--lh-detail);
+  font-weight: 600;
   color: var(--ink-3);
+  padding-block: var(--s-2);
+}
+.archived {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 880px;
+  border-top: var(--hairline);
+}
+.archived li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 52px;
+  padding: 6px var(--s-1);
+  border-bottom: var(--hairline);
+}
+.archived li[data-selected='true'] {
+  background: var(--accent-tint);
+}
+.what {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 719px) {
+  .wrap {
+    padding: var(--s-2) var(--s-3) var(--s-6);
+  }
 }

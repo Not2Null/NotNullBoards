@@ -1,9 +1,11 @@
 'use client';
 
-import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type KeyboardEvent, type ReactNode } from 'react';
+import { useAnchored } from './Popover';
+import styles from './Menu.module.css';
 
 const CloseCtx = createContext<() => void>(() => {});
-import styles from './Menu.module.css';
+const ITEMS = '[role^="menuitem"]:not(:disabled)';
 
 type MenuProps = {
   label: string;
@@ -16,75 +18,59 @@ type MenuProps = {
 
 /** Button that opens a list of actions. Arrow keys move between items; Escape returns focus to the button. */
 export function Menu({ label, trigger, children, align = 'end', triggerClassName, disabled }: MenuProps) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const btn = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
+  const { open, close, panel, triggerProps, panelProps } = useAnchored(align);
 
   useEffect(() => {
-    if (!open) return;
-    const first = wrap.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)');
-    first?.focus();
-    const onDown = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    btn.current?.focus();
-  };
-  // Focus the button after the list unmounts, so keyboard users land back on the trigger.
+    if (open) panel.current?.querySelector<HTMLElement>(ITEMS)?.focus();
+  }, [open, panel]);
 
   function onKey(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Escape') {
+      e.preventDefault();
       e.stopPropagation();
       close();
-      return;
-    }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
       e.preventDefault();
-      const items = Array.from(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []);
-      if (items.length === 0) return;
+      const items = Array.from(panel.current?.querySelectorAll<HTMLElement>(ITEMS) ?? []);
       const i = items.indexOf(document.activeElement as HTMLElement);
-      const next = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
+    } else if (e.key === 'Tab') {
+      // The next Tab goes on from the button.
+      close();
     }
-    if (e.key === 'Tab') setOpen(false);
   }
 
   return (
-    <div ref={wrap} className={styles.wrap} onKeyDown={onKey}>
-      <button
-        ref={btn}
-        type="button"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        className={`${styles.trigger} ${triggerClassName ?? ''}`}
-        disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
-      >
+    <span className={styles.wrap}>
+      <button type="button" aria-label={label} aria-haspopup="menu" className={`${styles.trigger} ${triggerClassName ?? ''}`} disabled={disabled} {...triggerProps}>
         {trigger}
       </button>
-      {open ? (
-        <div id={menuId} role="menu" aria-label={label} className={`${styles.menu} ${align === 'start' ? styles.menuLeft : ''}`}>
-          <CloseCtx.Provider value={close}>{children}</CloseCtx.Provider>
-        </div>
-      ) : null}
-    </div>
+      <div {...panelProps} role="menu" aria-label={label} className={styles.menu} onKeyDown={onKey}>
+        {open ? <CloseCtx.Provider value={close}>{children}</CloseCtx.Provider> : null}
+      </div>
+    </span>
   );
 }
 
-export function MenuItem({ onSelect, children, danger, disabled }: { onSelect: () => void; children: ReactNode; danger?: boolean; disabled?: boolean }) {
+type ItemProps = {
+  onSelect: () => void;
+  children: ReactNode;
+  danger?: boolean;
+  disabled?: boolean;
+  /** Set for one choice out of several: the chosen one is marked. */
+  checked?: boolean;
+  lang?: string;
+};
+
+export function MenuItem({ onSelect, children, danger, disabled, checked, lang }: ItemProps) {
   const close = useContext(CloseCtx);
   return (
     <button
       type="button"
-      role="menuitem"
+      role={checked === undefined ? 'menuitem' : 'menuitemradio'}
+      aria-checked={checked}
+      lang={lang}
       className={`${styles.item} ${danger ? styles.danger : ''}`}
       disabled={disabled}
       onClick={() => {
@@ -92,6 +78,11 @@ export function MenuItem({ onSelect, children, danger, disabled }: { onSelect: (
         onSelect();
       }}
     >
+      {checked === undefined ? null : (
+        <span className={styles.mark} aria-hidden="true">
+          {checked ? '✓' : ''}
+        </span>
+      )}
       {children}
     </button>
   );

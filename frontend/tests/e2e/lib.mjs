@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 export const BASE = process.env.TICKLN_WEB ?? 'http://localhost:3000';
-export const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'screenshots');
+export const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), process.env.TICKLN_SHOTS ?? 'screenshots');
 mkdirSync(SHOTS, { recursive: true });
 
 export async function playwright() {
@@ -13,9 +13,10 @@ export async function playwright() {
 }
 
 /** Launches Chrome, returns { browser, context, page, problems } where problems collects console errors and failed API calls. */
-export async function openPage(pw, { viewport = { width: 1280, height: 860 }, colorScheme = 'light', touch = false, ctx } = {}) {
+export async function openPage(pw, { viewport = { width: 1280, height: 860 }, colorScheme = 'light', touch = false, locale = 'en-US', timezoneId, ctx } = {}) {
   const browser = ctx?.browser ?? (await pw.chromium.launch({ channel: 'chrome' }));
-  const context = await browser.newContext({ viewport, colorScheme, baseURL: BASE, hasTouch: touch, isMobile: touch });
+  // English unless a test chooses otherwise, whatever this computer is set to.
+  const context = await browser.newContext({ viewport, colorScheme, baseURL: BASE, hasTouch: touch, isMobile: touch, locale, ...(timezoneId ? { timezoneId } : {}) });
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => {
@@ -100,16 +101,15 @@ export async function holdEvents(page) {
   return hold;
 }
 
-/** On the start page: creates a workspace and a board, and waits until the board is live. */
+/** On the start page or a team without boards: creates the team and a board without lists, and waits until it is live. */
 export async function makeBoard(page, workspaceName, boardName) {
   await page.waitForURL(/\/start|\/w\//, { timeout: 15000 });
-  if (page.url().includes('/start')) {
-    await page.getByLabel('Workspace name').fill(workspaceName);
-    await page.getByRole('button', { name: 'Create workspace' }).click();
-  }
-  await page.waitForURL(/\/w\/[^/]+/, { timeout: 15000 });
-  await page.getByLabel('Board name').locator('visible=true').waitFor({ timeout: 15000 });
-  await page.getByLabel('Board name').locator('visible=true').fill(boardName);
+  const board = page.getByLabel('Board name').locator('visible=true');
+  await board.waitFor({ timeout: 15000 });
+  if (page.url().includes('/start')) await page.getByLabel('Team name').fill(workspaceName);
+  // The starter lists are left out, so that each test makes the lists it needs.
+  for (const box of await page.getByRole('checkbox', { name: /^Include / }).locator('visible=true').all()) await box.uncheck();
+  await board.fill(boardName);
   await page.getByRole('button', { name: 'Create board' }).locator('visible=true').click();
   await page.waitForURL(/\/b\/[^/]+/, { timeout: 15000 });
   await page.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });

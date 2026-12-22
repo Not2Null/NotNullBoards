@@ -1,80 +1,121 @@
 # Tickln design
 
-Tickln is a quiet, dense, fast work tool for a small team's board. It should feel like a good paper planner
-on a warm desk: low noise, fine hairlines, and one colour that means "look here". Tokens live in
-`frontend/app/globals.css`; components use CSS modules and only token names, never raw colours.
+A working paper planner: fine rules, square slips, calm surroundings, one burnt orange for what is active or
+urgent. [EXPERIENCE.md](EXPERIENCE.md) says what the screens should become; this file says what to build them
+from. Paths are under `frontend/`.
 
 ## Look
 
-- Warm paper surfaces, not white and not grey. Slips sit one step lighter than the board; columns sit one step darker.
-- Hairlines (1px `--line`) separate everything. No drop shadows, no gradients, no glass, no blur.
-  Popovers and dialogs are separated by a hairline border and a scrim.
-- Tasks are compact slips: 3px radius, 8px × 10px padding, one or two lines of title, a meta row beneath.
-  They are never large cards.
-- No emoji, no decorative illustration, no stat tiles, no greeting banners, no charts that do not show real data.
+- Warm paper. No drop shadows, gradients, glass or blur; hairlines (`--hairline`) separate things, and popovers
+  and dialogs add a scrim or a hairline border.
+- Tasks are compact slips, never large cards. A task is lighter than its list, in dark mode too.
+- No emoji, decorative illustration, stat tiles, greeting banners or charts without real data.
 
-## Colour
+## Tokens (`app/globals.css`)
+
+CSS modules use token names only, never raw colours. Light is the default; dark follows the system unless
+Account sets `data-theme` on `<html>`.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--paper` | `#f4f0e6` | `#161411` | page background |
-| `--surface` | `#fbf9f3` | `#1e1b17` | slips, panels, dialogs |
-| `--sunken` | `#eae4d6` | `#25211c` | columns, inputs at rest |
-| `--line` / `--line-strong` | `#d8d0be` / `#857b68` | `#393329` / `#7d7566` | hairlines / input and control borders (3:1) |
-| `--ink` / `--ink-2` / `--ink-3` | `#1e1a14` / `#5a5345` / `#6a6253` | `#ede7db` / `#b5ada0` / `#978f81` | text, secondary, tertiary (all ≥ 4.5:1) |
-| `--accent` | `#b0401a` burnt vermilion | `#f2895e` | focus ring, primary button, selection, urgent |
-| `--danger` | `#9a1e14` | `#ff8a80` | errors, destructive confirmations |
+| `--paper` | `#f4f0e6` | `#161411` | page |
+| `--sunken` | `#eae4d6` | `#1e1b17` | list ground, inputs at rest |
+| `--surface` | `#fbf9f3` | `#2b2620` | task, panel, dialog, menu |
+| `--hover` | `#efe9dc` | `#37312a` | hover |
+| `--line` | `#d8d0be` | `#484035` | hairline; never the only edge of a control |
+| `--line-strong` | `#857b68` | `#918675` | control border (3:1) |
+| `--ink`, `--ink-2`, `--ink-3` | `#1e1a14`, `#5a5345`, `#6a6253` | `#ede7db`, `#b5ada0`, `#aaa193` | text |
+| `--accent`, `--on-accent` | `#b0401a`, `#ffffff` | `#f2895e`, `#17110c` | focus, primary button, selection, urgent |
+| `--danger`, `--on-danger` | `#9a1e14`, `#ffffff` | `#ff8a80`, `#17110c` | errors, destructive actions |
 
-Labels have eight colours (red, orange, yellow, green, teal, blue, violet, grey). Each is text on its own tint,
-for example `--label-teal-fg` on `--label-teal-bg`, and every pair is at least 4.5:1 in both themes.
-Labels are always shown with their name, never colour alone.
+Labels: eight pairs `--label-<colour>-fg` on `--label-<colour>-bg`, always shown with the name.
+
+`tests/unit/contrast.test.ts` measures every pair (text 4.5:1, control borders and focus ring 3:1). **A new
+pairing of text or border and ground goes into its `TEXT` or `CONTROLS` list.**
+
+Dark values are written twice (system dark and chosen dark): change both.
+
+- **Space** `--s-1…12` on a 4px grid. **Radius** `--r-1` 3px (slips, controls), `--r-2` 6px (dialogs).
+- **Motion** `--dur-fast` 120ms (hover, selection), `--dur` 180ms (panels, sheets), `--dur-mark` 900ms (a change
+  by somebody else), all with `--ease`. Nothing loops; reduced motion makes it instant.
+- **Targets** `--target`: 32px, 44px on coarse pointers.
 
 ## Type
 
-System UI stack for everything (`--font-ui`). A serif (`--font-display`) is used only for the landing headline,
-sign-in and invitation headings. Numbers, dates, counts and task numbers use `font-variant-numeric: tabular-nums`.
+- `--font-ui`: Source Sans 3, then Noto Sans Arabic. `--font-display`: Source Serif 4, then Noto Naskh Arabic
+  (wordmark, board names, task titles in the panel, headlines).
+- Sizes are pairs: `--fs-x` with `--lh-x`. Named steps: `hero`, `title`, `slip`, `detail`, `input` (16px on
+  phones, so the browser doesn't zoom). Always set the line height from the token: Arabic adds 4px to it.
+- No letter spacing in Arabic (a global rule removes it). Numbers that line up use `tabular-nums`.
+- Fonts are self-hosted woff2 subsets in `public/fonts/v1` with their OFL texts and `SOURCES.md`; declarations in
+  `app/fonts.css`. The Source families are renamed "Tickln Sans" and "Tickln Serif" because their licence
+  reserves "Source". Rebuild with `scripts/build-fonts.py`; a changed file needs a new folder number (`v2`), as
+  they are cached for good. Arabic files download only when a page has Arabic.
 
-| Step | Size / line | Used for |
-|---|---|---|
-| 2xs | 11 / 14 | label chips, column counts |
-| xs | 12 / 16 | meta row on slips, timestamps |
-| sm | 13 / 18 | slip titles, activity, sidebar items |
-| base | 14 / 20 | body, forms, buttons (the reading size) |
-| md | 16 / 24 | task panel title |
-| lg | 20 / 26 | page headings |
-| xl / 2xl | 28 / 34, 40 / 46 | landing and auth only |
+## Words
 
-## Space, shape, layout
+Nothing a person reads or hears is written in a component. Each area has a file in `lib/i18n/messages/`
+with `en` and `ar` side by side. To add a word:
 
-- 4px grid: 4, 8, 12, 16, 20, 24, 32, 40, 48.
-- Radius 3px for slips, inputs and buttons; 6px for dialogs; avatars and status dots are round.
-- Sidebar 232px (collapses to a 52px rail); top bar 48px; columns 280px wide.
-- Phone (under 720px): one list fills the screen, columns scroll horizontally with snap, one at a time.
-  The sidebar becomes a sheet. The task panel becomes a full-screen page.
-- Task panel: 560px wide on desktop, beside the board. The board stays visible behind it.
+1. Add `'area.name': '…'` to `en` and to `ar` in the same file. `{name}` marks a value.
+2. A counted sentence is `{ one, other }` in English and all six forms in Arabic, with `{count}`.
+3. Use it:
 
-## States
+```tsx
+const { t, rich, day, longDay, ago, number, list, locale, dir } = useT(); // components/i18n/LocaleProvider
+const { t } = await getT();                                               // server: lib/i18n/server
+tr('toast.key');                                                          // browser code outside React: lib/i18n/active
+```
 
-Every control has: rest, hover (`--hover`), focus-visible (2px `--accent` outline, 2px offset), active,
-disabled (ink-3, no hover), and, where relevant, selected (`--accent-tint` with a 2px accent edge).
-Slips being dragged leave a dashed `--line-strong` outline at their origin. Saving shows a quiet
-"Saving…" in ink-3; a failure shows plain text in `--danger` next to the field, not a modal.
+`rich` is `t` for sentences with a link or element inside. Never join sentences from pieces; dates and numbers
+come from the helpers (Latin digits in Arabic). Errors: `describeError(err)` and `fieldErrors(err)` from
+`lib/api` word the server's reason or code (`error.<reason>`, `error.<CODE>`, `field.<code>`); the server's
+English is never shown.
 
-Every screen has a skeleton (grey `--sunken` blocks, no shimmer), an empty state that names the next action,
-and an error state that says what happened and what to do.
+Arabic: clear Modern Standard Arabic, short, not word for word, neutral about gender where possible, and the
+same terms as the table in EXPERIENCE.md. The language is the `tickln-lang` cookie, else `Accept-Language`, else
+English; `LanguageSwitch` and `LanguageMenu` (`components/i18n/LanguageSwitch`) change it without a reload.
 
-## Motion
+Checks: a missing or extra key is a type error; `i18n.test.ts` compares placeholders; `words.test.ts` finds
+words written into code.
 
-State changes take 120ms; panels and sheets 180ms; both use `--ease`. Nothing loops. Under
-`prefers-reduced-motion`, every transition is effectively instant. Drag feedback is the origin outline and the
-moving slip, with no bounce.
+## Right to left
 
-## Accessibility
+- Logical properties only (`margin-inline-start`, `inset-inline-end`, `text-align: start`). Shadows and
+  horizontal translations have no logical form: add a `:dir(rtl)` twin and list both in
+  `tests/unit/logical.test.ts`.
+- An icon that points somewhere takes `data-mirror` (see `components/ui/icons.tsx`).
+- User text follows its own direction. Paragraphs and inputs (title, description, comment) take `dir="auto"`;
+  `TextField` and `TextArea` do it themselves. A name in a heading, row or sentence goes in `<bdi>`, so that it
+  stays aligned with the page; if it is cut to one line, `<bdi className="cut">`.
+- Emails, links and task numbers: `<bdi dir="ltr">`.
+- The next list is to the left. `components/board/sideways.ts` moves tasks and lists by keyboard and scrolls
+  the row while dragging; use it with any new board. Don't give the drag overlay a fixed width: it is measured
+  from the slip.
 
-- Contrast: text 4.5:1 minimum; UI boundaries and input borders 3:1 minimum.
-- Touch: targets are 44px on coarse pointers (`--target`); 32px with a mouse.
-- Dialogs use the native `<dialog>`, trap focus, and return focus to the control that opened them.
-- Every drag can be done with the keyboard (space to pick up, arrows to move, space to drop, escape to cancel),
-  and each step is announced in a live region.
-- Shortcuts: `/` search, `n` new task, `?` help. None fire while typing.
-- Status text is plain: "Offline, reconnecting…", "Saved", "Couldn't move this task. It was put back."
+## Shared pieces (`components/ui`)
+
+| Need | Use |
+|---|---|
+| Actions | `Button` (`variant`, `size`, `busy`), `IconButton` (`label` required) |
+| Forms | `TextField`, `TextArea`, `SelectField` from `Field` |
+| One of a few | `Switch` (native radios) |
+| List of actions | `Menu`, `MenuItem` (`checked` for a choice), `MenuSeparator` |
+| Panel by a button | `Popover` |
+| Modal | `Dialog`; `Sheet` on phones |
+| Labels, filters | `Chip` (`pressed`, `onRemove`), `LabelChip` |
+| People | `Avatar`, `AvatarStack` |
+| Feedback | `toast()` from `lib/toast-store` with `action: { label, run }` for Undo, shown by `Toaster`; `SaveState` |
+| Nothing to show | `Skeleton`, `SlipSkeleton`, `EmptyState`, `ErrorState` from `States` |
+| Icons | `icons.tsx`: line, 16px (20px on touch), stroke 1.75 |
+
+All of them, in their states, are on `/dev/ui` under `npm run dev` (404 in production).
+
+## Rules for every screen
+
+- Each control has rest, hover, focus-visible (2px `--accent` outline), active, disabled and, where it applies,
+  selected. In forced colours, what is chosen needs `aria-current` or `aria-pressed` to get its outline.
+- Skeletons have the final geometry; content stays during a refresh; an error never empties a field.
+- An empty state names the next action. Saved, saving and failed sit next to the field, not in a modal.
+- Native `<dialog>` and popover. Escape closes; focus returns to what opened it.
+- Every drag works from the keyboard and is announced. Shortcuts `/`, `n`, `?` never fire while typing.

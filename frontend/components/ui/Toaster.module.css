@@ -1,20 +1,26 @@
 .region {
   position: fixed;
-  left: var(--s-4);
-  bottom: var(--s-4);
+  inset-inline-start: var(--s-4);
+  bottom: calc(var(--s-4) + var(--toast-lift, 0px)); /* above a bar at the foot of the screen */
   z-index: 60;
   display: grid;
   gap: var(--s-2);
   width: min(420px, calc(100vw - 32px));
   pointer-events: none;
 }
+.list {
+  display: grid;
+  gap: var(--s-2);
+}
 .toast {
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  padding-block: var(--s-2);
+  padding-inline: var(--s-4) var(--s-2);
   background: var(--ink);
   color: var(--paper);
+  border: 1px solid transparent; /* shows in forced colours */
   border-radius: var(--r-1);
   font-size: var(--fs-sm);
   line-height: var(--lh-sm);
@@ -22,11 +28,11 @@
 }
 .error {
   background: var(--danger);
-  color: #fff;
+  color: var(--on-danger);
 }
-:root[data-theme='dark'] .error,
-:root:not([data-theme='light']) .error {
-  color: #17110c;
+/* The ring in the accent colour would not show on the dark message. */
+.toast :focus-visible {
+  outline-color: currentColor;
 }
 .message {
   flex: 1;

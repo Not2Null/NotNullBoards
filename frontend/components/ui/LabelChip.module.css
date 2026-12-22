@@ -14,3 +14,11 @@
   background: var(--label-grey-bg);
   color: var(--label-grey-fg);
 }
+
+/* Forced colours drop the tint: an outline keeps the chip, without moving anything. */
+@media (forced-colors: active) {
+  .chip {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}

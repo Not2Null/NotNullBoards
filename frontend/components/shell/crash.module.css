@@ -1,0 +1,40 @@
+.wrap {
+  display: grid;
+  place-content: center;
+  justify-items: start;
+  gap: var(--s-3);
+  min-height: 70dvh;
+  padding: var(--s-6);
+}
+/* A sheet of paper with one rule under its heading, as a page of the planner that was left blank. */
+.sheet {
+  display: grid;
+  gap: var(--s-4);
+  width: min(100%, 460px);
+  padding-block: var(--s-6);
+  border-block: 1px solid var(--line-strong);
+}
+.title {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-xl);
+  font-weight: 600;
+  margin: 0;
+}
+.body {
+  color: var(--ink-2);
+  margin: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

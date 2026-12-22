@@ -18,6 +18,10 @@ const nextConfig = {
   poweredByHeader: false,
   // Socket.IO requests /socket.io/?EIO=4 with a trailing slash; don't redirect it away.
   skipTrailingSlashRedirect: true,
+  async headers() {
+    // The folder name carries the version, so a font file never changes under its address.
+    return [{ source: '/fonts/v1/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }];
+  },
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${apiOrigin}/api/:path*` },

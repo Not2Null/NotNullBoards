@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { IconClose } from './icons';
 import { Button } from './Button';
+import { useT } from '@/components/i18n/LocaleProvider';
 import styles from './Dialog.module.css';
 
 type Props = {
@@ -12,6 +13,8 @@ type Props = {
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** Docked to the bottom edge at full width, for phones. Use <Sheet>. */
+  sheet?: boolean;
   /** Element to focus first. Defaults to the first focusable control. */
   initialFocus?: React.RefObject<HTMLElement | null>;
 };
@@ -20,10 +23,11 @@ type Props = {
  * Native modal dialog: the browser traps focus and inerts the page behind it. On close we hand
  * focus back to whatever opened the dialog, so keyboard users land where they were.
  */
-export function Dialog({ open, onClose, title, children, footer, wide, initialFocus }: Props) {
+export function Dialog({ open, onClose, title, children, footer, wide, sheet, initialFocus }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const { t } = useT();
 
   useEffect(() => {
     const d = ref.current;
@@ -55,7 +59,7 @@ export function Dialog({ open, onClose, title, children, footer, wide, initialFo
   return (
     <dialog
       ref={ref}
-      className={`${styles.dialog} ${wide ? styles.wide : ''}`}
+      className={`${styles.dialog} ${wide ? styles.wide : ''} ${sheet ? styles.sheet : ''}`}
       aria-labelledby={titleId}
       onClick={(e) => {
         // a click on the backdrop (outside the box) closes the dialog
@@ -64,9 +68,9 @@ export function Dialog({ open, onClose, title, children, footer, wide, initialFo
     >
       <div className={styles.header}>
         <h2 id={titleId} className={styles.title}>
-          {title}
+          <bdi>{title}</bdi>
         </h2>
-        <Button variant="ghost" size="small" icon className={styles.close} aria-label="Close" data-close onClick={() => ref.current?.close()}>
+        <Button variant="ghost" size="small" icon className={styles.close} aria-label={t('common.close')} data-close onClick={() => ref.current?.close()}>
           <IconClose />
         </Button>
       </div>

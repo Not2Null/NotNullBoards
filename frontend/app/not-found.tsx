@@ -1,12 +1,25 @@
+'use client';
+
 import Link from 'next/link';
-import { EmptyState } from '@/components/ui/States';
+import { useT } from '@/components/i18n/LocaleProvider';
+import styles from '@/components/shell/crash.module.css';
 
 export default function NotFound() {
+  const { t, rich } = useT();
   return (
-    <main id="main" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 'var(--s-6)' }}>
-      <EmptyState title="Page not found" center>
-        This link is out of date, or the page was moved. <Link href="/" style={{ textDecoration: 'underline' }}>Back to Tickln</Link>.
-      </EmptyState>
+    <main id="main" className={styles.wrap}>
+      <div className={styles.sheet}>
+        <h1 className={styles.title}>{t('notFound.title')}</h1>
+        <p className={styles.body}>
+          {rich('notFound.body', {
+            link: (
+              <Link href="/" style={{ textDecoration: 'underline' }}>
+                {t('notFound.link')}
+              </Link>
+            ),
+          })}
+        </p>
+      </div>
     </main>
   );
 }

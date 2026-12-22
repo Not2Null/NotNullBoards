@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
-const all = ['journeys', 'collab', 'screens', 'recovery', 'phone-viewer', 'drag', 'labels', 'conflict', 'unsaved', 'people', 'touch', 'smoke'];
+const all = ['journeys', 'collab', 'screens', 'recovery', 'phone-viewer', 'drag', 'labels', 'conflict', 'unsaved', 'people', 'touch', 'smoke', 'arabic', 'first-minutes', 'invite', 'my-tasks', 'updates', 'coming-back', 'release', 'task', 'task-phone', 'task-comments', 'task-modes', 'board'];
 const files = process.argv.length > 2 ? process.argv.slice(2) : all;
 const waiting = [...files];
 const failed = [];

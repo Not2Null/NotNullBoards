@@ -7,6 +7,7 @@ import { useConnection } from '@/lib/connection-store';
 import { useSession } from '@/lib/session-store';
 import { useWorkspaces } from '@/lib/workspace-store';
 import { toast } from '@/lib/toast-store';
+import { tr } from '@/lib/i18n/active';
 
 /** Routes socket-level news (membership, connection) to the stores that show it. Mounted once, inside the app. */
 export function RealtimeBridge() {
@@ -20,7 +21,7 @@ export function RealtimeBridge() {
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
     const lost = (wsId: string, name: string | undefined) => {
-      toast(name ? `You’re no longer in “${name}”.` : 'You’re no longer in a workspace.', { tone: 'error', ttlMs: 9000 });
+      toast(name ? tr('shell.removedFrom', { name }) : tr('shell.removed'), { tone: 'error', ttlMs: 9000 });
       if (pathname.startsWith(`/w/${wsId}`)) router.replace('/account');
     };
     // Workspace news isn't numbered like board events, so after a pause everything about workspaces is read again.

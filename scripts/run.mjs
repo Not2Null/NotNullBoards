@@ -1,6 +1,7 @@
 // Starts the API and the web app together. No extra packages needed.
 //   node scripts/run.mjs dev       API on 4000 and web on 3000, restarting on changes
 //   node scripts/run.mjs browser   builds the web app, starts both on their own ports with an empty database, runs the browser tests
+//   TICKLN_SLOT=1, 2 or 3 gives a second, third or fourth run its own ports, build folder and pictures, so they can run side by side
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -33,20 +34,23 @@ async function answers(url, server) {
 }
 
 if (process.argv[2] === 'browser') {
-  const [api, web] = ['http://localhost:4100', 'http://localhost:3100'];
+  const slot = Number(process.env.TICKLN_SLOT || 0);
+  if (![0, 1, 2, 3].includes(slot)) throw new Error('TICKLN_SLOT is 0, 1, 2 or 3.');
+  const [apiPort, webPort] = [String(4100 + slot), String(3100 + slot)];
+  const [api, web] = [`http://localhost:${apiPort}`, `http://localhost:${webPort}`];
   const data = await mkdtemp(join(tmpdir(), 'tickln-browser-'));
-  const env = { TICKLN_API_ORIGIN: api, TICKLN_DIST: '.next-test' };
+  const env = { TICKLN_API_ORIGIN: api, TICKLN_DIST: slot ? `.next-test-${slot}` : '.next-test' };
   let code = 1;
   let servers = [];
   try {
-    const apiServer = start('API', backend, ['index.js'], { PORT: '4100', PGLITE_DIR: join(data, 'db'), DATABASE_URL: '' }, true);
+    const apiServer = start('API', backend, ['index.js'], { PORT: apiPort, PGLITE_DIR: join(data, 'db'), DATABASE_URL: '' }, true);
     servers = [apiServer];
     const built = await start('Build', frontend, [next, 'build'], env, true).ended;
     if (built !== 0) throw new Error('The web app did not build.');
-    const webServer = start('Web', frontend, [next, 'start', '--port', '3100'], env, true);
+    const webServer = start('Web', frontend, [next, 'start', '--port', webPort], env, true);
     servers.push(webServer);
     await Promise.all([answers(`${api}/api/health`, apiServer), answers(`${web}/api/health`, webServer)]);
-    code = await start('Tests', frontend, ['tests/e2e/run-all.mjs', ...process.argv.slice(3)], { TICKLN_WEB: web }).ended;
+    code = await start('Tests', frontend, ['tests/e2e/run-all.mjs', ...process.argv.slice(3)], { TICKLN_WEB: web, TICKLN_SHOTS: slot ? `screenshots/run-${slot}` : 'screenshots' }).ended;
   } catch (err) {
     console.error(err.message);
   }

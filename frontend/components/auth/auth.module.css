@@ -2,13 +2,14 @@
   min-height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
-  height: var(--topbar-h);
+  min-height: 52px;
   padding: 0 var(--s-4);
   border-bottom: var(--hairline);
 }
@@ -17,16 +18,32 @@
   font-size: var(--fs-lg);
   font-weight: 600;
   text-decoration: none;
+  min-height: var(--target);
+  display: inline-flex;
+  align-items: center;
 }
 .center {
   display: grid;
   place-items: start center;
-  padding: var(--s-10) var(--s-4);
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(var(--s-6), 10vh, 96px) var(--s-4) var(--s-12);
 }
 .card {
   width: min(400px, 100%);
   display: grid;
-  gap: var(--s-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+}
+.head {
+  display: grid;
+  gap: var(--s-2);
+  padding-bottom: var(--s-4);
+  border-bottom: 1px solid var(--line-strong);
+}
+.eyebrow {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
 }
 .heading {
   font-family: var(--font-display);
@@ -34,6 +51,7 @@
   line-height: var(--lh-xl);
   font-weight: 600;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .lede {
   color: var(--ink-2);
@@ -43,18 +61,49 @@
   display: grid;
   gap: var(--s-4);
 }
-.row {
+.form > button,
+.full {
+  width: 100%;
+}
+.stack {
+  display: grid;
+  gap: var(--s-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+.secret {
   display: flex;
-  gap: var(--s-2);
-  flex-wrap: wrap;
-  align-items: center;
+  min-width: 0;
+}
+.secret input {
+  min-width: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.reveal {
+  flex: none;
+  min-width: 64px;
+  min-height: var(--target);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-inline-start: 0;
+  border-start-end-radius: var(--r-1);
+  border-end-end-radius: var(--r-1);
+  background: var(--sunken);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.reveal:hover {
+  background: var(--hover);
+  color: var(--ink);
 }
 .alt {
   font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
   color: var(--ink-2);
 }
 .alt a {
   color: var(--ink);
+  font-weight: 600;
   text-underline-offset: 3px;
 }
 .formError {
@@ -64,4 +113,69 @@
   border-radius: var(--r-1);
   color: var(--danger);
   font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+.notice {
+  padding: var(--s-2) var(--s-3);
+  border-inline-start: 2px solid var(--accent);
+  background: var(--sunken);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+
+/* The invitation: what it is for, as ruled rows. */
+.facts {
+  margin: 0;
+  display: grid;
+}
+.fact {
+  display: grid;
+  grid-template-columns: minmax(96px, 30%) minmax(0, 1fr);
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  border-bottom: var(--hairline);
+}
+.fact dt {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
+}
+.fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.roleNote {
+  display: block;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.whoText {
+  display: grid;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.whoName {
+  font-weight: 600;
+  color: var(--ink);
+}
+.plainButton {
+  justify-self: start;
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--ink);
 }

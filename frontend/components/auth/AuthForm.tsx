@@ -2,91 +2,125 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
-import { api, ApiError, describeError } from '@/lib/api';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import type { Key } from '@/lib/i18n/messages';
+import { api, ApiError, describeError, fieldErrors } from '@/lib/api';
 import { safeNext } from '@/lib/safe-next';
 import { useSession } from '@/lib/session-store';
 import type { User } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
+import { useT } from '@/components/i18n/LocaleProvider';
+import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
+import { PasswordField } from './PasswordField';
 import styles from './auth.module.css';
 
-export function AuthShell({ title, lede, children, footer }: { title: string; lede?: string; children: React.ReactNode; footer?: React.ReactNode }) {
+/**
+ * What is wrong with a field or with the whole form. Kept as what happened, not as a sentence, so that it is said
+ * again in the new language when somebody changes it.
+ */
+type Problem = Extract<Key, `auth.${string}Missing` | 'auth.emailInvalid' | 'auth.passwordShort'>;
+
+export function AuthShell({ eyebrow, title, lede, children, footer }: { eyebrow?: ReactNode; title: ReactNode; lede?: ReactNode; children?: ReactNode; footer?: ReactNode }) {
   return (
     <div className={styles.page}>
       <header className={styles.top}>
         <Link href="/" className={styles.wordmark}>
           Tickln
         </Link>
+        <LanguageSwitch />
       </header>
       <main id="main" className={styles.center}>
         <div className={styles.card}>
-          <h1 className={styles.heading}>{title}</h1>
-          {lede ? <p className={styles.lede}>{lede}</p> : null}
+          <div className={styles.head}>
+            {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
+            <h1 className={styles.heading}>{title}</h1>
+            {lede ? <p className={styles.lede}>{lede}</p> : null}
+          </div>
           {children}
-          {footer ? <div className={styles.alt}>{footer}</div> : null}
+          {footer ? <p className={styles.alt}>{footer}</p> : null}
         </div>
       </main>
     </div>
   );
 }
 
+/** Puts the cursor in the first field that was refused, once it is marked. */
+function useFocusFirstWrong(form: RefObject<HTMLFormElement | null>, attempt: number) {
+  useEffect(() => {
+    if (attempt) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [form, attempt]);
+}
+
+/** When the way in was opened from an invitation, say that it is kept, and for which team. */
+function useInvitedTo(next: string): string | null {
+  const [team, setTeam] = useState<string | null>(null);
+  const token = next.match(/^\/invite\/([^/?#]+)$/)?.[1];
+  useEffect(() => {
+    if (!token) return;
+    let alive = true;
+    api<{ workspaceName: string }>(`/invites/${token}`).then(
+      (p) => alive && setTeam(p.workspaceName),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [token]);
+  return token ? team : null;
+}
+
+const onward = (next: string) => (next !== '/start' ? `?next=${encodeURIComponent(next)}` : '');
+
 export function SignInForm() {
   const router = useRouter();
   const sp = useSearchParams();
   const next = safeNext(sp.get('next'));
-  const notice = sp.get('reason') === 'expired' ? 'Your session ended. Sign in again to continue.' : null;
+  const { t, rich } = useT();
+  const invitedTo = useInvitedTo(next);
+  const notice = sp.get('reason') === 'expired' ? t('auth.sessionEnded') : invitedTo ? t('auth.invitedSignIn', { name: invitedTo }) : null;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ email?: Problem; password?: Problem }>({});
+  const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  useFocusFirstWrong(form, attempt);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const fields: Record<string, string> = {};
-    if (!email.trim()) fields.email = 'Enter the email you registered with.';
-    if (!password) fields.password = 'Enter your password.';
+    const fields: { email?: Problem; password?: Problem } = {};
+    if (!email.trim()) fields.email = 'auth.emailMissing';
+    if (!password) fields.password = 'auth.passwordMissing';
     setErrors(fields);
-    setFormError(null);
-    if (Object.keys(fields).length) return;
+    setFailure(null);
+    if (Object.keys(fields).length) return setAttempt((n) => n + 1);
     setBusy(true);
     try {
       const r = await api<{ user: User }>('/auth/login', { method: 'POST', body: { email: email.trim(), password } });
       await useSession.getState().setSignedIn(r.user);
       router.replace(next);
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'INVALID_CREDENTIALS') setFormError('Email or password is wrong. Check both and try again.');
-      else setFormError(describeError(err));
-    } finally {
+      setFailure(err);
       setBusy(false);
     }
   }
 
   return (
-    <AuthShell
-      title="Sign in"
-      footer={
-        <>
-          New to Tickln?{' '}
-          <Link href={`/register${next !== '/start' ? `?next=${encodeURIComponent(next)}` : ''}`}>Create an account</Link>
-        </>
-      }
-    >
-      {notice ? <p className={styles.alt}>{notice}</p> : null}
-      <form className={styles.form} onSubmit={submit} noValidate>
-        {formError ? (
+    <AuthShell title={t('auth.signIn')} footer={rich('auth.newTo', { link: <Link href={`/register${onward(next)}`}>{t('auth.createAnAccount')}</Link> })}>
+      {notice ? <p className={styles.notice}>{notice}</p> : null}
+      <form ref={form} className={styles.form} onSubmit={submit} noValidate>
+        {failure ? (
           <p className={styles.formError} role="alert">
-            {formError}
+            {describeError(failure)}
           </p>
         ) : null}
-        <TextField label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} autoFocus />
-        <TextField label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
-        <div className={styles.row}>
-          <Button type="submit" variant="primary" busy={busy}>
-            Sign in
-          </Button>
-        </div>
+        <TextField label={t('auth.email')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email && t(errors.email)} autoFocus />
+        <PasswordField label={t('auth.password')} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password && t(errors.password)} />
+        <Button type="submit" variant="primary" busy={busy}>
+          {t('auth.signIn')}
+        </Button>
       </form>
     </AuthShell>
   );
@@ -99,59 +133,57 @@ export function RegisterForm() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ name?: Problem; email?: Problem; password?: Problem }>({});
+  const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  useFocusFirstWrong(form, attempt);
+  const { t, rich } = useT();
+  const invitedTo = useInvitedTo(next);
+  // What the server found wrong: with single fields, or with the request as a whole.
+  const refused = fieldErrors(failure) ?? (failure instanceof ApiError && failure.code === 'EMAIL_TAKEN' ? { email: describeError(failure) } : null);
+  const fieldError = (field: 'name' | 'email' | 'password') => (errors[field] ? t(errors[field]) : refused?.[field]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const fields: Record<string, string> = {};
-    if (!name.trim()) fields.name = 'Enter the name your team will see.';
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) fields.email = 'Enter a valid email address.';
-    if (password.length < 8) fields.password = 'Use at least 8 characters.';
+    const fields: { name?: Problem; email?: Problem; password?: Problem } = {};
+    if (!name.trim()) fields.name = 'auth.nameMissing';
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) fields.email = 'auth.emailInvalid';
+    if (password.length < 8) fields.password = 'auth.passwordShort';
     setErrors(fields);
-    setFormError(null);
-    if (Object.keys(fields).length) return;
+    setFailure(null);
+    if (Object.keys(fields).length) return setAttempt((n) => n + 1);
     setBusy(true);
     try {
       const r = await api<{ user: User }>('/auth/register', { method: 'POST', body: { name: name.trim(), email: email.trim(), password } });
       await useSession.getState().setSignedIn(r.user);
       router.replace(next);
     } catch (err) {
-      if (err instanceof ApiError && (err.fields || err.code === 'EMAIL_TAKEN')) {
-        setErrors({ ...(err.fields ?? {}), ...(err.code === 'EMAIL_TAKEN' && !err.fields ? { email: 'That email already has an account. Sign in instead.' } : {}) });
-      } else {
-        setFormError(describeError(err));
-      }
-    } finally {
+      setFailure(err);
       setBusy(false);
+      setAttempt((n) => n + 1);
     }
   }
 
   return (
     <AuthShell
-      title="Create your account"
-      lede="You'll start with no workspace. Create one, or join a team with an invitation link."
-      footer={
-        <>
-          Already have an account? <Link href={`/sign-in${next !== '/start' ? `?next=${encodeURIComponent(next)}` : ''}`}>Sign in</Link>
-        </>
-      }
+      title={t('auth.registerTitle')}
+      lede={invitedTo ? t('auth.invitedRegister', { name: invitedTo }) : t('auth.registerLede')}
+      footer={rich('auth.haveAccount', { link: <Link href={`/sign-in${onward(next)}`}>{t('auth.signIn')}</Link> })}
     >
-      <form className={styles.form} onSubmit={submit} noValidate>
-        {formError ? (
+      <form ref={form} className={styles.form} onSubmit={submit} noValidate>
+        {failure && !refused ? (
           <p className={styles.formError} role="alert">
-            {formError}
+            {describeError(failure)}
           </p>
         ) : null}
-        <TextField label="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={80} autoFocus />
-        <TextField label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
-        <TextField label="Password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} hint="At least 8 characters." />
-        <div className={styles.row}>
-          <Button type="submit" variant="primary" busy={busy}>
-            Create account
-          </Button>
-        </div>
+        <TextField label={t('auth.yourName')} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={fieldError('name')} maxLength={80} autoFocus />
+        <TextField label={t('auth.email')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldError('email')} />
+        <PasswordField label={t('auth.password')} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={fieldError('password')} hint={t('auth.passwordHint')} />
+        <Button type="submit" variant="primary" busy={busy}>
+          {t('auth.createAccount')}
+        </Button>
       </form>
     </AuthShell>
   );

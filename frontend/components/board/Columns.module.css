@@ -1,17 +1,15 @@
+/* The lists side by side, each a strip of ground the height of the board. The landing page draws its picture with these too. */
 .columns {
   display: flex;
   align-items: stretch;
   gap: var(--s-3);
-  padding: var(--s-3) var(--s-4) var(--s-6);
+  padding: var(--s-2) var(--s-4) var(--s-3);
   overflow-x: auto;
   overflow-y: hidden;
   flex: 1;
   min-height: 0;
   /* Makes this row the containing block for hidden labels inside the lists, so they cannot widen the page. */
   position: relative;
-  scroll-snap-type: x proximity;
-  /* Without this the first list snaps to the edge and loses its left margin. */
-  scroll-padding: 0 var(--s-4);
   overscroll-behavior-x: contain;
 }
 .column {
@@ -19,26 +17,25 @@
   width: var(--column-w);
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  max-height: calc(100dvh - 150px);
   background: var(--sunken);
-  border: var(--hairline);
+  border: 1px solid var(--line);
   border-radius: var(--r-2);
-  scroll-snap-align: start;
 }
-.columnOver {
+.column[data-over='true'] {
   border-color: var(--accent);
-  background: var(--accent-tint);
 }
 .head {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  min-height: 44px;
-  padding: 0 var(--s-2) 0 var(--s-3);
+  min-height: 40px;
+  padding-block: 0;
+  padding-inline: var(--s-3) var(--s-1);
+  flex: none;
 }
 .name {
-  flex: 1;
   min-width: 0;
   font-size: var(--fs-sm);
   line-height: var(--lh-sm);
@@ -47,81 +44,158 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.finished {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink-3);
+}
 .count {
-  font-size: var(--fs-2xs);
-  line-height: var(--lh-2xs);
+  margin-inline-end: auto;
+  font-size: var(--fs-detail);
+  line-height: var(--lh-detail);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
-  min-width: 18px;
-  text-align: right;
+  white-space: nowrap;
+}
+.head .menu {
+  flex: none;
 }
 .body {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: var(--s-2);
   padding: 0 var(--s-2) var(--s-2);
   overflow-y: auto;
-  min-height: 60px;
+  overscroll-behavior-y: contain;
+  min-height: 0;
   flex: 1;
 }
-.empty {
-  padding: var(--s-3) var(--s-2);
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-1);
-  text-align: center;
+/* Slips keep their height; the list scrolls. */
+.body > * {
+  flex: none;
 }
+.note {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-1);
+  padding: var(--s-2) var(--s-1);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-3);
+}
+.clear {
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.landing {
+  height: 2px;
+  background: var(--accent);
+}
+/* After the last slip; in a long list it stays at the foot. */
 .add {
-  padding: var(--s-2);
-  border-top: var(--hairline);
+  position: sticky;
+  bottom: calc(-1 * var(--s-2));
+  margin-block-end: calc(-1 * var(--s-2));
+  padding-block: 0 var(--s-2);
+  background: var(--sunken);
 }
 .addInput {
+  display: block;
   width: 100%;
-  min-height: 32px;
-  padding: 0 var(--s-2);
+  min-height: max(36px, var(--target));
+  padding: 0 var(--s-3);
   border: 1px solid transparent;
   border-radius: var(--r-1);
+  background: transparent;
+  font-size: var(--fs-input);
+  line-height: var(--lh-input);
+  text-overflow: ellipsis;
+}
+/* A ruled line, waiting for writing. */
+.addInput:not(:focus) {
+  border-bottom-color: var(--line-strong);
+  border-radius: 0;
+}
+.addInput:hover,
+.addInput:focus {
   background: var(--surface);
-  font-size: var(--fs-sm);
+}
+.addInput:focus {
+  border-color: var(--line-strong);
 }
 .addInput::placeholder {
   color: var(--ink-3);
   opacity: 1;
 }
-.addInput:focus {
-  border-color: var(--line-strong);
-}
-.addInput:disabled {
-  background: transparent;
-}
 .addError {
   font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
   color: var(--danger);
   padding: var(--s-1) var(--s-1) 0;
 }
+.pasted {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  max-height: 30dvh;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-1);
+  display: grid;
+  gap: var(--s-1);
+  overflow-wrap: anywhere;
+}
 .newList {
-  flex: 0 0 var(--column-w);
-  width: var(--column-w);
+  flex: 0 0 auto;
   display: flex;
   align-items: flex-start;
-  padding: var(--s-2);
-  /* A snap point too, so that on a phone the browser can stop here instead of snapping back to the last list. */
-  scroll-snap-align: start;
 }
-.menuBtn {
-  flex: none;
+.newListButton {
+  border: 1px dashed var(--line-strong);
+}
+/* The board itself on a phone: one list to a page. The landing page's picture isn't paged and stays as it is. */
+.paged {
 }
 @media (max-width: 719px) {
-  .columns {
-    padding: var(--s-2) var(--s-3) var(--s-6);
+  .paged {
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-3);
     scroll-snap-type: x mandatory;
     scroll-padding: 0 var(--s-3);
   }
-  .column,
-  .newList {
+  .paged .column,
+  .paged .newList {
+    scroll-snap-align: start;
+  }
+  .paged .column {
     flex-basis: calc(100vw - 24px);
     width: calc(100vw - 24px);
-    max-height: calc(100dvh - 170px);
+    border-color: transparent;
+  }
+  .paged .column[data-over='true'] {
+    border-color: var(--accent);
+  }
+  /* The navigator above already names the list and counts it, and holds its menu. */
+  .paged .column .head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .paged .body {
+    padding-block-start: var(--s-2);
+  }
+  .paged .newList {
+    flex-basis: calc(100vw - 24px);
+    justify-content: center;
+    padding-block-start: var(--s-6);
   }
 }

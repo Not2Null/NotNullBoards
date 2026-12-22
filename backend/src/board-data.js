@@ -1,8 +1,9 @@
 export const toBoard = (r) => ({ id: r.id, workspaceId: r.workspace_id, name: r.name, archived: r.archived });
-export const toList = (r) => ({ id: r.id, boardId: r.board_id, name: r.name, position: r.position, archived: r.archived });
+export const toList = (r) => ({ id: r.id, boardId: r.board_id, name: r.name, position: r.position, archived: r.archived, finished: r.finished });
 export const toLabel = (r) => ({ id: r.id, name: r.name, color: r.color });
 export const toMember = (r) => ({ userId: r.user_id, name: r.name, color: r.color, role: r.role });
-export const toComment = (r) => ({ id: r.id, taskId: r.task_id, userId: r.user_id, body: r.body, createdAt: r.created_at.toISOString() });
+export const toComment = (r) => ({ id: r.id, taskId: r.task_id, userId: r.user_id, body: r.body, version: r.version,
+  createdAt: r.created_at.toISOString(), editedAt: r.edited_at?.toISOString() ?? null });
 export const toActivity = (r) => ({ id: r.id, taskId: r.task_id, userId: r.user_id, kind: r.kind, data: r.data, createdAt: r.created_at.toISOString() });
 const toTask = (r) => ({
   id: r.id, number: r.number, boardId: r.board_id, listId: r.list_id, position: r.position, version: r.version,

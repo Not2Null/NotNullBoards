@@ -1,0 +1,106 @@
+.page {
+  --gutter: var(--s-8);
+  min-width: 0;
+  flex: 1;
+}
+/* The same height and rule as the top of the sidebar, so that the two line up. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 52px;
+  padding: var(--s-2) var(--gutter);
+  border-bottom: var(--hairline);
+  background: var(--paper);
+}
+.title {
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.actions {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex: none;
+}
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+  align-content: start;
+  padding: var(--s-6) var(--gutter) var(--s-12);
+}
+.text {
+  max-width: 960px;
+}
+.form {
+  max-width: 1080px;
+}
+.full {
+  max-width: none;
+}
+.sub {
+  color: var(--ink-2);
+  max-width: 68ch;
+}
+.section {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  gap: var(--s-4) var(--s-8);
+  padding-top: var(--s-5);
+  border-top: var(--hairline);
+}
+.about {
+  display: grid;
+  gap: var(--s-1);
+  align-content: start;
+}
+.sectionTitle {
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: 600;
+}
+.hint {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+  max-width: 68ch;
+}
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-3);
+  align-content: start;
+  min-width: 0;
+}
+
+/* The sidebar takes its share of the window, so the two halves stack sooner than the window suggests. */
+@media (max-width: 1023px) {
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-3);
+  }
+}
+@media (max-width: 719px) {
+  .page {
+    --gutter: var(--s-4);
+  }
+  .bar {
+    padding-inline-start: var(--s-2);
+    gap: var(--s-2);
+  }
+  .body {
+    padding-top: var(--s-4);
+    gap: var(--s-5);
+  }
+}

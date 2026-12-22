@@ -1,24 +1,51 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, Suspense, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLiveSearchParams } from '@/lib/url-filters';
 import { boardStore, useBoard } from '@/lib/board-store';
-import { readFilters } from '@/lib/filters';
+import { listsInOrder } from '@/lib/board-core';
+import { isFiltering, matches, readFilters, todayKey } from '@/lib/filters';
+import { useConnection } from '@/lib/connection-store';
 import { useSession } from '@/lib/session-store';
-import { useUi } from '@/lib/ui-store';
 import { useWorkspaces } from '@/lib/workspace-store';
+import type { Label, Member } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, SlipSkeleton } from '@/components/ui/States';
-import { BoardHeader } from './BoardHeader';
+import { IconPlus } from '@/components/ui/icons';
+import { InviteDialog } from '@/components/invite/InviteDialog';
+import { BoardHeader, type BoardView } from './BoardHeader';
 import { Columns } from './Columns';
 import { ListView } from './ListView';
 import { ArchiveView } from './ArchiveView';
+import { MoveDialog } from './MoveDialog';
 import { ArchiveBoardDialog, HelpDialog, NewTaskDialog, RenameBoardDialog } from './BoardDialogs';
+import { useIsPhone } from './use-phone';
 import styles from './board.module.css';
-import { isFiltering } from '@/lib/filters';
+import columns from './Columns.module.css';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 type Props = { workspaceId: string; boardId: string; children: ReactNode };
+
+const NO_LABELS: Label[] = [];
+const NO_MEMBERS: Member[] = [];
+
+/** The list each board showed last on this phone. Only ids are kept; a private window just forgets. */
+const listKey = (boardId: string) => `tickln-list:${boardId}`;
+function rememberedList(boardId: string): string | null {
+  try {
+    return localStorage.getItem(listKey(boardId));
+  } catch {
+    return null;
+  }
+}
+function rememberList(boardId: string, listId: string) {
+  try {
+    localStorage.setItem(listKey(boardId), listId);
+  } catch {
+    // Private mode: the choice is not kept.
+  }
+}
 
 /** Board frame: header, the current view, the task panel (as children), and board-level shortcuts. */
 export function BoardShell(props: Props) {
@@ -34,29 +61,71 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
   const router = useRouter();
   const sp = useLiveSearchParams();
   const qs = sp.toString();
-  const filters = readFilters(sp);
+  const filters = useMemo(() => readFilters(sp), [sp]);
   const filtering = isFiltering(filters);
+  const phone = useIsPhone();
 
+  const { t, rich } = useT();
   const userId = useSession((s) => s.user?.id ?? null);
   const role = useSession((s) => s.workspaces.find((w) => w.id === workspaceId)?.role);
   const canEdit = role === 'owner' || role === 'admin' || role === 'member';
   const isAdmin = role === 'owner' || role === 'admin';
+  const offline = useConnection((s) => s.state === 'reconnecting');
 
   const status = useBoard((s) => s.status);
   const loadError = useBoard((s) => s.loadError);
   const board = useBoard((s) => s.board);
-  const labels = useWorkspaces((s) => s.byId[workspaceId]?.data?.labels) ?? [];
-  const members = useWorkspaces((s) => s.byId[workspaceId]?.data?.members) ?? [];
+  const lists = useBoard((s) => s.lists);
+  const tasks = useBoard((s) => s.tasks);
+  const labels = useWorkspaces((s) => s.byId[workspaceId]?.data?.labels) ?? NO_LABELS;
+  const members = useWorkspaces((s) => s.byId[workspaceId]?.data?.members) ?? NO_MEMBERS;
   const wsLoaded = useWorkspaces((s) => !!s.byId[workspaceId]?.data);
 
-  const view: 'board' | 'list' | 'archive' = /\/b\/[^/]+\/list(\/|$)/.test(pathname) ? 'list' : /\/b\/[^/]+\/archive(\/|$)/.test(pathname) ? 'archive' : 'board';
+  const view: BoardView = /\/b\/[^/]+\/list(\/|$)/.test(pathname) ? 'list' : /\/b\/[^/]+\/archive(\/|$)/.test(pathname) ? 'archive' : 'board';
   const selectedId = pathname.match(/\/t\/([^/?]+)$/)?.[1] ?? null;
+
+  const ordered = useMemo(() => listsInOrder({ ...boardStore.getState(), lists }), [lists]);
+  // How many tasks each list shows, and how many pass the filters altogether.
+  const { counts, matching } = useMemo(() => {
+    const finished = new Set(Object.values(lists).filter((l) => l.finished).map((l) => l.id));
+    const today = todayKey();
+    const counts: Record<string, number> = {};
+    let matching = 0;
+    for (const task of Object.values(tasks)) {
+      if (!lists[task.listId] || (filtering && !matches(task, filters, today, finished))) continue;
+      counts[task.listId] = (counts[task.listId] ?? 0) + 1;
+      matching += 1;
+    }
+    return { counts, matching };
+  }, [tasks, lists, filters, filtering]);
+
+  // On a phone one list is in view. It starts where the reader left it.
+  const [startList] = useState(() => (typeof window === 'undefined' ? null : rememberedList(boardId)));
+  const [picked, setPicked] = useState(startList);
+  const currentList = picked && lists[picked] ? picked : (ordered[0]?.id ?? null);
+  const listInView = useCallback(
+    (listId: string) => {
+      setPicked(listId);
+      rememberList(boardId, listId);
+    },
+    [boardId],
+  );
+  const pickList = useCallback(
+    (listId: string) => {
+      listInView(listId);
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.getElementById(`column-${listId}`)?.scrollIntoView({ block: 'nearest', inline: 'start', behavior: calm ? 'instant' : 'smooth' });
+    },
+    [listInView],
+  );
 
   const searchRef = useRef<HTMLInputElement>(null);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [moveId, setMoveId] = useState<string | null>(null);
   const [note, setNote] = useState('');
 
   const announce = useCallback((msg: string) => {
@@ -104,7 +173,19 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
     [router, workspaceId, boardId, view, qs],
   );
 
-  const setDrawer = useUi((s) => s.setDrawer);
+  // Focus follows a task that “Move to…” sent elsewhere. A phone stays on its list, so there it goes to the list's name.
+  const followMoved = useCallback(
+    (taskId: string, from: string, to: string) => {
+      setTimeout(() => {
+        const next = phone && from !== to ? document.querySelector<HTMLElement>('header nav [aria-current="true"]') : document.querySelector<HTMLElement>(`[data-slip="${taskId}"]`);
+        next?.focus();
+      }, 60);
+    },
+    [phone],
+  );
+
+  const newTask = () => setNewTaskOpen(true);
+  const ready = status === 'ready';
 
   return (
     <div className={styles.board}>
@@ -114,11 +195,19 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
         view={view}
         canEdit={canEdit}
         isAdmin={isAdmin}
+        readOnly={role === 'viewer'}
+        filters={filters}
         members={members}
         labels={labels}
+        me={userId}
+        matching={matching}
         searchRef={searchRef}
-        onNewTask={() => setNewTaskOpen(true)}
-        onOpenMenu={() => setDrawer(true)}
+        lists={ordered}
+        counts={counts}
+        currentList={currentList}
+        onPickList={pickList}
+        onNewTask={newTask}
+        onInvite={() => setInviteOpen(true)}
         onArchiveBoard={() => setArchiveOpen(true)}
         onRenameBoard={() => setRenameOpen(true)}
         onShortcuts={() => setHelpOpen(true)}
@@ -126,29 +215,46 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
       <div className="visually-hidden" aria-live="polite">
         {note}
       </div>
+      {board?.archived ? (
+        <div className={styles.notice} role="status">
+          {t('board.archivedNotice')}
+          {isAdmin ? (
+            <Button size="small" onClick={() => void boardStore.getState().setBoardArchived(false)}>
+              {t('board.restore')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div className={styles.content}>
         {status === 'loading' || status === 'idle' ? (
-          <div style={{ padding: 'var(--s-4)' }} aria-busy="true">
-            <div style={{ display: 'flex', gap: 'var(--s-3)' }}>
-              {[0, 1, 2].map((i) => (
-                <div key={i} style={{ flex: '0 0 var(--column-w)' }}>
+          <div className={`${columns.columns} ${columns.paged}`} data-testid="columns-loading" aria-busy="true">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={columns.column}>
+                <div className={columns.head} />
+                <div className={columns.body}>
                   <SlipSkeleton count={3 - i} />
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
         ) : status === 'missing' ? (
-          <div style={{ padding: 'var(--s-6) var(--s-4)' }}>
-            <EmptyState title="That board isn't in this workspace">
-              It may have been removed, or you may no longer have access. <a href={`/w/${workspaceId}`} style={{ textDecoration: 'underline' }}>Go to the workspace</a>.
+          <div className={styles.blank}>
+            <EmptyState title={t('board.missingTitle')}>
+              {rich('board.missingBody', {
+                link: (
+                  <a href={`/w/${workspaceId}`} className={styles.inlineLink}>
+                    {t('board.missingLink')}
+                  </a>
+                ),
+              })}
             </EmptyState>
           </div>
         ) : status === 'error' ? (
-          <div style={{ padding: 'var(--s-6) var(--s-4)' }}>
-            <ErrorState message={loadError ?? 'The board did not load.'} onRetry={() => void boardStore.getState().reload()} />
+          <div className={styles.blank}>
+            <ErrorState message={loadError ?? t('board.loadFailed')} onRetry={() => void boardStore.getState().reload()} />
           </div>
         ) : view === 'list' ? (
-          <ListView workspaceId={workspaceId} boardId={boardId} filters={filters} canEdit={canEdit} onOpen={openPanel} selectedId={selectedId} onNewTask={() => setNewTaskOpen(true)} />
+          <ListView workspaceId={workspaceId} boardId={boardId} filters={filters} canEdit={canEdit} onOpen={openPanel} selectedId={selectedId} onNewTask={newTask} />
         ) : view === 'archive' ? (
           <ArchiveView workspaceId={workspaceId} boardId={boardId} canEdit={canEdit} onOpen={openPanel} selectedId={selectedId} />
         ) : (
@@ -156,29 +262,32 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
             filters={filters}
             filtering={filtering}
             canEdit={canEdit}
+            canMove={canEdit && !offline}
             members={members}
             labels={labels}
             selectedId={selectedId}
             onOpen={openPanel}
+            onMove={setMoveId}
             announce={announce}
+            startList={startList}
+            onListInView={listInView}
           />
         )}
       </div>
+      {phone && ready && canEdit && ordered.length > 0 && view !== 'archive' ? (
+        <div className={styles.addBar}>
+          <Button variant="primary" onClick={newTask}>
+            <IconPlus size={14} /> {t('board.addTask')}
+          </Button>
+        </div>
+      ) : null}
       {status === 'missing' ? null : children}
-      <NewTaskDialog open={newTaskOpen} onClose={() => setNewTaskOpen(false)} />
+      <NewTaskDialog open={newTaskOpen} onClose={() => setNewTaskOpen(false)} initialListId={phone && view === 'board' ? currentList : null} />
+      <MoveDialog taskId={moveId} onClose={() => setMoveId(null)} onMoved={followMoved} />
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <RenameBoardDialog open={renameOpen} onClose={() => setRenameOpen(false)} />
       <ArchiveBoardDialog open={archiveOpen} onClose={() => setArchiveOpen(false)} workspaceId={workspaceId} />
-      {board?.archived ? (
-        <div className={styles.notice} role="status">
-          This board is archived.
-          {isAdmin ? (
-            <Button size="small" onClick={() => void boardStore.getState().setBoardArchived(false)}>
-              Restore board
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      {isAdmin ? <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} workspaceId={workspaceId} boardId={boardId} /> : null}
     </div>
   );
 }

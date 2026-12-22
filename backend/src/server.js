@@ -3,11 +3,12 @@ import express from "express";
 import helmet from "helmet";
 import { cleanUp } from "./cleanup.js";
 import { openDb } from "./db.js";
-import { ApiError, notFound, toAnswer } from "./errors.js";
+import { ApiError, toAnswer } from "./errors.js";
 import { createLive } from "./live.js";
 import { migrate } from "./migrate.js";
 import { accountRoutes } from "./routes/account.js";
 import { boardRoutes } from "./routes/boards.js";
+import { personalRoutes } from "./routes/mine.js";
 import { workspaceRoutes } from "./routes/workspaces.js";
 import { findSession } from "./session.js";
 import { commands } from "./work.js";
@@ -35,8 +36,8 @@ export async function startServer(config) {
     app.use((req, res, next) => {
       res.set("Cache-Control", "no-store");
       if (req.method === "GET" || req.method === "HEAD") return next();
-      if (!isAllowedOrigin(req.get("origin"))) throw new ApiError(403, "BAD_ORIGIN", "This request didn't come from Tickln.");
-      if (!/^application\/json\s*(;|$)/i.test(req.get("content-type") ?? "")) throw new ApiError(415, "JSON_ONLY", "Send Content-Type: application/json.");
+      if (!isAllowedOrigin(req.get("origin"))) throw new ApiError("BAD_ORIGIN");
+      if (!/^application\/json\s*(;|$)/i.test(req.get("content-type") ?? "")) throw new ApiError("JSON_ONLY");
       next();
     });
     app.get("/api/health", async (req, res) => {
@@ -49,8 +50,8 @@ export async function startServer(config) {
       next();
     });
     app.use("/api", (req, res, next) => express.json({ limit: req.session ? "512kb" : "10kb" })(req, res, next));
-    app.use("/api", accountRoutes(deps), workspaceRoutes(deps), boardRoutes(deps));
-    app.use((req, res, next) => next(notFound("This address")));
+    app.use("/api", accountRoutes(deps), personalRoutes(deps), workspaceRoutes(deps), boardRoutes(deps));
+    app.use((req, res, next) => next(new ApiError("ADDRESS_NOT_FOUND")));
     app.use((err, req, res, next) => {
       if (res.headersSent) return next(err);
       const { status, body } = toAnswer(err);

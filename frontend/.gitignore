@@ -4,6 +4,7 @@
 # next.js
 /.next/
 /.next-test/
+/.next-test-*/
 /out/
 next-env.d.ts
 

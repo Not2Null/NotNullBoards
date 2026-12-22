@@ -93,6 +93,25 @@ export async function join(server, owner, workspaceId, role) {
 
 export const addTask = async (client, listId, title) => (await client.ok("POST", `/lists/${listId}/tasks`, { title })).task;
 
+/**
+ * Sends requests while something else holds a row they need, so that they really wait for each other when it lets go.
+ * With `gap` they line up in the order they are given, that many milliseconds apart.
+ * (PGlite does one thing after the other; there it only checks the order in which they were sent.)
+ */
+export async function overlap(server, table, id, requests, gap = 0) {
+  const sent = [];
+  const holding = server.db.tx(async (q) => {
+    await q(`SELECT 1 FROM tickln.${table} WHERE id = $1 FOR UPDATE`, [id]);
+    for (const send of requests) {
+      sent.push(send());
+      if (gap) await new Promise((r) => setTimeout(r, gap));
+    }
+    await new Promise((r) => setTimeout(r, 150));
+  });
+  await holding;
+  return Promise.all(sent);
+}
+
 export async function until(check, what = "condition") {
   const end = Date.now() + 8000;
   for (;;) {

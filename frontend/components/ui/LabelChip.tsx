@@ -8,7 +8,7 @@ export function LabelChip({ name, colour }: { name: string; colour: LabelColour 
       className={styles.chip}
       style={{ background: `var(--label-${colour}-bg)`, color: `var(--label-${colour}-fg)` }}
     >
-      {name}
+      <bdi className="cut">{name}</bdi>
     </span>
   );
 }

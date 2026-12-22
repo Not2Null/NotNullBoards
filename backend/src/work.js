@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { ApiError, forbidden, invalid, notFound } from "./errors.js";
+import { ApiError, invalid } from "./errors.js";
 import { isId } from "./validate.js";
 
 const RANK = { viewer: 0, member: 1, admin: 2, owner: 3 };
@@ -12,7 +12,7 @@ export async function membership(q, workspaceId, userId) {
         `SELECT w.id, w.name, w.expires_at, m.role FROM tickln.workspaces w JOIN tickln.members m ON m.workspace_id = w.id
          WHERE w.id = $1 AND m.user_id = $2 AND (w.expires_at IS NULL OR w.expires_at > now())`, [workspaceId, userId])
     : { rows: [] };
-  if (!rows[0]) throw notFound("This workspace");
+  if (!rows[0]) throw new ApiError("WORKSPACE_NOT_FOUND");
   return rows[0];
 }
 
@@ -25,7 +25,7 @@ const BOARD_OF = {
 
 /** The board that holds a board, list, task or comment, with the caller's role on it. */
 export async function boardAccess(q, kind, id, userId, { lock = false } = {}) {
-  const missing = notFound(`This ${kind}`);
+  const missing = new ApiError(`${kind.toUpperCase()}_NOT_FOUND`);
   if (!isId(id)) throw missing;
   const found = (await q(BOARD_OF[kind], [id])).rows[0];
   if (!found) throw missing;
@@ -48,25 +48,25 @@ export async function boardAccess(q, kind, id, userId, { lock = false } = {}) {
 export function commands({ db, live }) {
   return (open, run, { secret = false } = {}) => async (req, res) => {
     const id = req.get("x-mutation-id")?.toLowerCase() ?? null;
-    if (id !== null && !isId(id)) throw new ApiError(400, "BAD_MUTATION_ID", "X-Mutation-Id must be a UUID.");
+    if (id !== null && !isId(id)) throw new ApiError("BAD_MUTATION_ID");
     const fingerprint = createHash("sha256")
       .update(JSON.stringify([req.method, req.path, secret ? null : (req.body ?? null)])).digest("hex");
 
     const work = await db.tx(async (q) => {
-      const w = { q, req, user: req.session.user, body: req.body, mutationId: id, firstSeq: new Map(), after: [] };
+      const w = { q, req, user: req.session.user, body: req.body, mutationId: id, firstSeq: new Map(), unread: new Set(), after: [] };
       const stored = async () => {
         const row = (await q("SELECT * FROM tickln.mutations WHERE user_id = $1 AND id = $2", [w.user.id, id])).rows[0];
-        if (row && row.fingerprint !== fingerprint) throw new ApiError(422, "MUTATION_REUSED", "This X-Mutation-Id was used for another request.");
+        if (row && row.fingerprint !== fingerprint) throw new ApiError("MUTATION_REUSED");
         return row;
       };
       const before = id && (await stored());
-      if (before?.status === 204) return { answer: undefined, after: [], firstSeq: new Map() };
+      if (before?.status === 204) return { ...w, answer: undefined };
       await open(w);
       if (id) {
         const mine = await q(
           `INSERT INTO tickln.mutations (user_id, id, fingerprint) VALUES ($1, $2, $3)
            ON CONFLICT DO NOTHING RETURNING id`, [w.user.id, id, fingerprint]);
-        if (!mine.rows.length) return { answer: (await stored())?.body ?? undefined, after: [], firstSeq: new Map() };
+        if (!mine.rows.length) return { ...w, answer: (await stored())?.body ?? undefined };
       }
       w.answer = await run(w);
       if (id) {
@@ -82,6 +82,7 @@ export function commands({ db, live }) {
     try {
       for (const tell of work.after) await tell(live);
       for (const [boardId, seq] of work.firstSeq) await live.publish(boardId, seq);
+      await live.tellUnread(work.unread);
     } catch (err) {
       console.error("Live update failed, clients will catch up:", err);
     }
@@ -94,14 +95,14 @@ export const inWorkspace = (needed) => async (w) => {
   if (isId(id)) await w.q("SELECT 1 FROM tickln.workspaces WHERE id = $1 FOR UPDATE", [id]);
   w.workspace = await membership(w.q, id, w.user.id);
   w.role = w.workspace.role;
-  if (!atLeast(w.role, needed)) throw forbidden();
+  if (!atLeast(w.role, needed)) throw new ApiError("ROLE_TOO_LOW");
 };
 
 /** Opens the board that holds the thing in the path. Changes to one board run one after the other. */
 export const onBoard = (kind, { archivedToo = false } = {}) => async (w) => {
   Object.assign(w, await boardAccess(w.q, kind, w.req.params.id, w.user.id, { lock: true }));
-  if (!atLeast(w.role, "member")) throw forbidden("Viewers can look at this board but not change it.");
-  if (w.board.archived && !archivedToo) throw new ApiError(409, "BOARD_ARCHIVED", "This board is archived. Restore it to make changes.");
+  if (!atLeast(w.role, "member")) throw new ApiError("VIEWER_READ_ONLY");
+  if (w.board.archived && !archivedToo) throw new ApiError("BOARD_ARCHIVED");
 };
 
 /** Adds the next numbered event to a board. The board row must be locked. */
@@ -112,17 +113,17 @@ export async function addEvent(w, boardId, type, payload) {
   if (!w.firstSeq.has(boardId)) w.firstSeq.set(boardId, seq);
 }
 
-export async function checkLimit(q, table, column, id, max, what) {
+export async function checkLimit(q, reason, table, column, id, max) {
   const { n } = (await q(`SELECT count(*)::int AS n FROM tickln.${table} WHERE ${column} = $1`, [id])).rows[0];
-  if (n >= max) throw new ApiError(409, "LIMIT_REACHED", `You can have at most ${max.toLocaleString("en")} ${what}.`);
+  if (n >= max) throw new ApiError(reason, { max });
 }
 
 /** Runs a statement and reports a duplicate name as a problem of that field. */
-export async function uniqueName(promise, message) {
+export async function uniqueName(promise) {
   try {
     return await promise;
   } catch (err) {
-    if (err.code === "23505") throw invalid({ name: message });
+    if (err.code === "23505") throw invalid({ name: "NAME_TAKEN" });
     throw err;
   }
 }

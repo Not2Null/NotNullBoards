@@ -1,5 +1,4 @@
 .wrap {
-  position: relative;
   display: inline-block;
 }
 .trigger {
@@ -25,21 +24,29 @@
     height: var(--target);
   }
 }
+/* A popover, placed by useAnchored; hidden until then, so that it never jumps. */
 .menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 30;
+  position: fixed;
+  inset: auto;
+  margin: 0;
   min-width: 200px;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
   padding: var(--s-1);
   background: var(--surface);
+  color: var(--ink);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-2);
+}
+.menu:popover-open {
   display: grid;
 }
-.menuLeft {
-  left: 0;
-  right: auto;
+.menu:not([data-placed]) {
+  visibility: hidden;
+}
+.mark {
+  width: 1em;
+  flex: none;
 }
 .item {
   display: flex;
@@ -52,7 +59,7 @@
   background: none;
   color: var(--ink);
   font-size: var(--fs-sm);
-  text-align: left;
+  text-align: start;
   width: 100%;
 }
 @media (pointer: coarse) {
@@ -67,6 +74,12 @@
 }
 .item:disabled {
   color: var(--ink-3);
+}
+@media (forced-colors: active) {
+  .item:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 .danger {
   color: var(--danger);
