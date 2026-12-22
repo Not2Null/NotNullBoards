@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { getTask, toBoard, toLabel, toMember } from "../board-data.js";
-import { ApiError, forbidden, notFound } from "../errors.js";
+import { ApiError } from "../errors.js";
 import { newToken, requireSession } from "../session.js";
 import { isId, LABEL_COLORS, oneOf, parse, text } from "../validate.js";
 import { addEvent, atLeast, checkLimit, inWorkspace, membership, uniqueName } from "../work.js";
@@ -26,7 +26,7 @@ export function workspaceRoutes({ db, command }) {
 
   router.post("/workspaces", command(async () => {}, async (w) => {
     const input = parse(w.body, { name });
-    await checkLimit(w.q, "members", "user_id", w.user.id, 100, "workspaces");
+    await checkLimit(w.q, "LIMIT_WORKSPACES", "members", "user_id", w.user.id, 100);
     // What a sample person makes is removed together with that person.
     const workspace = (await w.q("INSERT INTO tickln.workspaces (name, expires_at) VALUES ($1, $2) RETURNING *", [
       input.name, w.user.expires_at])).rows[0];
@@ -74,7 +74,7 @@ export function workspaceRoutes({ db, command }) {
     const { role } = parse(w.body, { role: oneOf("Role", ["owner", "admin", "member", "viewer"]) });
     const target = await findMember(w);
     if (w.role !== "owner" && (atLeast(target.role, "admin") || atLeast(role, "admin"))) {
-      throw forbidden("Only an owner can change owners and admins.");
+      throw new ApiError("ONLY_OWNER_CHANGES_ADMINS");
     }
     if (target.role === "owner" && role !== "owner") await keepAnOwner(w);
     await w.q("UPDATE tickln.members SET role = $3 WHERE workspace_id = $1 AND user_id = $2", [w.workspace.id, target.user_id, role]);
@@ -92,9 +92,9 @@ export function workspaceRoutes({ db, command }) {
   // Everybody may leave, viewers too. Removing somebody else needs an admin.
   router.delete("/workspaces/:id/members/:userId", command(inWorkspace("viewer"), async (w) => {
     const leaving = w.req.params.userId.toLowerCase() === w.user.id;
-    if (!leaving && !atLeast(w.role, "admin")) throw forbidden();
+    if (!leaving && !atLeast(w.role, "admin")) throw new ApiError("ROLE_TOO_LOW");
     const target = await findMember(w);
-    if (!leaving && w.role !== "owner" && atLeast(target.role, "admin")) throw forbidden("Only an owner can remove owners and admins.");
+    if (!leaving && w.role !== "owner" && atLeast(target.role, "admin")) throw new ApiError("ONLY_OWNER_REMOVES_ADMINS");
     if (target.role === "owner") await keepAnOwner(w);
 
     const boards = await lockBoards(w);
@@ -113,7 +113,7 @@ export function workspaceRoutes({ db, command }) {
   router.get("/workspaces/:id/invites", async (req, res) => {
     const invites = await db.snapshot(async (q) => {
       const workspace = await membership(q, req.params.id, req.session.user.id);
-      if (!atLeast(workspace.role, "admin")) throw forbidden();
+      if (!atLeast(workspace.role, "admin")) throw new ApiError("ROLE_TOO_LOW");
       return q("SELECT * FROM tickln.invites WHERE workspace_id = $1 AND expires_at > now() ORDER BY expires_at DESC, id", [workspace.id]);
     });
     res.json({ invites: invites.rows.map(toInvite) });
@@ -122,14 +122,14 @@ export function workspaceRoutes({ db, command }) {
   router.delete("/workspaces/:id/invites/:inviteId", command(inWorkspace("admin"), async (w) => {
     const { inviteId } = w.req.params;
     const gone = isId(inviteId) && (await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND id = $2 RETURNING id", [w.workspace.id, inviteId])).rows[0];
-    if (!gone) throw notFound("This invitation");
+    if (!gone) throw new ApiError("INVITE_NOT_FOUND");
   }));
 
   router.post("/workspaces/:id/invites", command(inWorkspace("admin"), async (w) => {
     const { role } = parse(w.body, { role: oneOf("Role", INVITE_ROLES) });
-    if (role === "admin" && w.role !== "owner") throw forbidden("Only an owner can invite admins.");
+    if (role === "admin" && w.role !== "owner") throw new ApiError("ONLY_OWNER_INVITES_ADMINS");
     await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND expires_at < now()", [w.workspace.id]);
-    await checkLimit(w.q, "invites", "workspace_id", w.workspace.id, 100, "open invitations");
+    await checkLimit(w.q, "LIMIT_INVITES", "invites", "workspace_id", w.workspace.id, 100);
     const token = newToken();
     const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
     const { rows } = await w.q("INSERT INTO tickln.invites (token, workspace_id, role, created_by, expires_at) VALUES ($1, $2, $3, $4, $5) RETURNING *", [
@@ -144,7 +144,7 @@ export function workspaceRoutes({ db, command }) {
     w.invite = await findInvite(w.q, w.req.params.token);
   }, async (w) => {
     const { workspace_id: workspaceId, role, workspace_expires_at: end } = w.invite;
-    if (w.user.demo && !end) throw new ApiError(403, "DEMO_ACCOUNT", "Sample accounts can't join a real workspace. Create an account first.");
+    if (w.user.demo && !end) throw new ApiError("DEMO_CANT_JOIN");
     const { rows } = await w.q(
       `INSERT INTO tickln.members (workspace_id, user_id, role) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING role`,
       [workspaceId, w.user.id, role]);
@@ -158,41 +158,39 @@ export function workspaceRoutes({ db, command }) {
 
   router.post("/workspaces/:id/labels", command(inWorkspace("member"), async (w) => {
     const input = parse(w.body, { name: labelName, color: oneOf("Colour", LABEL_COLORS) });
-    await checkLimit(w.q, "labels", "workspace_id", w.workspace.id, 100, "labels in a workspace");
+    await checkLimit(w.q, "LIMIT_LABELS", "labels", "workspace_id", w.workspace.id, 100);
     const { rows } = await uniqueName(
-      w.q("INSERT INTO tickln.labels (workspace_id, name, color) VALUES ($1, $2, $3) RETURNING *", [w.workspace.id, input.name, input.color]),
-      "There is already a label with this name.");
+      w.q("INSERT INTO tickln.labels (workspace_id, name, color) VALUES ($1, $2, $3) RETURNING *", [w.workspace.id, input.name, input.color]));
     changed(w);
     return { label: toLabel(rows[0]) };
   }));
 
   router.patch("/workspaces/:id/labels/:labelId", command(inWorkspace("member"), async (w) => {
     const input = parse(w.body, {}, { name: labelName, color: oneOf("Colour", LABEL_COLORS) });
-    if (!isId(w.req.params.labelId)) throw notFound("This label");
+    if (!isId(w.req.params.labelId)) throw new ApiError("LABEL_NOT_FOUND");
     const { rows } = await uniqueName(
       w.q("UPDATE tickln.labels SET name = coalesce($3, name), color = coalesce($4, color) WHERE id = $2 AND workspace_id = $1 RETURNING *", [
-        w.workspace.id, w.req.params.labelId, input.name ?? null, input.color ?? null]),
-      "There is already a label with this name.");
-    if (!rows[0]) throw notFound("This label");
+        w.workspace.id, w.req.params.labelId, input.name ?? null, input.color ?? null]));
+    if (!rows[0]) throw new ApiError("LABEL_NOT_FOUND");
     changed(w);
     return { label: toLabel(rows[0]) };
   }));
 
   router.delete("/workspaces/:id/labels/:labelId", command(inWorkspace("member"), async (w) => {
-    if (!isId(w.req.params.labelId)) throw notFound("This label");
+    if (!isId(w.req.params.labelId)) throw new ApiError("LABEL_NOT_FOUND");
     await lockBoards(w);
     const { rows: tasks } = await w.q(
       `SELECT x.task_id AS id FROM tickln.task_labels x JOIN tickln.labels l ON l.id = x.label_id
        WHERE x.label_id = $2 AND l.workspace_id = $1`, [w.workspace.id, w.req.params.labelId]);
     const gone = await w.q("DELETE FROM tickln.labels WHERE id = $2 AND workspace_id = $1 RETURNING id", [w.workspace.id, w.req.params.labelId]);
-    if (!gone.rows.length) throw notFound("This label");
+    if (!gone.rows.length) throw new ApiError("LABEL_NOT_FOUND");
     await touchTasks(w, tasks.map((t) => t.id), "labelIds");
     changed(w);
   }));
 
   router.post("/workspaces/:id/boards", command(inWorkspace("member"), async (w) => {
     const input = parse(w.body, { name });
-    await checkLimit(w.q, "boards", "workspace_id", w.workspace.id, 100, "boards in a workspace");
+    await checkLimit(w.q, "LIMIT_BOARDS", "boards", "workspace_id", w.workspace.id, 100);
     const { rows } = await w.q("INSERT INTO tickln.boards (workspace_id, name) VALUES ($1, $2) RETURNING *", [w.workspace.id, input.name]);
     changed(w);
     return { board: toBoard(rows[0]) };
@@ -206,20 +204,20 @@ async function findInvite(q, token) {
     `SELECT i.*, w.name AS workspace_name, w.expires_at AS workspace_expires_at
      FROM tickln.invites i JOIN tickln.workspaces w ON w.id = i.workspace_id
      WHERE i.token = $1 AND i.expires_at > now() AND (w.expires_at IS NULL OR w.expires_at > now())`, [String(token).replaceAll("\0", "")]);
-  if (!rows[0]) throw new ApiError(404, "INVITE_INVALID", "This invitation has expired or was withdrawn. Ask for a new link.");
+  if (!rows[0]) throw new ApiError("INVITE_INVALID");
   return rows[0];
 }
 
 async function findMember(w) {
   const { userId } = w.req.params;
   const row = isId(userId) && (await w.q(`${MEMBER} WHERE m.workspace_id = $1 AND m.user_id = $2`, [w.workspace.id, userId])).rows[0];
-  if (!row) throw notFound("This member");
+  if (!row) throw new ApiError("MEMBER_NOT_FOUND");
   return row;
 }
 
 async function keepAnOwner(w) {
   const { n } = (await w.q("SELECT count(*)::int AS n FROM tickln.members WHERE workspace_id = $1 AND role = 'owner'", [w.workspace.id])).rows[0];
-  if (n < 2) throw new ApiError(409, "LAST_OWNER", "A workspace needs an owner. Make somebody else owner first.");
+  if (n < 2) throw new ApiError("LAST_OWNER");
 }
 
 /** Locks all boards of the workspace, always in the same order, and returns their ids. */

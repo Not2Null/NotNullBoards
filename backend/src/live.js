@@ -37,7 +37,7 @@ export function createLive({ httpServer, db, isAllowedOrigin }) {
     socket.join([userRoom(userId), sessionRoom(hash)]);
     // The session may have ended between the sign-in above and joining its room, where nobody could reach this socket yet.
     const signedIn = findSession(db, socket.handshake.headers.cookie).then((session) => {
-      if (!session) throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
+      if (!session) throw new ApiError("UNAUTHENTICATED");
     });
 
     socket.on("board:join", async (message, ack) => {

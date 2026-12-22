@@ -34,5 +34,5 @@ export async function startSession(q, config, req, res, userId, lifetime = confi
 export const clearCookie = (config, res) => res.clearCookie(COOKIE, cookieOptions(config));
 
 export function requireSession(req, res, next) {
-  next(req.session ? undefined : new ApiError(401, "UNAUTHENTICATED", "Sign in to continue."));
+  next(req.session ? undefined : new ApiError("UNAUTHENTICATED"));
 }

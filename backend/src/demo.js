@@ -70,7 +70,7 @@ const BOARDS = [
 /** Makes a private sample workspace with its own people. All of it is deleted when it expires. */
 export async function createDemo(q, config) {
   const { n } = (await q("SELECT count(*)::int AS n FROM tickln.workspaces WHERE expires_at > now()")).rows[0];
-  if (n >= config.maxDemos) throw new ApiError(503, "DEMO_BUSY", "Too many samples are open right now. Try again later.");
+  if (n >= config.maxDemos) throw new ApiError("DEMO_BUSY");
 
   const now = Date.now();
   const ago = (hours) => new Date(now - hours * 3600_000).toISOString();
