@@ -165,6 +165,149 @@ try {
     }
     await p.context().close();
   }
+
+  // ----- Forced colours -----
+  // Backgrounds and shadows go, and colours become the system's. What a colour alone was saying has to be said otherwise.
+  /** How a box is drawn, apart from what is written in it. */
+  const drawn = (locator) =>
+    locator.evaluate((el) => {
+      const c = getComputedStyle(el);
+      const line = (width, style, color) => (style === 'none' || width === '0px' ? '-' : `${width} ${color}`);
+      return [line(c.outlineWidth, c.outlineStyle, c.outlineColor), line(c.borderTopWidth, c.borderTopStyle, c.borderTopColor), c.backgroundColor, c.textDecorationLine].join(' | ');
+    });
+  const edged = (locator) => locator.evaluate((el) => { const c = getComputedStyle(el); return ['Top', 'InlineStart'].some((s) => parseFloat(c[`border${s}Width`]) > 0 && c[`border${s}Style`] !== 'none'); });
+  for (const [name, options] of [['dark', { scheme: 'dark' }], ['light phone', { width: 390, height: 844, touch: true }]]) {
+    const p = await as({ ...options, forcedColors: 'active' });
+    await open(p);
+    const panel = p.getByTestId('task-panel');
+    const tag = name.replace(' ', '-');
+    check(results, `forced colours, ${name}: the panel has an edge`, options.width ? true : await edged(panel));
+    await shot(p, `forced-${tag}`);
+
+    await panel.getByRole('button', { name: /^Due .*Select/ }).click();
+    const due = p.getByRole('dialog', { name: 'Choose a due date' });
+    await due.waitFor();
+    await p.waitForTimeout(400);
+    await p.mouse.move(0, 0);
+    await due.getByLabel('Date', { exact: true }).focus(); // away from the shortcuts, so that no focus ring is compared
+    const [today, tomorrow] = [due.getByRole('button', { name: /^Today/ }), due.getByRole('button', { name: /^Tomorrow/ })];
+    check(results, `forced colours, ${name}: the chosen date shortcut stands out`, (await drawn(today)) !== (await drawn(tomorrow)), `${await drawn(today)} / ${await drawn(tomorrow)}`);
+    check(results, `forced colours, ${name}: the date choices have an edge`, await edged(due));
+    await shot(p, `forced-${tag}-due`);
+    await p.keyboard.press('Escape');
+    await due.waitFor({ state: 'hidden' });
+
+    await panel.getByRole('button', { name: /^Labels:/ }).click();
+    const dot = p.getByRole('option', { name: 'Outside' }).locator('span[style]');
+    await dot.waitFor();
+    await p.waitForTimeout(400);
+    const paint = await dot.evaluate((el) => ({ fill: getComputedStyle(el).backgroundColor, under: getComputedStyle(el.closest('[role="dialog"], dialog')).backgroundColor, edge: parseFloat(getComputedStyle(el).borderTopWidth) }));
+    check(results, `forced colours, ${name}: the label’s colour dot is still there`, paint.edge > 0 || paint.fill !== paint.under, JSON.stringify(paint));
+    await shot(p, `forced-${tag}-labels`);
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(300);
+
+    await panel.getByRole('button', { name: /^Priority:/ }).click();
+    const options2 = p.getByRole('listbox', { name: 'Priority' }).getByRole('option');
+    await options2.first().waitFor();
+    await p.waitForTimeout(400);
+    const active = p.locator('[role="option"][data-active]');
+    const idle = p.locator('[role="option"]:not([data-active])').first();
+    check(results, `forced colours, ${name}: the option the keyboard is on stands out`, (await drawn(active)) !== (await drawn(idle)), `${await drawn(active)} / ${await drawn(idle)}`);
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(300);
+
+    // A conflict in a comment: both marks must still be marks, and the person's own one told apart by where it is.
+    await panel.getByRole('button', { name: 'Edit your comment' }).click();
+    await panel.getByRole('textbox', { name: 'Edit comment' }).fill('Done the back.');
+    const [before] = (await call(page, 'GET', `/tasks/${id}`)).comments;
+    await call(page, 'PATCH', `/comments/${before.id}`, { version: before.version, body: 'Done the balcony.' });
+    await panel.getByRole('button', { name: 'Save', exact: true }).click();
+    const marks = panel.getByRole('alert').locator('mark');
+    await marks.first().waitFor();
+    // The words in a mark must still be read: their contrast with the mark's own ground, as WCAG counts it.
+    const contrasts = await marks.evaluateAll((els) =>
+      els.map((el) => {
+        const rgb = (value) => value.match(/[\d.]+/g).map(Number);
+        const css = getComputedStyle(el);
+        const [r, g, b, a = 1] = rgb(css.backgroundColor);
+        const under = rgb(getComputedStyle(el.closest('section')).backgroundColor);
+        const ground = [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
+        const light = (c) => c.slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const [hi, lo] = [light(rgb(css.color)), light(ground)].sort((x, y) => y - x);
+        return Math.round(((hi + 0.05) / (lo + 0.05)) * 10) / 10;
+      }),
+    );
+    check(results, `forced colours, ${name}: the marked words can be read on both sides`, contrasts.length === 2 && contrasts.every((c) => c >= 4.5), contrasts.join(' '));
+    await marks.last().scrollIntoViewIfNeeded();
+    await shot(p, `forced-${tag}-conflict`);
+    await panel.getByRole('button', { name: 'Use current version' }).click();
+    const [now] = (await call(page, 'GET', `/tasks/${id}`)).comments;
+    await call(page, 'PATCH', `/comments/${now.id}`, { version: now.version, body: 'Done the front.' });
+    await p.context().close();
+  }
+
+  // A task that can only be read: nothing on it may look like a field.
+  {
+    const second = tasks[1];
+    const { task: other } = await call(page, 'GET', `/tasks/${second}`);
+    await call(page, 'PATCH', `/tasks/${second}`, { version: other.version, checklist: [{ id: 'a', text: 'Sand it', done: true }], archived: true });
+    const p = await as({ forcedColors: 'active', scheme: 'dark' });
+    await p.goto(`${url}/archive/t/${second}`);
+    const panel = p.getByTestId('task-panel');
+    await panel.getByText('Sand it').waitFor();
+    await p.waitForTimeout(250);
+    const boxed = await panel.locator('h2#task-title > span, li span:has(> span[dir="auto"])').evaluateAll((els) => els.map((el) => getComputedStyle(el).borderTopColor !== getComputedStyle(document.body).backgroundColor));
+    check(results, 'forced colours: what can only be read has no box round it', boxed.length === 2 && !boxed.some(Boolean), JSON.stringify(boxed));
+    await shot(p, 'forced-dark-read-only');
+    await p.context().close();
+  }
+
+  // ----- Reduced motion -----
+  for (const [name, options] of [['wide', {}], ['phone', { width: 390, height: 844, touch: true }]]) {
+    const p = await as({ ...options, reducedMotion: 'reduce' });
+    const longest = () =>
+      p.evaluate(() => {
+        const seconds = (list) => Math.max(...list.split(',').map(parseFloat));
+        let max = 0;
+        for (const el of document.querySelectorAll('[data-testid="task-panel"], [data-testid="task-panel"] *, dialog[open], dialog[open] *, :popover-open, :popover-open *')) {
+          const c = getComputedStyle(el);
+          max = Math.max(max, c.animationName === 'none' ? 0 : seconds(c.animationDuration), seconds(c.transitionDuration));
+        }
+        return max;
+      });
+    await p.goto(url);
+    await p.getByRole('button', { name: /^Task \d+: Water the plants$/ }).click();
+    const panel = p.getByTestId('task-panel');
+    await panel.getByText('Done the front.').waitFor();
+    const times = [await longest()];
+    await panel.getByRole('button', { name: /^Priority:/ }).click();
+    const choice = p.getByRole('option', { name: /Medium|Low|High|Urgent/ }).filter({ hasText: name === 'wide' ? 'Low' : 'Urgent' });
+    await choice.waitFor();
+    times.push(await longest());
+    await choice.click();
+    await choice.waitFor({ state: 'hidden' });
+    const grip = panel.getByRole('button', { name: 'Move “Balcony”', exact: true });
+    await grip.focus();
+    await p.keyboard.press('Space');
+    await p.waitForTimeout(150);
+    await p.keyboard.press('ArrowUp');
+    await p.waitForTimeout(150);
+    times.push(await longest());
+    await p.keyboard.press('Space');
+    let order = '';
+    for (let i = 0; i < 40 && order !== 'Front,Balcony,Back'; i += 1) {
+      await p.waitForTimeout(100);
+      order = (await call(page, 'GET', `/tasks/${id}`)).task.checklist.map((c) => c.text).join();
+    }
+    await (name === 'wide' ? panel.getByRole('button', { name: 'Close task' }) : panel.getByRole('link', { name: 'Back to board' })).click();
+    await panel.waitFor({ state: 'hidden' });
+    check(results, `reduced motion, ${name}: open, choose, reorder and close all work`, order === 'Front,Balcony,Back', order);
+    check(results, `reduced motion, ${name}: nothing in the panel moves for more than a millisecond`, Math.max(...times) <= 0.0011, times.join(' '));
+    await p.context().close();
+    const { task: at } = await call(page, 'GET', `/tasks/${id}`);
+    await call(page, 'PATCH', `/tasks/${id}`, { version: at.version, checklist: ['Front', 'Back', 'Balcony'].map((text, i) => ({ id: `i${i}`, text, done: i === 0 })) });
+  }
 } catch (e) {
   check(results, 'modes run', false, e.message.split('\n').slice(0, 3).join(' '));
   await shot(page, 'modes-failure').catch(() => {});

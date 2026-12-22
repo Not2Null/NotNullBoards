@@ -64,7 +64,9 @@
   gap: var(--s-2);
 }
 @media (forced-colors: active) {
-  .text mark {
+  /* Both selectors, or the rule for one's own side stays ahead and leaves dark words on a dark ground. */
+  .text mark,
+  .mine .text mark {
     background: Mark;
     color: MarkText;
   }

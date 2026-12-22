@@ -50,3 +50,9 @@
   line-height: var(--lh-sm);
   color: var(--danger);
 }
+@media (forced-colors: active) {
+  /* Every choice has a border here, so the chosen one has a heavier one. */
+  .quick[aria-pressed='true'] {
+    border: 2px solid Highlight;
+  }
+}

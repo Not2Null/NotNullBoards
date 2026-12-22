@@ -139,4 +139,10 @@
   background: var(--hover);
   color: var(--ink);
 }
-
+@media (forced-colors: active) {
+  /* The colour is the information. */
+  .dot {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}

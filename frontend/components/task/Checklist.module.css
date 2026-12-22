@@ -183,6 +183,10 @@ button.text:hover {
   }
 }
 @media (forced-colors: active) {
+  /* A transparent border shows here, and words that can't be changed must not look like a field. */
+  span.text {
+    border-color: Canvas;
+  }
   .progress span {
     background: CanvasText;
   }
