@@ -1,0 +1,45 @@
+/* A thin line under the board: there when wanted, never in the way of the columns. */
+.steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  padding-block: var(--s-1);
+  padding-inline: var(--s-4) var(--s-2);
+  border-top: var(--hairline);
+  background: var(--paper);
+}
+.lead {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: 600;
+}
+.steps ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+}
+.steps li button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.done {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-3);
+}
+.close {
+  margin-inline-start: auto;
+}

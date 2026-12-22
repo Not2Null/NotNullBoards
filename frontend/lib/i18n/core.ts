@@ -82,6 +82,8 @@ export function translator(locale: Locale) {
       return dates(locale, 'ago', { day: 'numeric', month: 'short' }).format(new Date(iso));
     },
     number: (value: number) => numbers(locale).format(value),
+    /** A time of day where the reader is: “14:05”. */
+    time: (moment: number | string) => dates(locale, 'time', { hour: '2-digit', minute: '2-digit' }).format(new Date(moment)),
     /** “a, b and c” */
     list: (items: string[]) =>
       cached(`l:${locale}`, () => new Intl.ListFormat(INTL[locale], { type: 'conjunction' })).format(items.map((i) => isolate(i, locale))),

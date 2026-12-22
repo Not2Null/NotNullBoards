@@ -1,0 +1,19 @@
+.wrap {
+  position: relative;
+  display: none;
+  flex: none;
+}
+.dot {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-round);
+  background: var(--accent);
+}
+@media (max-width: 719px) {
+  .wrap {
+    display: inline-flex;
+  }
+}

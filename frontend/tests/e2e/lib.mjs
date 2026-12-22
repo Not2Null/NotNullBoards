@@ -101,16 +101,15 @@ export async function holdEvents(page) {
   return hold;
 }
 
-/** On the start page: creates a workspace and a board, and waits until the board is live. */
+/** On the start page or a team without boards: creates the team and a board without lists, and waits until it is live. */
 export async function makeBoard(page, workspaceName, boardName) {
   await page.waitForURL(/\/start|\/w\//, { timeout: 15000 });
-  if (page.url().includes('/start')) {
-    await page.getByLabel('Workspace name').fill(workspaceName);
-    await page.getByRole('button', { name: 'Create workspace' }).click();
-  }
-  await page.waitForURL(/\/w\/[^/]+/, { timeout: 15000 });
-  await page.getByLabel('Board name').locator('visible=true').waitFor({ timeout: 15000 });
-  await page.getByLabel('Board name').locator('visible=true').fill(boardName);
+  const board = page.getByLabel('Board name').locator('visible=true');
+  await board.waitFor({ timeout: 15000 });
+  if (page.url().includes('/start')) await page.getByLabel('Team name').fill(workspaceName);
+  // The starter lists are left out, so that each test makes the lists it needs.
+  for (const box of await page.getByRole('checkbox', { name: /^Include / }).locator('visible=true').all()) await box.uncheck();
+  await board.fill(boardName);
   await page.getByRole('button', { name: 'Create board' }).locator('visible=true').click();
   await page.waitForURL(/\/b\/[^/]+/, { timeout: 15000 });
   await page.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api, create, describeError } from '@/lib/api';
 import { newId } from '@/lib/ids';
+import { firstSteps } from '@/lib/remember';
 import { useSession } from '@/lib/session-store';
 import { toast } from '@/lib/toast-store';
 import { useWorkspaces } from '@/lib/workspace-store';
@@ -83,6 +84,7 @@ export function InvitePanel({ workspaceId, boardId }: { workspaceId: string; boa
       const body = boardId ? { role, boardId } : { role };
       const { invite } = await create<{ invite: Invite & { token: string } }>(`/workspaces/${workspaceId}/invites`, body);
       await refresh();
+      firstSteps.invited(workspaceId);
       setCopied(false);
       setMade({ id: invite.id, url: `${window.location.origin}/invite/${invite.token}`, expiresAt: invite.expiresAt, role: invite.role });
     } catch (err) {

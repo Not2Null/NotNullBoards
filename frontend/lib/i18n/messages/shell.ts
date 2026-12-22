@@ -33,10 +33,26 @@ export const en = {
   'nav.noBoards': 'No boards yet.',
   'nav.newBoard': 'New board',
   'nav.settings': 'Workspace settings',
-  'nav.workspaceNameField': 'Name',
-  'nav.workspaceNamePlaceholder': 'Team or company name',
-  'nav.boardNamePlaceholder': 'Sprint 14, Launch, Hiring…',
-  'nav.newBoardHint': 'A new board starts empty. Add lists from the board, such as “To do”, “Doing” and “Done”.',
+  'nav.menu': 'Open menu',
+  'nav.menuUnread': { one: 'Open menu, {count} unread update', other: 'Open menu, {count} unread updates' },
+  'nav.closeMenu': 'Close menu',
+  'nav.main': 'Your work',
+  'nav.tasks': 'My tasks',
+  'nav.updates': 'Updates',
+  'nav.unread': { one: '{count} unread', other: '{count} unread' },
+
+  'demo.label': 'Demo',
+  'demo.endsToday': 'Invented people. Deleted today at {time}.',
+  'demo.endsTomorrow': 'Invented people. Deleted tomorrow at {time}.',
+  'demo.ends': 'Invented people. Deleted within 24 hours.',
+  'demo.account': 'Create your account',
+
+  'crash.title': 'Something went wrong here',
+  'crash.body': 'Your work is saved on the server. Try again, and if it keeps happening, reload the page.',
+  'crash.home': 'Go to your boards',
+
+  'meta.tasks': 'My tasks',
+  'meta.updates': 'Updates',
 } as const satisfies Messages;
 
 export const ar: Translation<typeof en> = {
@@ -71,8 +87,31 @@ export const ar: Translation<typeof en> = {
   'nav.noBoards': 'لا توجد لوحات بعد.',
   'nav.newBoard': 'لوحة جديدة',
   'nav.settings': 'إعدادات مساحة العمل',
-  'nav.workspaceNameField': 'الاسم',
-  'nav.workspaceNamePlaceholder': 'اسم الفريق أو الشركة',
-  'nav.boardNamePlaceholder': 'دورة العمل 14، الإطلاق، التوظيف…',
-  'nav.newBoardHint': 'تبدأ اللوحة الجديدة فارغة. أضف إليها قوائم مثل «للتنفيذ» و«قيد التنفيذ» و«مكتملة».',
+  'nav.menu': 'فتح القائمة',
+  'nav.menuUnread': {
+    zero: 'فتح القائمة، لا مستجدات غير مقروءة',
+    one: 'فتح القائمة، مستجد واحد غير مقروء',
+    two: 'فتح القائمة، مستجدان غير مقروءين',
+    few: 'فتح القائمة، {count} مستجدات غير مقروءة',
+    many: 'فتح القائمة، {count} مستجدًا غير مقروء',
+    other: 'فتح القائمة، {count} مستجد غير مقروء',
+  },
+  'nav.closeMenu': 'إغلاق القائمة',
+  'nav.main': 'عملك',
+  'nav.tasks': 'مهامي',
+  'nav.updates': 'المستجدات',
+  'nav.unread': { zero: 'لا شيء غير مقروء', one: 'واحد غير مقروء', two: 'اثنان غير مقروءين', few: '{count} غير مقروءة', many: '{count} غير مقروءًا', other: '{count} غير مقروء' },
+
+  'demo.label': 'نسخة تجريبية',
+  'demo.endsToday': 'أشخاص من نسج الخيال. تُحذف اليوم عند {time}.',
+  'demo.endsTomorrow': 'أشخاص من نسج الخيال. تُحذف غدًا عند {time}.',
+  'demo.ends': 'أشخاص من نسج الخيال. تُحذف خلال 24 ساعة.',
+  'demo.account': 'أنشئ حسابك',
+
+  'crash.title': 'حدث خطأ هنا',
+  'crash.body': 'عملك محفوظ على الخادم. أعد المحاولة، وإن تكرر الأمر فأعد تحميل الصفحة.',
+  'crash.home': 'الانتقال إلى لوحاتك',
+
+  'meta.tasks': 'مهامي',
+  'meta.updates': 'المستجدات',
 };

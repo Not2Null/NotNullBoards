@@ -135,6 +135,17 @@ export const IconArrowLeft = (p: P) => (
     <path d="M13 8H3M7 4L3 8l4 4" />
   </Svg>
 );
+export const IconBell = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 11V7a4 4 0 018 0v4l1 1.5H3zM6.8 14.2h2.4" />
+  </Svg>
+);
+export const IconTick = (p: P) => (
+  <Svg {...p}>
+    <rect x="2.5" y="2.5" width="11" height="11" rx="1" />
+    <path d="M5.5 8.2l1.8 1.8 3.4-4" />
+  </Svg>
+);
 export const IconGlobe = (p: P) => (
   <Svg {...p}>
     <circle cx="8" cy="8" r="6" />

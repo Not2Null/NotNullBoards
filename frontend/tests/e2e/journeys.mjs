@@ -28,20 +28,15 @@ try {
   await page.waitForURL(/\/start|\/w\//, { timeout: 15000 });
   check(results, 'register signs in and lands in the app', true, page.url());
 
-  await page.getByLabel('Workspace name').fill(`Northwind ${tag}`);
+  // One form: the team, its first board and the starter lists, which are left out here.
+  await page.getByLabel('Team name').fill(`Northwind ${tag}`);
+  await page.getByLabel('Board name').fill('Launch');
+  for (const box of await page.getByRole('checkbox', { name: /^Include / }).all()) await box.uncheck();
   await shot(page, 'journey-start');
-  await page.getByRole('button', { name: 'Create workspace' }).click();
-  await page.waitForURL(/\/w\/[^/]+/, { timeout: 15000 });
-  check(results, 'create workspace opens it', true);
-
-  // The sidebar keeps a closed copy of this form, so take the visible one.
-  const boardForm = page.getByLabel('Board name').locator('visible=true');
-  await boardForm.waitFor({ timeout: 15000 });
-  await boardForm.fill('Launch');
-  await page.getByRole('button', { name: 'Create board' }).locator('visible=true').click();
+  await page.getByRole('button', { name: 'Create board' }).click();
   await page.waitForURL(/\/b\/[^/]+/, { timeout: 15000 });
   await page.getByText('Live', { exact: true }).waitFor({ timeout: 10000 });
-  check(results, 'new board is empty and live', true);
+  check(results, 'one form makes the team and an empty live board', true);
   await shot(page, 'journey-board-empty');
   await addList(page, 'To do');
   await addList(page, 'Done');
