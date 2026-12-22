@@ -93,10 +93,11 @@ try {
   await page.waitForURL(/\/start|\/w\//, { timeout: 15000 });
   check(results, 'registers in Arabic', true);
 
-  await page.getByLabel('اسم مساحة العمل').fill('فريق الإطلاق');
-  await page.getByRole('button', { name: 'إنشاء مساحة العمل' }).click();
-  await page.getByLabel('اسم اللوحة').locator('visible=true').fill('خطة الأسبوع');
-  await page.getByRole('button', { name: 'إنشاء اللوحة' }).locator('visible=true').click();
+  // One form for the team and its board. The starter lists are left out, since this test makes its own.
+  await page.getByLabel('اسم الفريق').fill('فريق الإطلاق');
+  await page.getByLabel('اسم اللوحة').fill('خطة الأسبوع');
+  for (const box of await page.getByRole('checkbox').all()) await box.uncheck();
+  await page.getByRole('button', { name: 'إنشاء اللوحة' }).click();
   await page.waitForURL(/\/b\/[^/]+/);
   await page.getByText('متصل', { exact: true }).waitFor({ timeout: 15000 });
   await addList('للتنفيذ');

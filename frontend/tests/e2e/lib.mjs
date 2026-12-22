@@ -13,10 +13,10 @@ export async function playwright() {
 }
 
 /** Launches Chrome, returns { browser, context, page, problems } where problems collects console errors and failed API calls. */
-export async function openPage(pw, { viewport = { width: 1280, height: 860 }, colorScheme = 'light', touch = false, locale = 'en-US', ctx } = {}) {
+export async function openPage(pw, { viewport = { width: 1280, height: 860 }, colorScheme = 'light', touch = false, locale = 'en-US', timezoneId, ctx } = {}) {
   const browser = ctx?.browser ?? (await pw.chromium.launch({ channel: 'chrome' }));
   // English unless a test chooses otherwise, whatever this computer is set to.
-  const context = await browser.newContext({ viewport, colorScheme, baseURL: BASE, hasTouch: touch, isMobile: touch, locale });
+  const context = await browser.newContext({ viewport, colorScheme, baseURL: BASE, hasTouch: touch, isMobile: touch, locale, ...(timezoneId ? { timezoneId } : {}) });
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => {
