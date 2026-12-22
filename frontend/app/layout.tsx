@@ -22,7 +22,8 @@ const themeScript = `(function(){try{var t=localStorage.getItem('tickln-theme');
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // The theme script sets data-theme before hydration, so the html attribute is allowed to differ.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
