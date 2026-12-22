@@ -17,6 +17,8 @@ DECLARE
   board uuid;
   todo uuid;
   num integer;
+  place text COLLATE "C";
+  last text COLLATE "C";
   colors text[] := ARRAY['#2563eb', '#0f766e', '#b45309', '#be123c', '#7c3aed', '#15803d', '#0369a1', '#a21caf'];
 BEGIN
   IF to_regclass('public.users') IS NULL OR to_regclass('public.tickets') IS NULL THEN
@@ -66,11 +68,17 @@ BEGIN
     SELECT l.id INTO todo FROM tickln.lists l WHERE l.board_id = board ORDER BY l.position LIMIT 1;
     UPDATE tickln.boards b SET last_number = last_number + 1 WHERE b.id = board RETURNING last_number INTO num;
 
+    -- 'c' and three digits is a whole number in the fractional-index format, so the app can add tasks around it.
+    SELECT 'c' || string_agg(substr('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', (num / p.size) % 62 + 1, 1), '' ORDER BY p.size DESC)
+      INTO place FROM (VALUES (3844), (62), (1)) AS p(size);
+    -- People may have moved tasks to the end since the first copy. A longer key always sorts after its beginning.
+    SELECT max(t.position) INTO last FROM tickln.tasks t WHERE t.list_id = todo;
+    IF last >= place THEN
+      place := last || 'V';
+    END IF;
+
     INSERT INTO tickln.tasks (board_id, list_id, number, position, title, description, priority, due_on, created_by, created_at, updated_at)
-    VALUES (board, todo, num,
-      -- 'c' and three digits is a whole number in the fractional-index format; new tasks sort after it.
-      (SELECT 'c' || string_agg(substr('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
-        (num / p.size) % 62 + 1, 1), '' ORDER BY p.size DESC) FROM (VALUES (3844), (62), (1)) AS p(size)),
+    VALUES (board, todo, num, place,
       coalesce(nullif(trim(old->>'title'), ''), 'Untitled ticket'),
       coalesce(old->>'description', ''),
       CASE WHEN old->>'priority' ~* 'urgent|critical' THEN 'urgent' WHEN old->>'priority' ~* 'high' THEN 'high'

@@ -14,15 +14,15 @@ import { commands } from "./work.js";
 
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
-/** Opens the database, runs the migrations and listens. Returns { url, db, cleanUp, close }. */
+/** Opens the database, runs the migrations and listens. Returns { url, app, db, cleanUp, close }. */
 export async function startServer(config) {
-  const db = await openDb(config);
+  const db = config.db ?? (await openDb(config));
+  const app = express();
   let httpServer, live, timer;
   try {
     await migrate(db);
 
     const isAllowedOrigin = (origin) => config.origins.includes(origin) || (!config.production && LOCAL.test(origin));
-    const app = express();
     httpServer = createServer(app);
     live = createLive({ httpServer, db, isAllowedOrigin });
     const command = commands({ db, live });
@@ -71,6 +71,7 @@ export async function startServer(config) {
   let closing;
   return {
     url: `http://localhost:${httpServer.address().port}`,
+    app,
     db,
     cleanUp: () => cleanUp({ db, live }),
     /** Stops taking requests, lets the running ones finish for up to five seconds, then closes the database. */

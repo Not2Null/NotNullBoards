@@ -3,6 +3,7 @@ import { once } from "node:events";
 import pg from "pg";
 import { io as connect } from "socket.io-client";
 import { loadConfig } from "../src/config.js";
+import { openDb } from "../src/db.js";
 import { startServer } from "../src/server.js";
 
 export const ORIGIN = "http://localhost:3000";
@@ -23,9 +24,11 @@ export async function freshDatabase() {
   return { config: { databaseUrl: url.href, pgliteDir: null }, drop: () => admin(`DROP DATABASE ${name} WITH (FORCE)`) };
 }
 
-export async function testServer(overrides = {}) {
+export async function testServer({ prepare, ...overrides } = {}) {
   const database = await freshDatabase();
-  const server = await startServer({ ...loadConfig({}), ...database.config, port: 0, bcryptCost: 4, ...overrides });
+  const db = await openDb(database.config);
+  await prepare?.(db);
+  const server = await startServer({ ...loadConfig({}), db, port: 0, bcryptCost: 4, ...overrides });
   const close = server.close;
   server.close = async () => {
     await close();
