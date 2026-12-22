@@ -58,11 +58,8 @@ Removing somebody withdraws all open links of the workspace; changing a role wit
 - **Lists.** `afterId: null` puts a list first. Tasks of an archived list are hidden with it. Restoring the list sends a `list` event and one `task` event per task.
 - **Catching up.** `GET /boards/:id?since=seq` answers `{seq,events}`. When more than 500 events are missing, or they are older than seven days,
   it answers with the whole board instead: check for `events`.
-- **Comments.** `comment` and `comment-removed` events don't come with a `task` event, so count them on the task yourself.
-- **Archive.** `GET /boards/:id/archive` returns archived lists and tasks that were archived one by one.
-- **Activity.** Newest first, at most 200. Kinds and their `data`:
-  `created {listId}`, `moved {from,to}` (list ids), `title`, `priority`, `due` `{from,to}`, `assignees`, `labels` `{added,removed}` (ids),
-  `checklist {done,total}`, `description {}`, `archived {}`, `restored {}`.
+- **Comments.** `comment` and `comment-removed` events don't come with a `task` event. They carry the task's new `commentCount`.
+- **Events** name their board in `boardId`.
 - **Limits.** Names 80 characters, label names 40, task title 255, description 10,000, comment 5,000, checklist 100 items of 300, password 8 to 72.
 - **Health.** `GET /api/health` answers `{ok:true}` when the database works.
 

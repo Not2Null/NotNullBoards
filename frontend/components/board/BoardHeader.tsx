@@ -52,6 +52,7 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
     setSeenQ(filters.q);
     setQ(filters.q);
   }
+  const [showFilters, setShowFilters] = useState(false); // phones only; wide screens always show them
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -73,7 +74,8 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
   );
 
   const base = `/w/${workspaceId}/b/${boardId}`;
-  const filtersActive = filters.person || filters.label || filters.priority || filters.due !== 'any';
+  const filterCount = [filters.person, filters.label, filters.priority, filters.due !== 'any'].filter(Boolean).length;
+  const filtersActive = filterCount > 0;
 
   return (
     <header className={styles.header}>
@@ -108,7 +110,7 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
           {tab(`${base}/list`, 'List', IconList, view === 'list')}
           {tab(`${base}/archive`, 'Archive', IconArchive, view === 'archive')}
         </nav>
-        <Button variant="ghost" size="small" onClick={onShortcuts} aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)">
+        <Button variant="ghost" size="small" className={styles.help} onClick={onShortcuts} aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)">
           <IconHelp size={14} />
         </Button>
         {canEdit ? (
@@ -140,7 +142,10 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
             /
           </span>
         </div>
-        <div className={styles.filters} aria-label="Filters">
+        <Button className={styles.filterBtn} aria-expanded={showFilters} aria-controls="board-filters" onClick={() => setShowFilters((v) => !v)}>
+          <IconFilter size={14} /> Filter{filterCount ? ` · ${filterCount}` : ''}
+        </Button>
+        <div id="board-filters" role="group" className={`${styles.filters} ${showFilters ? styles.filtersOpen : ''}`} aria-label="Filters">
           <IconFilter size={14} style={{ color: 'var(--ink-3)' }} aria-hidden="true" />
           <label className="visually-hidden" htmlFor="f-person">
             Filter by person
@@ -207,7 +212,7 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
                   <Avatar key={p.userId} name={p.name} color={p.color} />
                 ))}
               </span>
-              <span>{otherPeople.map((p) => p.name.replace(/^Sample:\s*/, '')).join(', ')} here</span>
+              <span>{otherPeople.map((p) => p.name).join(', ')} here</span>
             </>
           ) : null}
         </div>

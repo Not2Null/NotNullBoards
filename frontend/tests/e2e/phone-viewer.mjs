@@ -28,6 +28,15 @@ try {
   await P.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });
   await shot(P, 'phone-board');
 
+  await P.getByRole('button', { name: 'Filter', exact: true }).tap();
+  await P.getByLabel('Filter by priority').selectOption('urgent');
+  await P.getByRole('button', { name: 'Filter · 1' }).waitFor({ timeout: 5000 });
+  const hidden = await P.getByRole('button', { name: /^Task \d+: Pick up parcel$/ }).count();
+  await shot(P, 'phone-filters');
+  await P.getByRole('button', { name: 'Clear' }).tap();
+  await P.getByRole('button', { name: 'Filter', exact: true }).tap();
+  check(results, 'filters open from one button on the phone', hidden === 0 && !(await P.getByLabel('Filter by priority').isVisible()));
+
   const vw = 390;
   const doingHead = await P.getByText('Doing', { exact: true }).first().boundingBox();
   check(results, 'phone shows one list at a time (second list starts off screen)', !!doingHead && doingHead.x >= vw - 4, doingHead ? `x=${Math.round(doingHead.x)}` : 'no box');

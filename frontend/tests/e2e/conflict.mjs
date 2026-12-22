@@ -59,6 +59,8 @@ try {
     () => check(results, '“Keep my change” saves the text', false),
   );
 
+  await alert.waitFor({ state: 'hidden', timeout: 10000 });
+
   // Second conflict, resolved with “Use theirs”.
   dropEvents = true;
   await B.getByRole('button', { name: /^Title:/ }).click();
@@ -76,11 +78,30 @@ try {
     },
     () => check(results, '“Use theirs” takes the other version', false, 'no second conflict'),
   );
+
+  // The other change arrives while the first page is still typing.
+  await alert.waitFor({ state: 'hidden', timeout: 10000 });
+  dropEvents = false;
+  await A.reload();
+  await A.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });
+  await A.getByRole('button', { name: /^Title:/ }).click();
+  await A.getByLabel('Task title').fill('Typed for a while');
+  await B.getByRole('button', { name: /^Title:/ }).click();
+  await B.getByLabel('Task title').fill('Changed meanwhile');
+  await B.getByLabel('Task title').press('Enter');
+  await A.getByRole('button', { name: /^Task \d+: Changed meanwhile$/ }).waitFor({ timeout: 10000 });
+  await A.getByLabel('Task title').press('Enter');
+  await alert.waitFor({ timeout: 10000 }).then(
+    () => check(results, 'a change that arrives while typing is not overwritten silently', true),
+    () => check(results, 'a change that arrives while typing is not overwritten silently', false),
+  );
 } catch (e) {
   check(results, 'conflict run', false, e.message.split('\n')[0]);
   await shot(A, 'conflict-failure').catch(() => {});
 } finally {
-  await browser.close();
+  // Closing can hang for half a minute while a socket is being watched; the end of the process closes Chrome anyway.
+  await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 2000))]);
 }
 // The 409 is the stale edit this test creates on purpose, so it is not a problem here.
 report(results, problems.filter((p) => !p.startsWith('409 PATCH')));
+process.exit();

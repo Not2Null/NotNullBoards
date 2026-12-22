@@ -10,12 +10,14 @@ import {
   fromSnapshot,
   listPositionAfter,
   positionAfter,
+  predecessorId,
   putList,
   putTask,
   tasksInList,
   type BoardState,
 } from './board-core';
 import { newId } from './ids';
+import { createInOrder } from './in-order';
 import { realtime } from './realtime';
 import { toast } from './toast-store';
 import type { Activity, BoardEvent, BoardSnapshot, BoardSummary, Comment, List, Task } from './types';
@@ -51,9 +53,10 @@ export type BoardStore = BoardState & {
   close: () => void;
   reload: () => Promise<void>;
 
-  moveTask: (taskId: string, listId: string, afterId: string | null) => Promise<void>;
+  moveTask: (taskId: string, listId: string, afterId: string | null, isUndo?: boolean) => Promise<void>;
   createTask: (listId: string, title: string) => Promise<Outcome>;
-  saveTask: (taskId: string, patch: Partial<Task>) => Promise<SaveResult>;
+  /** `seen` is the task version from when the person began to type; without it, the version on the screen now. */
+  saveTask: (taskId: string, patch: Partial<Task>, seen?: number) => Promise<SaveResult>;
   archiveTask: (taskId: string) => Promise<void>;
   restoreTask: (taskId: string, version: number) => Promise<Outcome>;
 
@@ -82,33 +85,20 @@ function putAny(s: BoardStore, task: Task): Partial<BoardStore> {
   return { tasks: next.tasks, detail };
 }
 
-function eventBoard(s: BoardStore, e: BoardEvent): boolean {
-  switch (e.type) {
-    case 'task':
-      return e.task.boardId === s.boardId;
-    case 'list':
-      return e.list.boardId === s.boardId;
-    case 'board':
-      return e.board.id === s.boardId;
-    case 'comment':
-      return !!s.tasks[e.comment.taskId] || !!s.detail[e.comment.taskId];
-    case 'comment-removed':
-      return !!s.tasks[e.taskId] || !!s.detail[e.taskId];
-  }
-}
-
 export const boardStore = create<BoardStore>((set, get) => {
   let queue: BoardEvent[] = [];
-  let syncing = false;
+  /** The board that is being caught up, if any. Another board never waits for it. */
+  let syncing: string | null = null;
+  const inOrder = createInOrder();
   const detailTimers: Record<string, ReturnType<typeof setTimeout>> = {};
 
   /** Apply queued live events in sequence. A gap hands the rest to a catch-up request. */
   function drain() {
     const s = get();
-    if (syncing || s.status !== 'ready' || queue.length === 0) return;
+    if (syncing === s.boardId || s.status !== 'ready' || queue.length === 0) return;
     const batch = queue;
     queue = [];
-    const relevant = batch.filter((e) => eventBoard(s, e));
+    const relevant = batch.filter((e) => e.boardId === s.boardId);
     const res = applyEvents(s, relevant);
     set({ ...res.state });
     for (const e of relevant) sideEffects(e);
@@ -146,6 +136,15 @@ export const boardStore = create<BoardStore>((set, get) => {
     }
   }
 
+  function sendPatch(taskId: string, seen: number, patch: Partial<Task>, mutationId: string) {
+    return inOrder.run(taskId, async () => {
+      const version = inOrder.versionFor(taskId, seen);
+      const answer = await api<{ task: Task }>(`/tasks/${taskId}`, { method: 'PATCH', body: { version, ...patch }, mutationId });
+      inOrder.saved(taskId, version, answer.task.version);
+      return answer;
+    });
+  }
+
   function scheduleDetailRefresh(taskId: string) {
     clearTimeout(detailTimers[taskId]);
     detailTimers[taskId] = setTimeout(() => void get().loadDetail(taskId), 250);
@@ -153,25 +152,35 @@ export const boardStore = create<BoardStore>((set, get) => {
 
   /** Get back in step after a gap, a reconnect, or a join that reports a newer sequence number. */
   async function catchUp() {
-    if (syncing) return;
-    syncing = true;
     const { boardId, seq } = get();
+    if (syncing === boardId) return;
+    syncing = boardId;
+    const finished = () => {
+      if (syncing === boardId) syncing = null;
+    };
     try {
       const r = await api<{ seq: number; events: BoardEvent[] } | BoardSnapshot>(`/boards/${boardId}`, { query: { since: seq } });
-      if (get().boardId !== boardId) return;
+      if (get().boardId !== boardId) return finished();
       if ('events' in r) {
         const res = applyEvents(get(), r.events);
         set({ ...res.state });
         for (const e of r.events) sideEffects(e);
       } else {
-        set({ ...fromSnapshot(r, boardId), presence: get().presence, detail: get().detail, tempIds: get().tempIds });
+        set({ ...fromSnapshot(r, boardId), presence: get().presence });
+        // The snapshot doesn't say what happened to the task that is open, so read it again.
+        for (const taskId of Object.keys(get().detail)) scheduleDetailRefresh(taskId);
       }
-    } catch {
-      syncing = false;
-      setTimeout(() => void catchUp(), 2000);
+    } catch (err) {
+      finished();
+      if (get().boardId !== boardId) return;
+      if (err instanceof ApiError && err.status === 404) return set({ status: 'missing', live: false });
+      if (err instanceof ApiError && err.status === 401) return set({ live: false });
+      setTimeout(() => {
+        if (get().boardId === boardId && get().live) void catchUp();
+      }, 2000);
       return;
     }
-    syncing = false;
+    finished();
     drain();
   }
 
@@ -256,17 +265,30 @@ export const boardStore = create<BoardStore>((set, get) => {
 
     // ----- tasks -----
 
-    async moveTask(taskId, listId, afterId) {
+    async moveTask(taskId, listId, afterId, isUndo = false) {
       const s = get();
       const before = s.tasks[taskId];
       if (!before) return;
+      const cameAfter = predecessorId(s, taskId);
       const position = positionAfter(s, listId, taskId, afterId);
       const moved: Task = { ...before, listId, position };
       const mid = newId();
       set({ tasks: putTask(s, moved).tasks });
       try {
-        const r = await api<{ task: Task }>(`/tasks/${taskId}/move`, { method: 'POST', body: { listId, afterId }, mutationId: mid });
+        const r = await inOrder.run(taskId, async () => {
+          const seen = inOrder.versionFor(taskId, before.version);
+          const answer = await api<{ task: Task }>(`/tasks/${taskId}/move`, { method: 'POST', body: { listId, afterId }, mutationId: mid });
+          inOrder.saved(taskId, seen, answer.task.version);
+          return answer;
+        });
         set(putAny(get(), r.task));
+        // Moving inside a list is easy to put right by hand; a wrong list is easy to miss.
+        if (!isUndo && listId !== before.listId) {
+          toast(`Moved “${before.title}” to ${s.lists[listId]?.name ?? 'another list'}.`, {
+            ttlMs: 6000,
+            action: { label: 'Undo', run: () => get().moveTask(taskId, before.listId, cameAfter, true) },
+          });
+        }
       } catch (err) {
         const cur = get().tasks[taskId];
         // Put it back only if nobody else has changed it since our optimistic move.
@@ -299,24 +321,20 @@ export const boardStore = create<BoardStore>((set, get) => {
       }
     },
 
-    async saveTask(taskId, patch) {
+    async saveTask(taskId, patch, seen) {
       const base = get().tasks[taskId] ?? get().detail[taskId]?.task;
       if (!base) return { kind: 'error', message: 'That task no longer exists.' };
       const mid = newId();
       set(putAny(get(), { ...base, ...patch } as Task));
       try {
-        const r = await api<{ task: Task }>(`/tasks/${taskId}`, {
-          method: 'PATCH',
-          body: { version: base.version, ...patch },
-          mutationId: mid,
-        });
+        const r = await sendPatch(taskId, seen ?? base.version, patch, mid);
         set(putAny(get(), r.task));
         return { kind: 'saved', task: r.task };
       } catch (err) {
         if (err instanceof ApiError && err.code === 'TASK_STALE' && err.current) {
           const current = err.current as Task;
           set(putAny(get(), current));
-          return { kind: 'conflict', current, changed: changedFields(base, current) };
+          return { kind: 'conflict', current, changed: changedFields({ ...current, ...patch }, current) };
         }
         const cur = get().tasks[taskId] ?? get().detail[taskId]?.task;
         if (cur && cur.version === base.version) set(putAny(get(), base));
@@ -330,7 +348,7 @@ export const boardStore = create<BoardStore>((set, get) => {
       set(putAny(get(), { ...base, archived: true }));
       const mid = newId();
       try {
-        const r = await api<{ task: Task }>(`/tasks/${taskId}`, { method: 'PATCH', body: { version: base.version, archived: true }, mutationId: mid });
+        const r = await sendPatch(taskId, base.version, { archived: true }, mid);
         set(putAny(get(), r.task));
         toast(`Archived “${base.title}”.`, {
           ttlMs: 8000,
@@ -352,7 +370,7 @@ export const boardStore = create<BoardStore>((set, get) => {
 
     async restoreTask(taskId, version) {
       try {
-        const r = await api<{ task: Task }>(`/tasks/${taskId}`, { method: 'PATCH', body: { version, archived: false }, mutationId: newId() });
+        const r = await sendPatch(taskId, version, { archived: false }, newId());
         set(putAny(get(), r.task));
         return { ok: true };
       } catch (err) {

@@ -42,8 +42,8 @@ class Screen {
     this.seen.push(e.seq);
     if (e.type === "task") this.tasks.set(e.task.id, { ...e.task });
     if (e.type === "list") this.lists.set(e.list.id, e.list);
-    if (e.type === "comment") this.tasks.get(e.comment.taskId).commentCount++;
-    if (e.type === "comment-removed") this.tasks.get(e.taskId).commentCount--;
+    if (e.type === "comment") this.tasks.get(e.comment.taskId).commentCount = e.commentCount;
+    if (e.type === "comment-removed") this.tasks.get(e.taskId).commentCount = e.commentCount;
   }
   view() {
     const at = (x, y) => (x.position < y.position ? -1 : 1);

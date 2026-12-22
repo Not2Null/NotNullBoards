@@ -64,14 +64,18 @@ class Realtime {
       this.connected = true;
       this.emit('connected', true);
     });
-    s.on('disconnect', () => {
+    s.on('disconnect', (reason) => {
       this.connected = false;
       this.emit('connected', false);
+      // Socket.IO doesn't come back by itself when the server closed the connection (session ended, or a restart).
+      // Trying once more either works or tells us that nobody is signed in any longer.
+      if (reason === 'io server disconnect') this.retryLater();
     });
     s.on('connect_error', (err) => {
       this.connected = false;
       this.emit('connected', false);
-      if (err.message === 'unauthorized') this.emit('unauthorized');
+      if (err.message === 'UNAUTHENTICATED') this.emit('unauthorized');
+      else if (!s.active) this.retryLater(); // the server answered, but couldn't check the session
     });
     s.on('event', (e: BoardEvent) => this.emit('event', e));
     s.on('presence', (p: { boardId: string; userIds: string[] }) => this.emit('presence', p.boardId, p.userIds));
@@ -97,6 +101,13 @@ class Realtime {
   leave(boardId: string) {
     if (this.wantBoard === boardId) this.wantBoard = null;
     this.socket?.emit('board:leave', { boardId });
+  }
+
+  private retryLater() {
+    const s = this.socket;
+    setTimeout(() => {
+      if (s && s === this.socket && !s.connected) s.connect();
+    }, 1500);
   }
 
   /** Drop the current connection and open a new one. Used when the browser says it is back online, since a socket can look alive for a while after a network loss. */

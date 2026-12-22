@@ -22,7 +22,7 @@
   align-items: center;
 }
 .stack > * + * {
-  margin-left: -6px;
+  margin-left: 2px; /* no overlap: it would cover the initials */
 }
 .more {
   margin-left: 6px;

@@ -8,6 +8,8 @@ const apiOrigin = process.env.TICKLN_API_ORIGIN || 'http://localhost:4000';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // The browser tests build into their own folder, so they never disturb a running dev server.
+  distDir: process.env.TICKLN_DIST || '.next',
   // The dev badge would sit over the sidebar account row.
   devIndicators: false,
   // Stop next dev from writing AGENTS.md into the repository.

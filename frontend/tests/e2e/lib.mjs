@@ -1,17 +1,15 @@
 // Shared helpers for the browser tests. Run with: node tests/e2e/<file>.mjs
-// Playwright is loaded from the local runtime install by file URL, as the project's test setup expects.
+// They use the Chrome that is installed on the computer.
 import { fileURLToPath } from 'node:url';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-
-const PLAYWRIGHT = 'file:///C:/Users/rashe/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
 
 export const BASE = process.env.TICKLN_WEB ?? 'http://localhost:3000';
 export const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'screenshots');
 mkdirSync(SHOTS, { recursive: true });
 
 export async function playwright() {
-  return import(PLAYWRIGHT);
+  return import('playwright-core');
 }
 
 /** Launches Chrome, returns { browser, context, page, problems } where problems collects console errors and failed API calls. */
@@ -36,9 +34,10 @@ export async function shot(page, name) {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: false });
 }
 
+const began = Date.now(); // seconds since start, to see what is slow
 export function check(results, label, ok, detail = '') {
   results.push({ label, ok: Boolean(ok), detail });
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? `  (${detail})` : ''}`);
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${((Date.now() - began) / 1000).toFixed(1).padStart(5)}s  ${label}${detail ? `  (${detail})` : ''}`);
 }
 
 export function report(results, problems) {

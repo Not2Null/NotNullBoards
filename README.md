@@ -1,201 +1,63 @@
-# NotNullBoards
+# Tickln
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-alpha-orange.svg)]()
-[![Contributors](https://img.shields.io/github/contributors/Not2Null/NotNullBoards.svg)](https://github.com/Not2Null/NotNullBoards/graphs/contributors)
+A shared task board for small teams. Everybody sees a change the moment it is made.
 
-NotNullBoards is a project scaffold for building a modern, extensible message/board application. This repository contains the core code, documentation, and tooling to help you run, develop, test, and ship the app. The README below is intentionally written to be useful out-of-the-box and also easy to customize for the specific stack used by this repo.
+![The sample board: four lists with tasks, labels, due dates and people](docs/images/board.png)
 
-If you'd like a tailored README that closely matches the project's stack (Node, Python, Rails, etc.), tell me which stack or point me to the primary entry files and I will update this README accordingly.
+## What it does
 
-Table of contents
-- About
-- Key features
-- Quick start
-- Prerequisites
-- Installation
-- Configuration
-- Running the app (development & production)
-- Tests
-- Deployment
-- Project layout
-- Contributing
-- Roadmap
-- License
-- Contact & acknowledgements
+- **Boards.** Workspaces with several boards, lists and tasks. Tasks have people, labels, a priority, a due date, a checklist, comments and a history.
+- **Live.** Changes, comments and who is looking at the board reach every open screen. After a lost connection the board catches up with exactly what it missed.
+- **Two people, one task.** Edits of different fields both stay. If two people change the same field, the second one sees what changed and decides.
+- **Roles.** Owner, admin, member and viewer, checked on the server for every request. People join with a link that works for seven days.
+- **Moving tasks.** By mouse, by touch or with the keyboard alone. Moves to another list and archiving can be undone.
+- **Find.** Search, filters and a sortable list view. Filters are part of the address, so a filtered view can be shared.
+- **Light and dark**, and a phone layout that shows one list at a time.
+- **Demo.** One button opens a private sample workspace with made-up people. It is deleted after 24 hours.
 
-About
-=====
-NotNullBoards aims to provide a simple, secure, and extensible board (forum / message-board / task-board) foundation that teams can fork and customize. It focuses on clean APIs, sensible defaults, and an easy developer experience.
+<img src="docs/images/phone.png" alt="The board on a phone, one list at a time" width="260">
 
-Key features
-============
-- Lightweight, modular architecture suitable for extensions and plugins
-- RESTful API + optional web UI
-- User authentication and role/permissions scaffold
-- Boards, threads, posts, and attachments (extendable models)
-- Configurable storage and persistence (DB-friendly)
-- Tests and CI-friendly configuration
-- Docker-friendly for consistent local & production environments
+## Run it
 
-Quick start
-===========
-Pick one of the quick paths below depending on whether you prefer Docker or a manual local setup.
+You need Node 22.9 or newer. There is no database to install: without settings, the API keeps its data in a local PGlite folder.
 
-Using Docker (recommended)
-1. Copy the example environment file: cp .env.example .env
-2. Start services:
-   - docker-compose up --build
-3. Open the app in your browser at http://localhost:3000 (or the port in your .env)
-
-Manual local development
-1. Install prerequisites (see the next section)
-2. Copy the example environment file and fill values: cp .env.example .env
-3. Install dependencies: follow the stack-specific command in the "Installation" section
-4. Run database migrations and seed (if any)
-5. Start the development server
-6. Visit the app (default: http://localhost:3000)
-
-Prerequisites
-=============
-Replace the bullets below with the actual versions that apply to this repository.
-
-- Node.js >= 18 (if Node-based)
-- npm or yarn (for Node)
-- Python >= 3.10 (if Python-based backend)
-- Docker & Docker Compose (recommended)
-- PostgreSQL / MySQL / SQLite (depending on configuration)
-- A code editor (VS Code recommended)
-
-Installation
-============
-Below are example commands for popular stacks. Replace the commands with the ones that match your repo.
-
-Node (Express / Next / Nest, etc.)
-```bash
-# install dependencies
-npm install
-# or
-yarn install
+```sh
+npm run setup
+npm run dev
 ```
 
-Python (Django / FastAPI)
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
+Open http://localhost:3000 and choose **Try the demo**.
 
-Database
-- Configure your .env with DB connection details (see Configuration)
-- Create the database and run migrations:
-  - Node/TypeORM/Sequelize: follow project's migration commands
-  - Django: python manage.py migrate
-  - Alembic: alembic upgrade head
+To use PostgreSQL, copy `backend/.env.example` to `backend/.env` and set `DATABASE_URL`.
 
-Configuration
-=============
-The project reads configuration from environment variables. Copy and edit `.env.example` to `.env`.
+## Check it
 
-Common variables (examples)
-- APP_PORT=3000
-- NODE_ENV=development
-- DATABASE_URL=postgres://user:pass@localhost:5432/notnullboards
-- JWT_SECRET=replace-with-secure-secret
-- S3_BUCKET=your-bucket-name (if using S3)
-- SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (for email)
+| Command | What it runs |
+|---|---|
+| `npm test` | API tests (access rights, simultaneous changes, live events, old data, failures) and unit tests of the board logic |
+| `npm run test:postgres --prefix backend` | The same API tests on a real PostgreSQL |
+| `npm run check` | Types and lint |
+| `npm run test:browser` | Builds the app, starts it with an empty database and drives it in Chrome, with two people on one board |
 
-Make sure to keep secrets out of the repository and use your environment or secrets manager in production.
+## How it is built
 
-Running the app
-===============
+| Part | With |
+|---|---|
+| `backend/` | Express 5, Socket.IO, PostgreSQL or PGlite |
+| `frontend/` | Next.js 16, React 19, TypeScript, CSS Modules, dnd-kit, Zustand |
 
-Development
-- With Docker:
-  - docker-compose up --build
-- Locally:
-  - Start the dev server (Node example): npm run dev
-  - Start the dev server (Python example): uvicorn app.main:app --reload
+Every change runs in one transaction together with a numbered event. Browsers apply events strictly in order and ask for the gap when a number is missing.
+More in [Architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [Design](docs/DESIGN.md) and the [plan and contract](docs/PLAN.md).
 
-Production
-- Build artifacts (if applicable): npm run build
-- Use process manager or Docker for production deployments:
-  - docker-compose -f docker-compose.prod.yml up --build -d
-- Ensure environment variables for production are set and secrets are rotated.
+## Limits
 
-Testing
-=======
-- Unit tests:
-  - Node: npm test
-  - Python: pytest
-- Linting & formatting:
-  - npm run lint
-  - npm run format
-- CI:
-  - The repository includes a CI workflow to run tests and linters on PRs (update .github/workflows as needed)
+- The API is made for one process. More than one needs a Socket.IO adapter and shared rate limits.
+- It sends no email, so addresses aren't verified and a forgotten password can't be reset.
+- Changes made while offline are refused with a message; they are not kept for later.
+- The interface is in English and has not been tested with right-to-left languages.
+- Tested in Chrome on a computer and at phone size, not on real phones, in Safari or in Firefox.
 
-Deployment
-==========
-This project is deployment-agnostic. Example options:
-- Containerized: push Docker images to a registry and use Kubernetes, ECS, or Docker Compose on the host
-- PaaS: deploy on Heroku, Render, Fly.io, etc.
-- Serverless: adapt endpoints for serverless functions (if using Next.js or similar)
+## Who made it
 
-Project layout
-==============
-Adjust these paths to match the real repository layout.
-
-- /src — application source code (API, business logic)
-- /web — frontend app (if split)
-- /migrations — DB migrations
-- /tests — automated tests
-- /docker — Docker images and helper files
-- .env.example — example environment variables
-- docker-compose.yml — local multi-service development
-- README.md — this file
-
-Contributing
-============
-We welcome contributions. Please follow this workflow:
-1. Fork the repo
-2. Create a branch: git checkout -b feat/your-feature
-3. Implement changes and add tests
-4. Run linters and tests locally
-5. Open a pull request with a clear description and screenshots (if UI changes)
-6. Address review feedback
-
-Guidelines
-- Write tests for new features and bug fixes
-- Keep commits small and descriptive
-- Follow the project's code style (run linters/formatters supplied)
-
-Roadmap
-=======
-Planned improvements (examples; update based on actual plans):
-- Rich text editor for posts
-- Reactions and pinning threads
-- Full-text search and advanced filters
-- WebSocket/real-time updates
-- Plugin system for integrations
-
-If you'd like to propose features, open an issue or a discussion in this repository.
-
-Security
-========
-If you discover a security vulnerability, please report it privately by opening an issue with the "security" tag or contacting the maintainers directly. Do not disclose vulnerabilities in public.
-
-License
-=======
-This project is licensed under the MIT License — see the LICENSE file for details. (Change if different)
-
-Acknowledgements
-================
-- Thanks to everyone who contributes to this project.
-- Built using open source libraries and tools.
-
-Contact
-=======
-Maintainer: Not2Null (Not2Null/NotNullBoards)
-Repository: https://github.com/Not2Null/NotNullBoards
-
-Need the README to be customized for the project's exact stack (e.g., Node + Express, Next.js, Django, Rails)? Tell me the primary language / framework or point me to the main entry file (for example `package.json`, `pyproject.toml`, `Pipfile`, `Gemfile`, or `Dockerfile`) and I will update the Quick Start, Installation, and Commands sections with concrete commands and examples.
+[Rashedalfoqha](https://github.com/Rashedalfoqha) and [Malekqandeel](https://github.com/Malekqandeel) built the first version together as NotNullBoards.
+Version 2 rebuilds it on the same stack and copies the people and tickets of the first version; the old tables are only read.

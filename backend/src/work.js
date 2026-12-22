@@ -107,7 +107,7 @@ export const onBoard = (kind, { archivedToo = false } = {}) => async (w) => {
 /** Adds the next numbered event to a board. The board row must be locked. */
 export async function addEvent(w, boardId, type, payload) {
   const { seq } = (await w.q("UPDATE tickln.boards SET seq = seq + 1 WHERE id = $1 RETURNING seq", [boardId])).rows[0];
-  const event = { seq, mutationId: w.mutationId, userId: w.user.id, type, ...payload };
+  const event = { seq, boardId, mutationId: w.mutationId, userId: w.user.id, type, ...payload };
   await w.q("INSERT INTO tickln.events (board_id, seq, payload) VALUES ($1, $2, $3)", [boardId, seq, JSON.stringify(event)]);
   if (!w.firstSeq.has(boardId)) w.firstSeq.set(boardId, seq);
 }

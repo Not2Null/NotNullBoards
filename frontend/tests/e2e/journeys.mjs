@@ -53,7 +53,7 @@ try {
   await quick.click();
   await quick.fill('Write the first task');
   await quick.press('Enter');
-  await page.getByText('Write the first task', { exact: true }).waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: /^Task \d+: Write the first task$/ }).waitFor({ timeout: 10000 }); // with its number, so it is saved
   check(results, 'quick add creates a task', true);
 
   // Open the task panel and edit the title inline.

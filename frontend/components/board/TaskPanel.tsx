@@ -189,10 +189,13 @@ function TaskBody(p: BodyProps) {
     if (!descFocused) setDescDraft(task.description);
   }
 
-  async function save(patch: Partial<Task>, field: string) {
+  // A change by somebody else that arrives while this person is typing must not be overwritten without a word.
+  const typingSince = useRef<number | undefined>(undefined);
+
+  async function save(patch: Partial<Task>, field: string, seen?: number) {
     setError(null);
     setSaving(field);
-    const r: SaveResult = await boardStore.getState().saveTask(task.id, patch);
+    const r: SaveResult = await boardStore.getState().saveTask(task.id, patch, seen);
     setSaving(null);
     if (r.kind === 'conflict') {
       setConflict({ patch, changed: r.changed });
@@ -205,6 +208,7 @@ function TaskBody(p: BodyProps) {
   }
 
   function startTitleEdit() {
+    typingSince.current = task.version;
     setEditingTitle(true);
     setTimeout(() => titleInput.current?.focus(), 0);
   }
@@ -218,7 +222,7 @@ function TaskBody(p: BodyProps) {
       return;
     }
     setTitleError(null);
-    if (t !== task.title) void save({ title: t }, 'title');
+    if (t !== task.title) void save({ title: t }, 'title', typingSince.current);
   }
 
   function onTitleKey(e: KeyboardEvent<HTMLInputElement>) {
@@ -244,7 +248,7 @@ function TaskBody(p: BodyProps) {
     setConflict(null);
   }
 
-  const nameOf = (id: string) => members.find((m) => m.userId === id)?.name.replace(/^Sample:\s*/, '') ?? 'Someone';
+  const nameOf = (id: string) => members.find((m) => m.userId === id)?.name ?? 'Someone';
   const lastInTarget = (listId: string) => tasksInList(boardStore.getState(), listId).filter((t) => t.id !== task.id).at(-1)?.id ?? null;
 
   return (
@@ -412,7 +416,7 @@ function TaskBody(p: BodyProps) {
                 }}
               >
                 <Avatar name={m.name} color={m.color} />
-                {m.name.replace(/^Sample:\s*/, '')}
+                {m.name}
               </button>
             );
           })}
@@ -454,12 +458,15 @@ function TaskBody(p: BodyProps) {
           value={descDraft}
           disabled={readOnly}
           maxLength={10000}
-          onFocus={() => setDescFocused(true)}
+          onFocus={() => {
+              typingSince.current = task.version;
+              setDescFocused(true);
+            }}
           placeholder={readOnly ? 'No description' : 'Add context, links or next steps'}
           onChange={(e) => setDescDraft(e.target.value)}
           onBlur={() => {
             setDescFocused(false);
-            if (descDraft !== task.description) void save({ description: descDraft }, 'description');
+            if (descDraft !== task.description) void save({ description: descDraft }, 'description', typingSince.current);
           }}
         />
       </section>

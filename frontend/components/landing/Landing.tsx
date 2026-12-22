@@ -58,8 +58,8 @@ export function Landing() {
         </section>
         <section className={styles.sample} aria-label="Sample board">
           <div className={styles.sampleCap}>
-            <span>Sample board, with made-up names</span>
-            <span>Read only here. Open the demo to move things.</span>
+            <span>An example board with made-up people</span>
+            <span>Open the demo to move things around.</span>
           </div>
           <div className={styles.frame}>
             <SampleBoard today={today} />

@@ -50,7 +50,7 @@ function snapshot(seq: number, tasks: Task[]): BoardSnapshot {
 }
 
 function taskEvent(seq: number, t: Task, mutationId: string | null = null): BoardEvent {
-  return { seq, mutationId, userId: 'u2', type: 'task', task: t };
+  return { seq, boardId: BOARD, mutationId, userId: 'u2', type: 'task', task: t };
 }
 
 test('snapshot drops archived rows and keeps the sequence number', () => {
@@ -104,13 +104,13 @@ test('a task for another board is ignored', () => {
   assert.equal(Object.keys(s.tasks).length, 0);
 });
 
-test('comment events adjust the count on a task we hold', () => {
+test('comment events set the count on a task we hold', () => {
   const base = fromSnapshot(snapshot(0, [task({ id: 'x', commentCount: 2 })]), BOARD);
   const up = applyEvents(base, [
-    { seq: 1, mutationId: null, userId: 'u2', type: 'comment', comment: { id: 'c', taskId: 'x', userId: 'u2', body: 'hi', createdAt: '' } },
+    { seq: 1, boardId: BOARD, mutationId: null, userId: 'u2', type: 'comment', commentCount: 3, comment: { id: 'c', taskId: 'x', userId: 'u2', body: 'hi', createdAt: '' } },
   ]).state;
   assert.equal(up.tasks['x']!.commentCount, 3);
-  const down = applyEvents(up, [{ seq: 2, mutationId: null, userId: 'u2', type: 'comment-removed', id: 'c', taskId: 'x' }]).state;
+  const down = applyEvents(up, [{ seq: 2, boardId: BOARD, mutationId: null, userId: 'u2', type: 'comment-removed', commentCount: 2, id: 'c', taskId: 'x' }]).state;
   assert.equal(down.tasks['x']!.commentCount, 2);
 });
 

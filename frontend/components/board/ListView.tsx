@@ -11,7 +11,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { LabelChip } from '@/components/ui/LabelChip';
 import { EmptyState } from '@/components/ui/States';
-import { IconChevronDown, IconChevronRight } from '@/components/ui/icons';
+import { IconChevronDown } from '@/components/ui/icons';
 import { DueText, PriorityMark } from './task-bits';
 import styles from './ListView.module.css';
 
@@ -142,7 +142,7 @@ export function ListView({ workspaceId, boardId, filters, canEdit, selectedId, o
         </tbody>
       </table>
       <p className={styles.foot}>
-        <IconChevronRight size={12} aria-hidden="true" /> {rows.length} of {totalTasks} tasks shown. Manual order follows the board.
+        {rows.length} of {totalTasks} tasks shown. Manual order follows the board.
       </p>
     </div>
   );

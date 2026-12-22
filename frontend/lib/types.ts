@@ -39,12 +39,12 @@ export type Activity = { id: string; taskId: string; userId: string; kind: strin
 
 export type BoardSnapshot = { seq: number; board: BoardSummary; lists: List[]; tasks: Task[] };
 
-export type BoardEvent = { seq: number; mutationId: string | null; userId: string } & (
+export type BoardEvent = { seq: number; boardId: string; mutationId: string | null; userId: string } & (
   | { type: 'task'; task: Task }
   | { type: 'list'; list: List }
   | { type: 'board'; board: BoardSummary }
-  | { type: 'comment'; comment: Comment }
-  | { type: 'comment-removed'; id: string; taskId: string }
+  | { type: 'comment'; comment: Comment; commentCount: number }
+  | { type: 'comment-removed'; id: string; taskId: string; commentCount: number }
 );
 
 export type WorkspaceDetail = {

@@ -64,7 +64,7 @@ export function Menu({ label, trigger, children, align = 'end', triggerClassName
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        className={triggerClassName}
+        className={`${styles.trigger} ${triggerClassName ?? ''}`}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
       >

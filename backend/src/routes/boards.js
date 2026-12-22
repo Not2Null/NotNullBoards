@@ -172,7 +172,7 @@ export function boardRoutes({ db, command }) {
     await checkLimit(w.q, "comments", "task_id", w.req.params.id, 1000, "comments on a task");
     const comment = toComment((await w.q("INSERT INTO tickln.comments (task_id, user_id, body) VALUES ($1, $2, $3) RETURNING *", [
       w.req.params.id, w.user.id, input.body])).rows[0]);
-    await addEvent(w, w.board.id, "comment", { comment });
+    await addEvent(w, w.board.id, "comment", { comment, commentCount: await countComments(w.q, comment.taskId) });
     return { comment };
   }));
 
@@ -181,11 +181,15 @@ export function boardRoutes({ db, command }) {
     if (!comment) throw new ApiError(404, "NOT_FOUND", "This comment doesn't exist any more.");
     if (comment.user_id !== w.user.id && !atLeast(w.role, "admin")) throw forbidden("You can only delete your own comments.");
     await w.q("DELETE FROM tickln.comments WHERE id = $1", [comment.id]);
-    await addEvent(w, w.board.id, "comment-removed", { id: comment.id, taskId: comment.task_id });
+    await addEvent(w, w.board.id, "comment-removed", {
+      id: comment.id, taskId: comment.task_id, commentCount: await countComments(w.q, comment.task_id) });
   }));
 
   return router;
 }
+
+/** Sent with comment events, so that a screen sets the number instead of guessing from what it had. */
+const countComments = async (q, taskId) => (await q("SELECT count(*)::int AS n FROM tickln.comments WHERE task_id = $1", [taskId])).rows[0].n;
 
 const seenVersion = (value) => {
   if (!Number.isInteger(value) || value < 1) throw "Send the version of the task you changed.";

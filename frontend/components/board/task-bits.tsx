@@ -14,7 +14,7 @@ export function PriorityMark({ priority, withWord = false }: { priority: Priorit
           <rect key={i} x={i * 4} y={6 - i * 3} width="3" height={4 + i * 3} rx="0.5" fill={i < level ? 'currentColor' : 'var(--line-strong)'} opacity={i < level ? 1 : 0.5} />
         ))}
       </svg>
-      {withWord ? <span>{PRIORITY_LABEL[priority]}</span> : <span className="visually-hidden">{PRIORITY_LABEL[priority]}</span>}
+      {withWord ? <span>{PRIORITY_LABEL[priority].replace(' priority', '')}</span> : <span className="visually-hidden">{PRIORITY_LABEL[priority]}</span>}
     </span>
   );
 }

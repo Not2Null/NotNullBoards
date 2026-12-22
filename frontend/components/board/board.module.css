@@ -162,7 +162,7 @@
   background: var(--ink-3);
 }
 .dotLive {
-  background: var(--accent);
+  background: var(--label-green-fg);
 }
 .notice {
   display: flex;
@@ -180,18 +180,61 @@
   display: flex;
   flex-direction: column;
 }
-.menuBtn {
+/* `.header` in front, because the button's own style sets display too. */
+.header .menuBtn,
+.header .filterBtn {
   display: none;
 }
 @media (max-width: 719px) {
-  .menuBtn {
+  .header .menuBtn {
     display: inline-flex;
   }
   .header {
     padding: var(--s-2) var(--s-3);
   }
+  .crumb,
+  .sep,
+  .kbd,
+  .header .help,
+  .filters > svg {
+    display: none;
+  }
+  .tabs {
+    order: 1;
+    flex: 1 1 100%;
+  }
+  .tab {
+    flex: 1;
+    justify-content: center;
+    min-height: 40px;
+  }
   .search {
     max-width: none;
-    flex-basis: 100%;
+    flex: 1 1 0;
+  }
+  .searchInput {
+    min-height: 40px;
+    padding-right: var(--s-2);
+  }
+  .header .filterBtn {
+    display: inline-flex;
+    border-color: var(--line-strong);
+    background: var(--surface);
+  }
+  .filterBtn[aria-expanded='true'] {
+    background: var(--sunken);
+  }
+  .filters {
+    display: none;
+    order: 1;
+    flex: 1 1 100%;
+  }
+  .filtersOpen {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .filters .select {
+    max-width: none;
+    min-height: 40px;
   }
 }

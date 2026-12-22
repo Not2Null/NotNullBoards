@@ -61,10 +61,17 @@ try {
   );
   check(results, 'keyboard move lands in Done', (await listOf('Alpha')) === 'Done');
 
+  // The message about the move offers to undo it.
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await page.waitForTimeout(500);
+  check(results, 'undo puts the task back in To do', (await listOf('Alpha')) === 'To do');
+
   // Escape cancels a keyboard move and leaves the task where it was.
   await slip('Charlie').focus();
   await page.keyboard.press('Space');
+  await page.waitForTimeout(300);
   await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
   await page.keyboard.press('Escape');
   await page.getByText(/Move cancelled\. Charlie stayed where it was/).waitFor({ state: 'attached', timeout: 5000 }).then(
     () => check(results, 'Escape cancels with an announcement', true),

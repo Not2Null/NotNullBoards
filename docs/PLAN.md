@@ -63,11 +63,11 @@ Base `/api`. JSON in and out. Errors: `{ "error": { "code": "TASK_STALE", "messa
 | PATCH `/me` | `{name?,color?}` | `{user}` |
 | POST `/me/password` | `{current,next}` | `204` |
 | POST `/workspaces` | `{name}` | `{workspace}` |
-| GET `/workspaces/:id` | | `{workspace,members:[Member],boards:[BoardSummary],labels:[Label]}` |
+| GET `/workspaces/:id` | | `{workspace,members:[Member],formerMembers:[{userId,name,color}],boards:[BoardSummary],labels:[Label]}` |
 | PATCH / DELETE `/workspaces/:id` | `{name}` | `{workspace}` / `204` |
 | PATCH / DELETE `/workspaces/:id/members/:userId` | `{role}` | `{member}` / `204` |
 | POST `/workspaces/:id/invites` | `{role}` | `{invite:{token,role,expiresAt}}` |
-| GET / POST `/invites/:token` | | `{workspaceName,role}` / `{workspaceId}` |
+| GET (no session needed) / POST `/invites/:token` | | `{workspaceName,role}` / `{workspaceId}` |
 | POST / PATCH / DELETE `/workspaces/:id/labels[/:labelId]` | `{name,color}` | `{label}` / `204` |
 | POST `/workspaces/:id/boards` | `{name}` | `{board}` |
 | GET `/boards/:id` | `?since=seq` optional | `BoardSnapshot` or `{seq,events:[Event]}` |
@@ -98,11 +98,12 @@ type Task = {
 type Comment = { id: string; taskId: string; userId: string; body: string; createdAt: string };
 type Activity = { id: string; taskId: string; userId: string; kind: string; data: Record<string, unknown>; createdAt: string };
 type BoardSnapshot = { seq: number; board: BoardSummary; lists: List[]; tasks: Task[] }; // unarchived only
-type Event = { seq: number; mutationId: string | null; userId: string } & (
+type Event = { seq: number; boardId: string; mutationId: string | null; userId: string } & (
   | { type: "task"; task: Task }           // created, changed, moved, archived or restored: the whole task
   | { type: "list"; list: List }
   | { type: "board"; board: BoardSummary }
-  | { type: "comment"; comment: Comment } | { type: "comment-removed"; id: string; taskId: string }
+  | { type: "comment"; comment: Comment; commentCount: number }
+  | { type: "comment-removed"; id: string; taskId: string; commentCount: number }
 );
 ```
 

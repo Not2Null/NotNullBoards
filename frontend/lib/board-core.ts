@@ -73,6 +73,12 @@ export function putList(state: BoardState, list: List): BoardState {
   return { ...state, lists: { ...state.lists, [list.id]: list } };
 }
 
+/** The server sends the number, so an event that arrives after a fresh read can't count a comment twice. */
+function setCommentCount(state: BoardState, taskId: string, commentCount: number): BoardState {
+  const t = state.tasks[taskId];
+  return t ? { ...state, tasks: { ...state.tasks, [taskId]: { ...t, commentCount } } } : state;
+}
+
 /** Apply one event. The caller has already checked the sequence number. */
 export function applyEvent(state: BoardState, event: BoardEvent): BoardState {
   switch (event.type) {
@@ -82,17 +88,10 @@ export function applyEvent(state: BoardState, event: BoardEvent): BoardState {
       return putList(state, event.list);
     case 'board':
       return state.board && state.board.id === event.board.id ? { ...state, board: event.board } : state;
-    case 'comment': {
-      // Comment counts are kept on the task. A comment event bumps the count only when the task is on the board.
-      const t = state.tasks[event.comment.taskId];
-      if (!t) return state;
-      return { ...state, tasks: { ...state.tasks, [t.id]: { ...t, commentCount: t.commentCount + 1 } } };
-    }
-    case 'comment-removed': {
-      const t = state.tasks[event.taskId];
-      if (!t) return state;
-      return { ...state, tasks: { ...state.tasks, [t.id]: { ...t, commentCount: Math.max(0, t.commentCount - 1) } } };
-    }
+    case 'comment':
+      return setCommentCount(state, event.comment.taskId, event.commentCount);
+    case 'comment-removed':
+      return setCommentCount(state, event.taskId, event.commentCount);
   }
 }
 

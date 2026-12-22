@@ -10,6 +10,8 @@
   /* Makes this row the containing block for hidden labels inside the lists, so they cannot widen the page. */
   position: relative;
   scroll-snap-type: x proximity;
+  /* Without this the first list snaps to the edge and loses its left margin. */
+  scroll-padding: 0 var(--s-4);
   overscroll-behavior-x: contain;
 }
 .column {
