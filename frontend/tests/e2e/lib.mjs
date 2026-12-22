@@ -16,8 +16,36 @@ export async function playwright() {
   return import(elsewhere ? pathToFileURL(elsewhere).href : 'playwright-core');
 }
 
-export function launch(pw) {
-  return ENGINE === 'chrome' ? pw.chromium.launch({ channel: 'chrome' }) : pw[ENGINE].launch();
+export async function launch(pw) {
+  if (ENGINE === 'chrome') return pw.chromium.launch({ channel: 'chrome' });
+  const browser = await pw[ENGINE].launch();
+  if (ENGINE === 'firefox') chooseColours(browser);
+  return browser;
+}
+
+// Playwright's Firefox shows a page light whatever scheme its context asks for, and drops a scheme set before the first
+// page has loaded. So the scheme is set, by changing it away and back, each time a test has opened an address.
+function chooseColours(browser) {
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (options = {}) => {
+    const context = await newContext(options);
+    const { colorScheme } = options;
+    if (colorScheme) {
+      const newPage = context.newPage.bind(context);
+      context.newPage = async () => {
+        const page = await newPage();
+        const goto = page.goto.bind(page);
+        page.goto = async (...to) => {
+          const response = await goto(...to);
+          await page.emulateMedia({ colorScheme: colorScheme === 'dark' ? 'light' : 'dark' });
+          await page.emulateMedia({ colorScheme });
+          return response;
+        };
+        return page;
+      };
+    }
+    return context;
+  };
 }
 
 /** What the browser refused because of the Content Security Policy, on any page of a test. No test may filter these out. */
