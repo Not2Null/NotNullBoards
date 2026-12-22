@@ -54,9 +54,12 @@ test("one mutation id runs once, also when the copies arrive together", async ()
   await t.owner.ok("POST", `/lists/${t.list.id}/tasks`, { title: "Other" }, id); // ids belong to a person
   assert.equal((await t.member.send("POST", `/lists/${t.list.id}/tasks`, { title: "x" }, { "X-Mutation-Id": "nope" })).status, 400);
 
-  const failing = { "X-Mutation-Id": randomUUID() };
-  assert.equal((await t.member.send("POST", `/lists/${t.list.id}/tasks`, { title: "" }, failing)).status, 422);
-  await t.member.ok("POST", `/lists/${t.list.id}/tasks`, { title: "Now it works" }, { "X-Mutation-Id": randomUUID() });
+  // A refused change isn't remembered: the same request may succeed later under the same id.
+  const later = { "X-Mutation-Id": randomUUID() };
+  await t.member.ok("PATCH", `/lists/${t.done.id}`, { archived: true });
+  assert.equal((await t.member.send("POST", `/lists/${t.done.id}/tasks`, { title: "Later" }, later)).status, 409);
+  await t.member.ok("PATCH", `/lists/${t.done.id}`, { archived: false });
+  await t.member.ok("POST", `/lists/${t.done.id}/tasks`, { title: "Later" }, later);
 
   const { comment } = await t.member.ok("POST", `/tasks/${answers[0].body.task.id}/comments`, { body: "x" });
   const remove = { "X-Mutation-Id": randomUUID() };
