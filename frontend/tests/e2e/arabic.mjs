@@ -1,6 +1,6 @@
 // The app in Arabic: the first answer of the server is already right to left, a person can register, make a board,
 // add and move tasks with the keyboard, change the language without losing typed text, and nothing scrolls sideways.
-import { playwright, openPage, shot, check, report, BASE } from './lib.mjs';
+import { playwright, openPage, shot, check, report, BASE, skip, ENGINE } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
@@ -136,32 +136,35 @@ try {
   check(results, 'on a phone the moved task is in view', box && box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box));
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // By touch on a phone: holding a task at the left edge brings the next list, which starts off screen.
-  const phone = await openPage(pw, { ctx: { browser }, viewport: { width: 390, height: 780 }, touch: true, locale: 'ar-EG' });
-  await phone.context.addCookies(await context.cookies());
-  await phone.page.goto(page.url());
-  await phone.page.getByText('متصل', { exact: true }).waitFor({ timeout: 15000 });
-  const report2 = phone.page.locator('article').filter({ hasText: 'كتابة التقرير' }).first();
-  await report2.scrollIntoViewIfNeeded();
-  const at = await report2.boundingBox();
-  const cdp = await phone.context.newCDPSession(phone.page);
-  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const y = at.y + at.height / 2;
-  await touch('touchStart', at.x + at.width / 2, y);
-  await phone.page.waitForTimeout(450);
-  for (let i = 1; i <= 15; i += 1) {
-    await touch('touchMove', at.x + at.width / 2 + ((12 - at.x - at.width / 2) * i) / 15, y);
-    await phone.page.waitForTimeout(25);
+  if (ENGINE !== 'chrome') skip(results, 'a task can be dragged by touch to a list off the left edge', 'moving a finger needs the Chrome DevTools protocol');
+  else {
+    // By touch on a phone: holding a task at the left edge brings the next list, which starts off screen.
+    const phone = await openPage(pw, { ctx: { browser }, viewport: { width: 390, height: 780 }, touch: true, locale: 'ar-EG' });
+    await phone.context.addCookies(await context.cookies());
+    await phone.page.goto(page.url());
+    await phone.page.getByText('متصل', { exact: true }).waitFor({ timeout: 15000 });
+    const report2 = phone.page.locator('article').filter({ hasText: 'كتابة التقرير' }).first();
+    await report2.scrollIntoViewIfNeeded();
+    const at = await report2.boundingBox();
+    const cdp = await phone.context.newCDPSession(phone.page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const y = at.y + at.height / 2;
+    await touch('touchStart', at.x + at.width / 2, y);
+    await phone.page.waitForTimeout(450);
+    for (let i = 1; i <= 15; i += 1) {
+      await touch('touchMove', at.x + at.width / 2 + ((12 - at.x - at.width / 2) * i) / 15, y);
+      await phone.page.waitForTimeout(25);
+    }
+    await phone.page.waitForTimeout(900);
+    await touch('touchEnd');
+    const home = phone.page.locator('section[aria-labelledby^="list-"]', { has: phone.page.getByRole('heading', { name: 'للتنفيذ', exact: true }) });
+    await phone.page.waitForTimeout(1200);
+    const stayed = await home.locator('article', { hasText: 'كتابة التقرير' }).count();
+    check(results, 'a task can be dragged by touch to a list off the left edge', stayed === 0);
+    problems.push(...phone.problems);
+    await shot(phone.page, 'arabic-touch');
+    await phone.context.close();
   }
-  await phone.page.waitForTimeout(900);
-  await touch('touchEnd');
-  const home = phone.page.locator('section[aria-labelledby^="list-"]', { has: phone.page.getByRole('heading', { name: 'للتنفيذ', exact: true }) });
-  await phone.page.waitForTimeout(1200);
-  const stayed = await home.locator('article', { hasText: 'كتابة التقرير' }).count();
-  check(results, 'a task can be dragged by touch to a list off the left edge', stayed === 0);
-  problems.push(...phone.problems);
-  await shot(phone.page, 'arabic-touch');
-  await phone.context.close();
 
   // Change the language from beside the account link: what is typed stays.
   const typed = page.getByLabel('إضافة مهمة إلى مكتملة');
@@ -185,6 +188,8 @@ try {
   await page.getByRole('button', { name: 'إغلاق المهمة' }).waitFor();
   await fits('task');
   await page.getByRole('button', { name: 'إغلاق المهمة' }).click();
+  // The address changes once the board's page has arrived. Leaving before that cuts it off, which WebKit reports as an error.
+  await page.waitForURL((u) => !u.pathname.includes('/t/'));
 
   const ws = new URL(page.url()).pathname.split('/')[2];
   await page.goto(`${BASE}/w/${ws}/settings`);

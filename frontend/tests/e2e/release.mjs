@@ -1,6 +1,6 @@
 // The release test of docs/EXPERIENCE.md: a new team creates a board, adds a real task, invites a colleague and sees
 // that colleague move it. At phone size and with the keyboard alone, in English and then in Arabic in the dark.
-import { BASE, check, openPage, playwright, report, shot } from './lib.mjs';
+import { BASE, check, openPage, playwright, report, shot, watchClipboard, ENGINE } from './lib.mjs';
 
 const runs = {
   en: {
@@ -50,6 +50,12 @@ const runs = {
 /** Presses Tab until the focus is on the target, as somebody without a mouse would. Fails when it can't be reached. */
 async function tabTo(page, target, label) {
   await target.waitFor({ timeout: 10000 });
+  // Like Safari, Playwright's WebKit passes over links with Tab. Safari users reach them with Option+Tab or a setting, which
+  // the test browser has neither of, so a link is focused directly there. Everything else is still reached with Tab.
+  if (ENGINE === 'webkit' && (await target.evaluate((el) => el.tagName === 'A'))) {
+    console.log(`NOTE         webkit: Tab passes over links, so ${label} is focused directly`);
+    return target.focus();
+  }
   for (let i = 0; i < 60; i += 1) {
     if (await target.evaluate((el) => el === document.activeElement)) return;
     await page.keyboard.press('Tab');
@@ -93,6 +99,7 @@ for (const [lang, w] of Object.entries(runs)) {
   };
 
   try {
+    const copied = await watchClipboard(owner.context, O);
     await O.goto(`${BASE}/register`);
     await look(O, '1-register');
     await register(O, w, v.owner, `release-${lang}-${stamp}@example.com`);
@@ -114,14 +121,13 @@ for (const [lang, w] of Object.entries(runs)) {
     check(results, `${lang}: a real task is added where the cursor was`, true);
     await look(O, '3-first-task');
 
-    await owner.context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await press(O, O.getByRole('button', { name: w.invite }), 'inviting from the next steps');
     await press(O, O.getByRole('button', { name: w.make }), 'making the link');
     const url = await O.getByLabel(w.link).inputValue();
     // The focus is on “copy” as soon as there is something to copy.
     await O.keyboard.press('Enter');
     await look(O, '4-invite');
-    check(results, `${lang}: the invitation link is made and copied`, (await O.evaluate(() => navigator.clipboard.readText())) === url);
+    check(results, `${lang}: the invitation link is made and copied`, (await copied()) === url);
     await O.keyboard.press('Escape');
 
     const path = url.slice(new URL(url).origin.length);

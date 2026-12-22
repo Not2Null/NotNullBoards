@@ -36,6 +36,9 @@ try {
   for (let i = 1; i <= 12; i++) {
     await page.mouse.move(from.x + ((to.x + to.width / 2 - from.x - from.width / 2) * i) / 12, from.y + ((to.y - from.y) * i) / 12);
   }
+  // Let go only once the board says where the task is, as a hand does. Playwright's WebKit can deliver the release before
+  // the last move has been drawn.
+  await page.getByText(/Over Done/).waitFor({ state: 'attached', timeout: 8000 });
   await page.mouse.up();
   await page.getByText(/Dropped Bravo in Done/).waitFor({ state: 'attached', timeout: 8000 }).then(
     () => check(results, 'mouse drop is announced', true),

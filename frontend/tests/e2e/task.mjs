@@ -154,7 +154,10 @@ try {
   await add.evaluate((el) => {
     const data = new DataTransfer();
     data.setData('text/plain', '- Three\n[x] Four\n');
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    const paste = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+    // Firefox makes such an event with an empty clipboard of its own, whatever it is given.
+    if (!paste.clipboardData.getData('text/plain')) Object.defineProperty(paste, 'clipboardData', { value: data });
+    el.dispatchEvent(paste);
   });
   detail = await saved(id, (d) => d.task.checklist.length === 4);
   const items = () => detail.task.checklist.map((c) => `${c.text}${c.done ? '*' : ''}`).join();

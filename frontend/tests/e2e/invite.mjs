@@ -1,6 +1,6 @@
 // An invitation from the board to landing on it: made beside the faces, copied, read by somebody without an account,
 // kept through registration, and then the pages for a member, a withdrawn link and another account.
-import { BASE, call, check, makeAll, openPage, playwright, report, shot } from './lib.mjs';
+import { BASE, call, check, makeAll, openPage, playwright, report, shot, watchClipboard } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
@@ -10,7 +10,7 @@ const O = owner.page;
 const G = guest.page;
 
 const a = await makeAll(O, ['Welcome the new person']);
-await owner.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+const copied = await watchClipboard(owner.context, O);
 await O.goto(a.url);
 await O.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });
 
@@ -22,7 +22,7 @@ await dialog.getByRole('button', { name: 'Create invite link' }).click();
 const url = await dialog.getByLabel('Invite link').inputValue();
 await dialog.getByRole('button', { name: 'Copy link' }).click();
 await dialog.getByRole('button', { name: 'Copied' }).waitFor({ timeout: 5000 });
-check(results, 'the link is copied, and says so', (await O.evaluate(() => navigator.clipboard.readText())) === url);
+check(results, 'the link is copied, and says so', (await copied()) === url);
 await shot(O, 'invite-dialog');
 
 // Whatever is in the address of a request can end up in the log of a web server or a proxy.

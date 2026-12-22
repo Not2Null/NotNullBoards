@@ -147,7 +147,10 @@ try {
   await line.evaluate((el) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData('text/plain', 'Two\nThree\nFour');
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    const paste = new ClipboardEvent('paste', { clipboardData: clipboardData, bubbles: true, cancelable: true });
+    // Firefox makes such an event with an empty clipboard of its own, whatever it is given.
+    if (!paste.clipboardData.getData('text/plain')) Object.defineProperty(paste, 'clipboardData', { value: clipboardData });
+    el.dispatchEvent(paste);
   });
   const paste = page.getByRole('dialog', { name: 'Add 3 tasks?' });
   const add3 = paste.getByRole('button', { name: 'Add 3 tasks' });

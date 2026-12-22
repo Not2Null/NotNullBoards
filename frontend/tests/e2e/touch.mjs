@@ -1,8 +1,15 @@
 // Real touch input on a phone-sized page: holding a task and moving it sorts it, a quick swipe scrolls the list.
-import { playwright, openPage, shot, check, report, call, makeAll } from './lib.mjs';
+import { playwright, openPage, shot, check, report, call, makeAll, skip, ENGINE } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
+// Playwright can only tap. Holding a finger down and moving it goes through Chrome's DevTools protocol.
+if (ENGINE !== 'chrome') {
+  for (const label of ['holding a task and moving it sorts it', 'a quick swipe scrolls the list and picks nothing up', 'the swipe moved no task', 'a task can be dragged to the next list'])
+    skip(results, label, 'moving a finger needs the Chrome DevTools protocol');
+  report(results, []);
+  process.exit();
+}
 const { browser, context, page, problems } = await openPage(pw, { viewport: { width: 390, height: 780 }, touch: true });
 page.setDefaultTimeout(15000);
 

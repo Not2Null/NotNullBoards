@@ -2,12 +2,12 @@
 // Not part of the test run. From the repository root: node scripts/run.mjs browser pictures
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { playwright, BASE, SHOTS } from './lib.mjs';
+import { launch, playwright, BASE, SHOTS } from './lib.mjs';
 
 const out = path.join(SHOTS, 'pictures');
 mkdirSync(out, { recursive: true });
 const pw = await playwright();
-const browser = await pw.chromium.launch({ channel: 'chrome' });
+const browser = await launch(pw);
 const card = (page, title) => page.getByRole('button', { name: new RegExp(`^Task \\d+: ${title}`) });
 const live = (page) => page.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));

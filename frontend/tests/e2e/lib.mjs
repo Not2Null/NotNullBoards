@@ -1,34 +1,88 @@
 // Shared helpers for the browser tests. Run with: node tests/e2e/<file>.mjs
-// They use the Chrome that is installed on the computer.
-import { fileURLToPath } from 'node:url';
+// They use the Chrome that is installed on the computer. TICKLN_BROWSER=firefox or webkit takes Playwright's own build of that
+// engine instead; TICKLN_PLAYWRIGHT names the index.mjs of another Playwright, whose builds are already on the computer.
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 export const BASE = process.env.TICKLN_WEB ?? 'http://localhost:3000';
-export const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), process.env.TICKLN_SHOTS ?? 'screenshots');
+export const ENGINE = process.env.TICKLN_BROWSER || 'chrome';
+if (!['chrome', 'firefox', 'webkit'].includes(ENGINE)) throw new Error('TICKLN_BROWSER is chrome, firefox or webkit.');
+export const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), process.env.TICKLN_SHOTS ?? 'screenshots', ENGINE === 'chrome' ? '' : ENGINE);
 mkdirSync(SHOTS, { recursive: true });
 
 export async function playwright() {
-  return import('playwright-core');
+  const elsewhere = process.env.TICKLN_PLAYWRIGHT;
+  return import(elsewhere ? pathToFileURL(elsewhere).href : 'playwright-core');
+}
+
+export function launch(pw) {
+  return ENGINE === 'chrome' ? pw.chromium.launch({ channel: 'chrome' }) : pw[ENGINE].launch();
 }
 
 /** What the browser refused because of the Content Security Policy, on any page of a test. No test may filter these out. */
 const violations = [];
 
-/** Launches Chrome, returns { browser, context, page, problems } where problems collects console errors and failed API calls. */
+// To take a picture in WebKit, Playwright adds an empty style to the page itself (“body {}”, to settle animations), and the
+// policy rightly refuses it. Only that message is passed over, once for each picture and only while it is being taken: a
+// second refusal of a style in the same moment would still fail the test.
+const OWN_STYLE = /^Refused to apply a stylesheet because .* style-src directive of the Content Security Policy/;
+const owed = new WeakMap(); // page -> refusals that its pictures will cause
+const passed = new WeakSet();
+function byThePicture(message) {
+  if (ENGINE !== 'webkit') return false;
+  if (passed.has(message)) return true;
+  const page = message.page();
+  if (!page || !owed.get(page) || !OWN_STYLE.test(message.text())) return false;
+  owed.set(page, owed.get(page) - 1);
+  passed.add(message);
+  return true;
+}
+function expectOwnStyle(page) {
+  const take = page.screenshot.bind(page);
+  page.screenshot = async (options) => {
+    owed.set(page, (owed.get(page) ?? 0) + 1);
+    try {
+      return await take(options);
+    } finally {
+      await page.waitForTimeout(100).catch(() => {}); // for the message to arrive
+      owed.set(page, 0);
+    }
+  };
+}
+
+/** Notes what a context's pages say about the policy. Chrome and WebKit write its name with spaces, Firefox with hyphens. */
+export function watchPolicy(context) {
+  if (ENGINE === 'webkit') context.on('page', expectOwnStyle);
+  context.on('console', (m) => {
+    if (/Content[- ]Security[- ]Policy/i.test(m.text()) && !byThePicture(m)) violations.push(`policy: ${m.text().slice(0, 300)}`);
+  });
+}
+
+// When a page is left while it is still fetching (the pages behind its links, fetched ahead, or the API), WebKit reports the
+// requests it cut off or refused to start as errors of the page. Only that is passed over: WebKit, this site's API or such a
+// fetch, those words. A server that answers with an error is noted by its status, and a refusal by the policy by its own words.
+let cutOff = 0;
+function fetchedAhead(error) {
+  if (ENGINE !== 'webkit' || !/^Fetch API cannot load https?$/.test(error.name)) return false;
+  const host = `/${new URL(BASE).host}/`;
+  if (!error.message.startsWith(host) || !/^(api\/\S*|\S*[?&]_rsc=[\w-]+) due to access control checks\.$/.test(error.message.slice(host.length))) return false;
+  cutOff += 1;
+  return true;
+}
+
+/** Launches the chosen browser, returns { browser, context, page, problems } where problems collects console errors and failed API calls. */
 export async function openPage(pw, { viewport = { width: 1280, height: 860 }, colorScheme = 'light', touch = false, locale = 'en-US', timezoneId, ctx } = {}) {
-  const browser = ctx?.browser ?? (await pw.chromium.launch({ channel: 'chrome' }));
+  const browser = ctx?.browser ?? (await launch(pw));
   // English unless a test chooses otherwise, whatever this computer is set to.
   const context = await browser.newContext({ viewport, colorScheme, baseURL: BASE, hasTouch: touch, isMobile: touch, locale, ...(timezoneId ? { timezoneId } : {}) });
-  context.on('console', (m) => {
-    if (/Content Security Policy/i.test(m.text())) violations.push(`policy: ${m.text().slice(0, 300)}`);
-  });
+  watchPolicy(context);
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => {
-    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`console: ${m.text()}`);
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text()) && !byThePicture(m)) problems.push(`console: ${m.text()}`);
   });
-  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('pageerror', (e) => fetchedAhead(e) || problems.push(`pageerror: ${e.message}`));
   page.on('response', (r) => {
     // 401 is expected for an anonymous session check; anything else in the 4xx or 5xx range is a problem.
     const status = r.status();
@@ -47,10 +101,35 @@ export function check(results, label, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${((Date.now() - began) / 1000).toFixed(1).padStart(5)}s  ${label}${detail ? `  (${detail})` : ''}`);
 }
 
+/** A check this engine can't make. It is printed with the reason and never counted as passed. */
+export function skip(results, label, reason) {
+  results.push({ label, skipped: true, ok: true });
+  console.log(`SKIP         ${label}  (${ENGINE}: ${reason})`);
+}
+
+/**
+ * What the page last put on the clipboard. Chrome and Firefox are asked for the clipboard itself. Playwright's WebKit on
+ * Windows lets nobody read it, not even by pasting, so there the text the page handed to the clipboard is noted on the way.
+ * Call before the page is opened, and call what comes back after the copying.
+ */
+export async function watchClipboard(context, page) {
+  if (ENGINE === 'chrome') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  if (ENGINE !== 'webkit') return () => page.evaluate(() => navigator.clipboard.readText());
+  console.log('NOTE         webkit: the clipboard can’t be read back, so the check is what the page wrote to it');
+  await context.addInitScript(() => {
+    const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+    navigator.clipboard.writeText = (text) => write(text).then(() => sessionStorage.setItem('test-copied', text));
+  });
+  return () => page.evaluate(() => sessionStorage.getItem('test-copied'));
+}
+
 export function report(results, found) {
   const problems = [...found, ...violations];
   const failed = results.filter((r) => !r.ok);
-  console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+  const skipped = results.filter((r) => r.skipped).length;
+  const made = results.length - skipped;
+  console.log(`\n${made - failed.length}/${made} checks passed${skipped ? `, ${skipped} skipped in ${ENGINE}` : ''}`);
+  if (cutOff) console.log(`NOTE         webkit: passed over ${cutOff} requests that leaving the page cut off`);
   if (problems.length) console.log(`Browser problems:\n  ${[...new Set(problems)].join('\n  ')}`);
   process.exitCode = failed.length || problems.length ? 1 : 0;
 }
