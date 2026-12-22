@@ -48,7 +48,22 @@ The details are in [EXPERIENCE.md](EXPERIENCE.md).
 | Passwords | Done, with a short list written by hand. A larger list of common passwords can be added later | `passwords.test.js`: length, common ones and patterns, own name and address at all three places, old short passwords still sign in and get a new hash |
 | Account | Done | `own-data.test.js`: sessions, the download, deleting (own workspaces go, teams go on, the only owner can't leave, two at once, old tickets, every table searched for the name). `account.mjs`: the screens |
 | Logs and health | Done. The stop is tested with a signal on Linux and macOS and with a message on Windows, where processes can't answer to signals | `operations.test.js`: a line for each request without anything private, an error found by the number of its answer, both checks, a process that finishes its work before it ends |
+| Content Security Policy | Done, with a number (nonce) for each answer ([why](#content-security-policy-numbers-or-hashes)) | `security.mjs`: the policy and the other headers, and that a script, a handler, a `javascript:` link, `eval` and a call to another website don't run. Every browser test fails when the browser reports a violation |
 | Invitation links | Done | `secrets.test.js` reads every table and finds no link and no session, also not in the remembered answers; links from before keep working |
+
+### Content Security Policy: numbers or hashes
+
+Both ways were built and measured on 22 December 2026 with `next start` (Next.js 16.5.3, AMD Ryzen 5 9600X, Windows 11), one run each.
+
+| | A number for each answer | Hashes (`experimental.sri`) |
+|---|---|---|
+| Scripts Chrome refused on `/sign-in` | 0 | 4, and the page didn't come to life: Next puts hashes on its files but not on the data it writes into the page |
+| Pages a second, eight at a time: `/`, `/sign-in`, `/account` | 307, 425, 459 | 334, 398, 425 |
+| 95 of 100 answers within, one at a time | 18.2, 16.8, 16.8 ms | 17.4, 17.2, 17.0 ms |
+| Size | 1.2 to 1.4 kB more | |
+
+The usual price of numbers is that no page can be made in advance. Here none is anyway, because the language comes with the request. The differences in time are no larger than between two runs.
+Style attributes stay allowed: colours of labels and the place of a dragged task are set that way, and they can't run anything.
 
 ## Not done, on purpose
 

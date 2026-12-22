@@ -67,6 +67,13 @@ They carry ids only. Each process, also the one that made the change, does what 
 
 `test/processes.test.js` starts two real processes on one PostgreSQL and moves, cuts and kills.
 
+## What a page may run
+
+`frontend/proxy.ts` makes a new number for each page and sends the Content Security Policy with it. Only scripts that carry the number run, and what those load.
+A new inline script needs `nonce` as in `app/layout.tsx`; anything from another website needs a line in the policy. The other headers (no frames, no guessing of types, `Referrer-Policy`,
+HTTPS for half a year once a request came over HTTPS) are in `next.config.mjs`. The API sends its own through `helmet`.
+If the browser refuses something in a test, the test fails.
+
 ## Data
 
 New tables live in the PostgreSQL schema `tickln`. The tables of the first version stay in `public` and are only read.

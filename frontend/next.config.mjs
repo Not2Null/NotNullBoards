@@ -5,6 +5,16 @@
  */
 const apiOrigin = process.env.TICKLN_API_ORIGIN || 'http://localhost:4000';
 
+/** For pages and files. The API has its own, and the policy for scripts is made for each page in proxy.ts. */
+const SAFETY = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  // Addresses can hold an invitation, so no other site hears where somebody came from.
+  { key: 'Referrer-Policy', value: 'same-origin' },
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -20,7 +30,16 @@ const nextConfig = {
   skipTrailingSlashRedirect: true,
   async headers() {
     // The folder name carries the version, so a font file never changes under its address.
-    return [{ source: '/fonts/v1/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }];
+    return [
+      { source: '/fonts/v1/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      { source: '/((?!api/|socket.io/).*)', headers: SAFETY },
+      // Half a year, for this host only. Browsers ignore it over plain http, and this computer never sends it.
+      {
+        source: '/((?!api/|socket.io/).*)',
+        has: [{ type: 'header', key: 'x-forwarded-proto', value: 'https' }],
+        headers: [{ key: 'Strict-Transport-Security', value: 'max-age=15552000' }],
+      },
+    ];
   },
   async rewrites() {
     return [

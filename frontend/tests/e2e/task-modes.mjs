@@ -30,7 +30,7 @@ async function hidden(p) {
   const picture = (await p.screenshot({ animations: 'disabled', scale: 'css' })).toString('base64');
   const sides = await p.evaluate(
     async ([data, r]) => {
-      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]));
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
       const pen = canvas.getContext('2d', { willReadFrequently: true });
       pen.drawImage(bitmap, 0, 0);
