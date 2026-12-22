@@ -22,15 +22,16 @@ export function PriorityMark({ priority, withWord = false }: { priority: Priorit
   );
 }
 
-export function DueText({ dueOn, today }: { dueOn: string | null; today: string }) {
+/** A due date. In the list for finished work it is only a date: nothing there is late. */
+export function DueText({ dueOn, today, finished = false }: { dueOn: string | null; today: string; finished?: boolean }) {
   const { t, day } = useT();
   if (!dueOn) return null;
-  const state = dueState(dueOn, today);
+  const state = finished ? 'later' : dueState(dueOn, today);
   const label = state === 'today' ? t('due.todayLong') : state === 'overdue' ? t('due.overdueLong', { date: day(dueOn) }) : t('due.on', { date: day(dueOn) });
   return (
     <time dateTime={dueOn} className={`${styles.due} ${styles[state]}`} title={label}>
-      {state === 'today' ? t('due.today') : day(dueOn)}
-      <span className="visually-hidden"> ({label})</span>
+      <span aria-hidden="true">{state === 'today' ? t('due.today') : day(dueOn)}</span>
+      <span className="visually-hidden">{label}</span>
     </time>
   );
 }

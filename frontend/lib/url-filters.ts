@@ -26,6 +26,9 @@ export function updateUrl(patch: Partial<Filters>) {
   window.dispatchEvent(new Event(URL_EVENT));
 }
 
+/** Takes every filter and the search away, and leaves the sort as it is. */
+export const clearFilters = () => updateUrl({ q: '', person: '', label: '', priority: '', due: 'any' });
+
 /** The current query string, kept in step with both real navigations and updateUrl(). */
 export function useLiveSearchParams(): URLSearchParams {
   useSearchParams(); // subscribes this component to router navigations as well

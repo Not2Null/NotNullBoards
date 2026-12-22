@@ -6,12 +6,15 @@ import { boardStore, useBoard } from '@/lib/board-store';
 import { listsInOrder } from '@/lib/board-core';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { Sheet } from '@/components/ui/Sheet';
 import { SelectField, TextField } from '@/components/ui/Field';
 import styles from './board.module.css';
 import { useT } from '@/components/i18n/LocaleProvider';
+import { useIsPhone } from './use-phone';
 
 export function NewTaskDialog({ open, onClose, initialListId }: { open: boolean; onClose: () => void; initialListId?: string | null }) {
   const { t } = useT();
+  const phone = useIsPhone();
   const lists = useBoard((s) => s.lists);
   const ordered = listsInOrder({ ...boardStore.getState(), lists });
   const [title, setTitle] = useState('');
@@ -19,6 +22,13 @@ export function NewTaskDialog({ open, onClose, initialListId }: { open: boolean;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const chosen = listId && lists[listId] ? listId : (initialListId && lists[initialListId] ? initialListId : ordered[0]?.id ?? '');
+  const Modal = phone ? Sheet : Dialog;
+
+  // The next time it opens on the list in view again. What was typed stays.
+  function close() {
+    setListId('');
+    onClose();
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -37,15 +47,15 @@ export function NewTaskDialog({ open, onClose, initialListId }: { open: boolean;
     if (out.ok) {
       setTitle('');
       setError(null);
-      onClose();
+      close();
     } else {
       setError(out.message);
     }
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title={t('newTask.title')}>
-      <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-4)' }}>
+    <Modal open={open} onClose={close} title={t('newTask.title')}>
+      <form onSubmit={submit} noValidate className={styles.form}>
         <TextField label={t('newTask.name')} value={title} onChange={(e) => setTitle(e.target.value)} error={error} maxLength={255} autoFocus placeholder={t('newTask.placeholder')} />
         <SelectField label={t('newTask.list')} value={chosen} onChange={(e) => setListId(e.target.value)}>
           {ordered.map((l) => (
@@ -54,14 +64,14 @@ export function NewTaskDialog({ open, onClose, initialListId }: { open: boolean;
             </option>
           ))}
         </SelectField>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--s-2)' }}>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <div className={styles.actions}>
+          <Button onClick={close}>{t('common.cancel')}</Button>
           <Button type="submit" variant="primary" busy={busy}>
             {t('newTask.add')}
           </Button>
         </div>
       </form>
-    </Dialog>
+    </Modal>
   );
 }
 
@@ -69,8 +79,17 @@ export function RenameBoardDialog({ open, onClose }: { open: boolean; onClose: (
   const { t } = useT();
   const current = useBoard((s) => s.board?.name ?? '');
   const [name, setName] = useState(current);
+  const [seen, setSeen] = useState(open);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Every opening starts from the name as it is now.
+  if (open !== seen) {
+    setSeen(open);
+    if (open) {
+      setName(current);
+      setError(null);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -87,9 +106,9 @@ export function RenameBoardDialog({ open, onClose }: { open: boolean; onClose: (
 
   return (
     <Dialog open={open} onClose={onClose} title={t('board.rename')}>
-      <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-4)' }}>
+      <form onSubmit={submit} noValidate className={styles.form}>
         <TextField label={t('board.name')} value={name} onChange={(e) => setName(e.target.value)} error={error} maxLength={80} autoFocus />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--s-2)' }}>
+        <div className={styles.actions}>
           <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" variant="primary" busy={busy}>
             {t('common.save')}
@@ -108,10 +127,14 @@ export function ArchiveBoardDialog({ open, onClose, workspaceId }: { open: boole
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open={open} onClose={onClose} title={name ? t('archiveBoard.title', { name }) : t('archiveBoard.titleUnnamed')}>
-      <div style={{ display: 'grid', gap: 'var(--s-4)' }}>
-        <p style={{ color: 'var(--ink-2)' }}>{t('archiveBoard.body')}</p>
-        {error ? <p role="alert" style={{ color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>{error}</p> : null}
-        <div className={styles.row} style={{ justifyContent: 'flex-end' }}>
+      <div className={styles.form}>
+        <p className={styles.hint}>{t('archiveBoard.body')}</p>
+        {error ? (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        ) : null}
+        <div className={styles.actions}>
           <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button
             variant="danger"
@@ -142,6 +165,7 @@ const SHORTCUTS = [
   ['Esc', 'shortcuts.escape'],
   ['Space', 'shortcuts.space'],
   ['Enter', 'shortcuts.open'],
+  ['m', 'shortcuts.move'],
   ['Ctrl+Enter', 'shortcuts.comment'],
 ] as const;
 
@@ -149,13 +173,13 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
   const { t } = useT();
   return (
     <Dialog open={open} onClose={onClose} title={t('shortcuts.title')}>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: 'var(--s-2) var(--s-4)', margin: 0 }}>
+      <dl className={styles.keys}>
         {SHORTCUTS.map(([k, v]) => (
-          <div key={k} style={{ display: 'contents' }}>
+          <div key={k}>
             <dt>
-              <kbd dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', border: '1px solid var(--line-strong)', borderRadius: 3, padding: '1px 6px' }}>{k}</kbd>
+              <kbd dir="ltr">{k}</kbd>
             </dt>
-            <dd style={{ margin: 0, color: 'var(--ink-2)' }}>{t(v)}</dd>
+            <dd>{t(v)}</dd>
           </div>
         ))}
       </dl>

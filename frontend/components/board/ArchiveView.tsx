@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useLiveSearchParams } from '@/lib/url-filters';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { api, describeError } from '@/lib/api';
 import { boardStore, useBoard } from '@/lib/board-store';
 import { toast } from '@/lib/toast-store';
+import { useLiveSearchParams } from '@/lib/url-filters';
 import type { List, Task } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
@@ -31,7 +31,11 @@ export function ArchiveView({ workspaceId, boardId, canEdit, selectedId, onOpen 
   useEffect(() => {
     let alive = true;
     api<Data>(`/boards/${boardId}/archive`)
-      .then((d) => alive && setData(d))
+      .then((d) => {
+        if (!alive) return;
+        setData(d);
+        setError(null);
+      })
       .catch((err) => alive && setError(describeError(err)));
     return () => {
       alive = false;
@@ -42,35 +46,61 @@ export function ArchiveView({ workspaceId, boardId, canEdit, selectedId, onOpen 
     setAttempt((n) => n + 1);
   };
 
-  if (error) return <div style={{ padding: 'var(--s-6) var(--s-4)' }}><ErrorState message={error} onRetry={() => void load()} /></div>;
-  if (!data) return <div style={{ padding: 'var(--s-6) var(--s-4)' }}><Skeleton rows={4} label={t('archive.loading')} /></div>;
+  // A refresh that fails leaves what is on the screen.
+  if (error && !data)
+    return (
+      <div className={styles.wrap}>
+        <ErrorState message={error} onRetry={load} />
+      </div>
+    );
+  if (!data)
+    return (
+      <div className={styles.wrap}>
+        <Skeleton rows={4} label={t('archive.loading')} />
+      </div>
+    );
 
   const archivedLists = data.lists.filter((l) => l.archived);
   if (data.tasks.length === 0 && archivedLists.length === 0) {
     return (
-      <div style={{ padding: 'var(--s-6) var(--s-4)' }}>
+      <div className={styles.wrap}>
         <EmptyState title={t('archive.emptyTitle')}>{t('archive.emptyBody')}</EmptyState>
       </div>
     );
   }
 
   return (
-    <div className={styles.wrap} style={{ display: 'grid', gap: 'var(--s-6)' }}>
+    <div className={styles.wrap}>
       {data.tasks.length > 0 ? (
-        <section aria-labelledby="arch-tasks">
-          <h2 id="arch-tasks" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, margin: '0 0 var(--s-2)' }}>
+        <section className={styles.section} aria-labelledby="arch-tasks">
+          <h2 id="arch-tasks" className={styles.heading}>
             {t('archive.tasks', { count: data.tasks.length })}
           </h2>
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid' }}>
+          <ul className={styles.archived}>
             {data.tasks.map((task) => (
-              <li key={task.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)', minHeight: 44, borderBottom: 'var(--hairline)', padding: '4px 0', flexWrap: 'wrap' }} data-selected={selectedId === task.id ? 'true' : undefined}>
-                <Link href={`/w/${workspaceId}/b/${boardId}/archive/t/${task.id}${qs ? `?${qs}` : ''}`} scroll={false} onClick={(e) => { e.preventDefault(); onOpen(task.id); }} style={{ flex: '1 1 240px', minWidth: 0, color: 'var(--ink)', textDecoration: 'none', overflowWrap: 'anywhere' }}>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--ink-3)', marginInlineEnd: 8 }}><bdi dir="ltr">#{task.number}</bdi></span>
-                  <bdi>{task.title}</bdi>
-                </Link>
-                <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--ink-3)' }}>
-                  <bdi>{lists[task.listId]?.name ?? data.lists.find((l) => l.id === task.listId)?.name ?? t('archive.itsList')}</bdi> · {ago(task.updatedAt)}
-                </span>
+              <li key={task.id} data-selected={selectedId === task.id ? 'true' : undefined}>
+                <div className={styles.what}>
+                  <Link
+                    href={`/w/${workspaceId}/b/${boardId}/archive/t/${task.id}${qs ? `?${qs}` : ''}`}
+                    scroll={false}
+                    className={styles.link}
+                    onClick={(e: MouseEvent) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                      e.preventDefault();
+                      onOpen(task.id);
+                    }}
+                    dir="auto"
+                  >
+                    {task.title}
+                  </Link>
+                  <div className={styles.facts}>
+                    <span className={styles.number}>
+                      <bdi dir="ltr">#{task.number}</bdi>
+                    </span>
+                    <bdi className={styles.inList}>{lists[task.listId]?.name ?? data.lists.find((l) => l.id === task.listId)?.name ?? t('archive.itsList')}</bdi>
+                    <span>{ago(task.updatedAt)}</span>
+                  </div>
+                </div>
                 {canEdit ? (
                   <Button
                     size="small"
@@ -78,7 +108,7 @@ export function ArchiveView({ workspaceId, boardId, canEdit, selectedId, onOpen 
                       const out = await boardStore.getState().restoreTask(task.id, task.version);
                       if (out.ok) {
                         toast(t('archive.restored', { title: task.title }));
-                        void load();
+                        load();
                       } else toast(out.message, { tone: 'error' });
                     }}
                   >
@@ -91,20 +121,22 @@ export function ArchiveView({ workspaceId, boardId, canEdit, selectedId, onOpen 
         </section>
       ) : null}
       {archivedLists.length > 0 ? (
-        <section aria-labelledby="arch-lists">
-          <h2 id="arch-lists" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, margin: '0 0 var(--s-2)' }}>
+        <section className={styles.section} aria-labelledby="arch-lists">
+          <h2 id="arch-lists" className={styles.heading}>
             {t('archive.lists', { count: archivedLists.length })}
           </h2>
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid' }}>
+          <ul className={styles.archived}>
             {archivedLists.map((l) => (
-              <li key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)', minHeight: 44, borderBottom: 'var(--hairline)', flexWrap: 'wrap' }}>
-                <span style={{ flex: '1 1 200px' }}><bdi>{l.name}</bdi></span>
+              <li key={l.id}>
+                <div className={styles.what}>
+                  <bdi>{l.name}</bdi>
+                </div>
                 {canEdit ? (
                   <Button
                     size="small"
                     onClick={async () => {
                       const out = await boardStore.getState().restoreList(l.id);
-                      if (out.ok) void load();
+                      if (out.ok) load();
                       else toast(out.message, { tone: 'error' });
                     }}
                   >

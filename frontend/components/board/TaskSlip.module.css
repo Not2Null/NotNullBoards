@@ -1,7 +1,21 @@
+/* A slip of paper: the title first, then one quiet line of facts. */
+.slot {
+  position: relative;
+  min-width: 0;
+}
+/* Where a task from another list would land. */
+.slot[data-insert='true']::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: -5px;
+  height: 2px;
+  background: var(--accent);
+}
 .slip {
   position: relative;
   display: grid;
-  gap: 4px;
+  gap: 6px;
   padding: 9px 11px; /* 10 by 12 with the border */
   background: var(--surface);
   border: 1px solid var(--line);
@@ -11,7 +25,7 @@
   user-select: none;
   -webkit-touch-callout: none;
   touch-action: manipulation;
-  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur) var(--ease);
   min-width: 0;
 }
 .slip:hover {
@@ -19,20 +33,19 @@
 }
 .slip:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 1px;
+}
+/* Somebody else has just changed it. A colour, not a movement, so that reduced motion keeps it. */
+.slip[data-changed='true'] {
+  background: var(--accent-tint);
+  border-color: var(--accent);
 }
 .slip[data-selected='true'] {
   border-color: var(--line-strong);
   box-shadow: inset 2px 0 0 var(--accent);
-  background: var(--surface);
 }
 .slip[data-selected='true']:dir(rtl) {
   box-shadow: inset -2px 0 0 var(--accent);
-}
-@media (forced-colors: active) {
-  .slip[data-selected='true'] {
-    border-color: Highlight;
-  }
 }
 .slip[data-saving='true'] {
   opacity: 0.6;
@@ -50,24 +63,16 @@
   transform: rotate(-1deg);
   opacity: 0.97;
 }
-.slip[data-nodrag='true'] {
-  cursor: pointer;
+@media (prefers-reduced-motion: reduce) {
+  .slip[data-overlay='true'] {
+    transform: none;
+  }
 }
-.top {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.num {
-  font-variant-numeric: tabular-nums;
-}
-.spacer {
-  flex: 1;
+@media (forced-colors: active) {
+  .slip[data-selected='true'],
+  .slip[data-changed='true'] {
+    border-color: Highlight;
+  }
 }
 .title {
   margin: 0;
@@ -77,6 +82,9 @@
   overflow-wrap: anywhere;
   color: var(--ink);
 }
+.slip[data-movable='true'] .title {
+  padding-inline-end: var(--s-5);
+}
 .labels {
   display: flex;
   flex-wrap: wrap;
@@ -84,17 +92,71 @@
 }
 .meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-2);
+  column-gap: 10px;
+  row-gap: 4px;
   min-height: 20px;
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
+  font-size: var(--fs-detail);
+  line-height: var(--lh-detail);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
-.count {
+.num {
   white-space: nowrap;
 }
-.grow {
-  flex: 1;
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.people {
+  display: inline-flex;
+  margin-inline-start: auto;
+}
+
+/* “Move to…”: in the corner of the slip, beside it for the keyboard and the screen reader. */
+.move {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 5px;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  background: var(--surface);
+  color: var(--ink-2);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.slot:hover .move,
+.slot:focus-within .move {
+  opacity: 1;
+}
+.move:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.slot:has(.slip[data-dragging='true']) .move {
+  visibility: hidden;
+}
+/* A finger cannot hover: the button is always there, and big enough. */
+@media (pointer: coarse) {
+  .move {
+    top: 0;
+    inset-inline-end: 0;
+    width: var(--target);
+    height: var(--target);
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-3);
+    opacity: 1;
+  }
+  .slip[data-movable='true'] .title {
+    padding-inline-end: var(--s-8);
+  }
 }
