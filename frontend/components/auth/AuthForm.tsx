@@ -79,7 +79,7 @@ export function SignInForm() {
   const { t, rich } = useT();
   const invitedTo = useInvitedTo(next);
   const reason = sp.get('reason');
-  const notice = reason === 'reset' ? t('auth.passwordReset') : reason === 'expired' ? t('auth.sessionEnded') : invitedTo ? t('auth.invitedSignIn', { name: invitedTo }) : null;
+  const notice = reason === 'reset' ? t('auth.passwordReset') : reason === 'deleted' ? t('account.deleted') : reason === 'expired' ? t('auth.sessionEnded') : invitedTo ? t('auth.invitedSignIn', { name: invitedTo }) : null;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: Problem; password?: Problem }>({});

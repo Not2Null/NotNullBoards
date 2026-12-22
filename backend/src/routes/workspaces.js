@@ -103,20 +103,7 @@ export function workspaceRoutes({ db, command }) {
     const target = await findMember(w);
     if (!leaving && w.role !== "owner" && atLeast(target.role, "admin")) throw new ApiError("ONLY_OWNER_REMOVES_ADMINS");
     if (target.role === "owner") await keepAnOwner(w);
-
-    const boards = await lockBoards(w);
-    const { rows } = await w.q(
-      `DELETE FROM tickln.task_assignees a USING tickln.tasks t, tickln.boards b
-       WHERE a.user_id = $2 AND t.id = a.task_id AND b.id = t.board_id AND b.workspace_id = $1 RETURNING t.id`, [w.workspace.id, target.user_id]);
-    await touchTasks(w, rows.map((r) => r.id), "assigneeIds");
-    await forget(w,
-      `user_id = $2 AND task_id IN (SELECT t.id FROM tickln.tasks t JOIN tickln.boards b ON b.id = t.board_id WHERE b.workspace_id = $1)`,
-      [w.workspace.id, target.user_id]);
-    // Somebody who was removed must not come back with a link they still have.
-    await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND ($2 OR created_by = $3)", [w.workspace.id, !leaving, target.user_id]);
-    await w.q("DELETE FROM tickln.members WHERE workspace_id = $1 AND user_id = $2", [w.workspace.id, target.user_id]);
-    w.news.push({ type: "left", workspaceId: w.workspace.id, userId: target.user_id, boardIds: boards });
-    changed(w);
+    await leave(w, w.workspace.id, target.user_id, { removed: !leaving });
   }));
 
   // Without the token: an admin could pass on a link for admins, which only an owner may give out.
@@ -256,10 +243,25 @@ async function keepAnOwner(w) {
   if (n < 2) throw new ApiError("LAST_OWNER");
 }
 
-/** Locks all boards of the workspace, always in the same order, and returns their ids. */
-async function lockBoards(w) {
-  const { rows } = await w.q("SELECT id FROM tickln.boards WHERE workspace_id = $1 ORDER BY id FOR UPDATE", [w.workspace.id]);
+/** Locks all boards of a workspace, always in the same order, and returns their ids. */
+export async function lockBoards(w, workspaceId = w.workspace.id) {
+  const { rows } = await w.q("SELECT id FROM tickln.boards WHERE workspace_id = $1 ORDER BY id FOR UPDATE", [workspaceId]);
   return rows.map((r) => r.id);
+}
+
+/** Takes somebody out of a workspace that is locked: tasks, updates, links they made and the membership. What they wrote stays. */
+export async function leave(w, workspaceId, userId, { removed = false } = {}) {
+  const boardIds = await lockBoards(w, workspaceId);
+  const { rows } = await w.q(
+    `DELETE FROM tickln.task_assignees a USING tickln.tasks t, tickln.boards b
+     WHERE a.user_id = $2 AND t.id = a.task_id AND b.id = t.board_id AND b.workspace_id = $1 RETURNING t.id`, [workspaceId, userId]);
+  await touchTasks(w, rows.map((r) => r.id), "assigneeIds");
+  await forget(w,
+    `user_id = $2 AND task_id IN (SELECT t.id FROM tickln.tasks t JOIN tickln.boards b ON b.id = t.board_id WHERE b.workspace_id = $1)`, [workspaceId, userId]);
+  // Somebody who was removed must not come back with a link they still have.
+  await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND ($2 OR created_by = $3)", [workspaceId, removed, userId]);
+  await w.q("DELETE FROM tickln.members WHERE workspace_id = $1 AND user_id = $2", [workspaceId, userId]);
+  w.news.push({ type: "left", workspaceId, userId, boardIds }, { type: "workspace", id: workspaceId });
 }
 
 /** Tasks that lost a member or a label get a new version and a live event. */

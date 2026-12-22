@@ -20,7 +20,8 @@ const linkToken = (value) => {
 export async function sendLink({ db, config, mail }, kind, user, locale) {
   const token = newToken();
   const made = await db.tx(async (q) => {
-    await q("SELECT 1 FROM tickln.users WHERE id = $1 FOR UPDATE", [user.id]); // two requests at once count each other
+    const { rows } = await q("SELECT 1 FROM tickln.users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [user.id]); // two requests at once count each other
+    if (!rows.length) return false;
     const { n } = (await q("SELECT count(*)::int AS n FROM tickln.mail_links WHERE user_id = $1 AND kind = $2 AND created_at > now() - interval '1 hour'", [user.id, kind])).rows[0];
     if (n >= MOST_PER_HOUR) return false; // nobody can fill somebody else's mailbox
     await q("INSERT INTO tickln.mail_links (token_hash, kind, user_id, expires_at) VALUES ($1, $2, $3, $4)", [

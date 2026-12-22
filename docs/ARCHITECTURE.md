@@ -83,6 +83,9 @@ only where the name is certain ([the rule](API.md#the-list-for-finished-work)). 
 `007_mail_links.sql` holds the links sent by mail: only a hash of the secret, what the link is for, and until when it works.
 The secret stands after `#` in the link, so it reaches no server log. Links are built from `APP_ORIGIN`, never from the `Host` header.
 
+`009_account.sql` lets sessions be listed (browser and system by name, no address) and lets a person be deleted. If anything they wrote remains, `users` keeps a row with an id and nothing else about them.
+Not reached by deleting: the tables of the first version, which are only read, and backups.
+
 `mentions` remembers who was ever mentioned on a task, so that the name can still be shown when the person has left. `updates` has no copy of texts:
 titles, names and excerpts are read when they are shown. Rows go with their task or comment, and with the membership. Read ones are kept.
 

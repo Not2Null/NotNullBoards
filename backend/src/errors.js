@@ -29,6 +29,8 @@ export const REASONS = {
   LABEL_NOT_FOUND: [404, "NOT_FOUND", "This label doesn't exist, or you can't open it."],
   ADDRESS_NOT_FOUND: [404, "NOT_FOUND", "This address doesn't exist, or you can't open it."],
   DEMO_NO_MAIL: [403, "DEMO_ACCOUNT", "Sample accounts have no mailbox."],
+  SESSION_NOT_FOUND: [404, "NOT_FOUND", "This session has already ended."],
+  OWNS_TEAMS: [409, "LAST_OWNER", "Nobody else owns {teams}. Make somebody else owner, or delete the workspace first."],
   LINK_INVALID: [404, "LINK_INVALID", "This link has expired or was used already. Ask for a new one."],
   INVITE_INVALID: [404, "INVITE_INVALID", "This invitation has expired or was withdrawn. Ask for a new link."],
   TASK_STALE: [409, "TASK_STALE", "Somebody else changed this task in the meantime."],

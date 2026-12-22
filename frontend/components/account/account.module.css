@@ -90,6 +90,54 @@
   line-height: var(--lh-sm);
   color: var(--ink-2);
 }
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border-top: var(--hairline);
+}
+.device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 52px;
+  padding: var(--s-2) 0;
+  border-bottom: var(--hairline);
+}
+.deviceText {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.quiet {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+}
+.dialog {
+  display: grid;
+  gap: var(--s-4);
+}
+.points {
+  margin: 0;
+  padding-inline-start: var(--s-5);
+  display: grid;
+  gap: var(--s-2);
+  overflow-wrap: anywhere;
+}
+.problem {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--danger);
+}
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
 .password {
   display: grid;
   gap: var(--s-3);

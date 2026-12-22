@@ -10,6 +10,7 @@ import { migrate } from "./migrate.js";
 import { accountRoutes } from "./routes/account.js";
 import { boardRoutes } from "./routes/boards.js";
 import { personalRoutes } from "./routes/mine.js";
+import { ownDataRoutes } from "./routes/own-data.js";
 import { recoveryRoutes } from "./routes/recovery.js";
 import { workspaceRoutes } from "./routes/workspaces.js";
 import { findSession } from "./session.js";
@@ -56,7 +57,7 @@ export async function startServer(config) {
       next();
     });
     app.use("/api", (req, res, next) => express.json({ limit: req.session ? "512kb" : "10kb" })(req, res, next));
-    app.use("/api", accountRoutes(deps), recoveryRoutes(deps), personalRoutes(deps), workspaceRoutes(deps), boardRoutes(deps));
+    app.use("/api", accountRoutes(deps), recoveryRoutes(deps), ownDataRoutes(deps), personalRoutes(deps), workspaceRoutes(deps), boardRoutes(deps));
     app.use((req, res, next) => next(new ApiError("ADDRESS_NOT_FOUND")));
     app.use((err, req, res, next) => {
       if (res.headersSent) return next(err);

@@ -46,6 +46,7 @@ The details are in [EXPERIENCE.md](EXPERIENCE.md).
 | Email | Done; not tried with a real provider | `mail.test.js`: SMTP and the HTTP API against local stand-ins (encryption, retry, giving up), the folder, both languages |
 | Password reset, address check | Done | `recovery.test.js`: reuse, two at once, expiry, wrong kind of link, unknown address, Host header, sessions ended, limits. `forgot.mjs`: the screens with the links from the messages, in both languages |
 | Passwords | Done, with a short list written by hand. A larger list of common passwords can be added later | `passwords.test.js`: length, common ones and patterns, own name and address at all three places, old short passwords still sign in and get a new hash |
+| Account | Done | `own-data.test.js`: sessions, the download, deleting (own workspaces go, teams go on, the only owner can't leave, two at once, old tickets, every table searched for the name). `account.mjs`: the screens |
 | Invitation links | Done | `secrets.test.js` reads every table and finds no link and no session, also not in the remembered answers; links from before keep working |
 
 ## Not done, on purpose

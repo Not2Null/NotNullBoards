@@ -52,8 +52,9 @@ type ErrorAnswer = { error: {
 
 | Code | Reasons |
 |---|---|
-| `NOT_FOUND` | `WORKSPACE_NOT_FOUND`, `BOARD_NOT_FOUND`, `LIST_NOT_FOUND`, `TASK_NOT_FOUND`, `COMMENT_NOT_FOUND`, `COMMENT_GONE`, `MEMBER_NOT_FOUND`, `INVITE_NOT_FOUND`, `LABEL_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
+| `NOT_FOUND` | `WORKSPACE_NOT_FOUND`, `BOARD_NOT_FOUND`, `LIST_NOT_FOUND`, `TASK_NOT_FOUND`, `COMMENT_NOT_FOUND`, `COMMENT_GONE`, `MEMBER_NOT_FOUND`, `INVITE_NOT_FOUND`, `LABEL_NOT_FOUND`, `SESSION_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
 | `FORBIDDEN` | `ROLE_TOO_LOW`, `VIEWER_READ_ONLY`, `ONLY_OWNER_CHANGES_ADMINS`, `ONLY_OWNER_REMOVES_ADMINS`, `ONLY_OWNER_INVITES_ADMINS`, `ONLY_OWN_COMMENTS` (deleting), `ONLY_AUTHOR_EDITS_COMMENT` |
+| `LAST_OWNER` | `OWNS_TEAMS` with `{teams}`, names in one line (deleting an account) |
 | `DEMO_ACCOUNT` | `DEMO_NO_PASSWORD`, `DEMO_CANT_JOIN`, `DEMO_NO_MAIL` |
 | `LIMIT_REACHED` | `LIMIT_WORKSPACES`, `LIMIT_BOARDS`, `LIMIT_LISTS`, `LIMIT_TASKS`, `LIMIT_COMMENTS`, `LIMIT_LABELS`, `LIMIT_INVITES`, each with `{max}` |
 
@@ -112,8 +113,27 @@ whoever made it, that grants more than the new role. Otherwise they could leave 
   signs nobody in, and sends a notice. The link works once, for 30 minutes; using one ends the others. A refused password doesn't use it up.
 - `POST /auth/confirm` `{token}` answers `204`: the address belongs to the person. The link comes after registering and works for 24 hours. `POST /me/confirm` sends another one, or answers `429` after three in an hour.
 - `GET /me/account` has `emailConfirmed`. An address that isn't confirmed limits nothing; the account page says so.
+  For the rest of it see [the account page](#the-account-page).
 - The links are `<first APP_ORIGIN>/reset-password#<token>` and `/confirm-address#<token>`. The part after `#` isn't sent to any server, so the page reads it and puts it into the body.
 - Messages are in the language of the request: the cookie `tickln-lang`, else `Accept-Language`, else English.
+
+## The account page
+
+```ts
+// GET /me/account
+type Account = {
+  emailConfirmed: boolean;
+  sessions: { id: string; current: boolean; browser: string | null; system: string | null; createdAt: string; seenAt: string }[]; // seenAt is right to ten minutes
+  ifDeleted: { id: string; name: string; fate: "deleted" | "left" | "blocked" }[]; // what becomes of each workspace
+};
+```
+
+- `DELETE /me/sessions/:id` ends one session, `POST /me/sessions/end-others` all but this one. Open pages there are signed out at once.
+- `GET /me/export` is a JSON file: the account, sessions, workspaces, the tasks the person made or is assigned to, and their comments, in the workspaces they belong to.
+- `POST /me/delete` `{password}` deletes the account. Workspaces without anybody else are deleted with it. The others go on: the person is taken off tasks and out of the members.
+  Where they are the only owner among others, nothing happens at all and the answer is `409` with `OWNS_TEAMS`.
+- What they wrote in workspaces that go on (tasks, comments, history) stays, without a name: the person appears among `formerMembers` and in `people` with the name `""`. The client words that.
+  Name, address, password, sessions, links and updates are gone, and the address can be registered again.
 
 ## New boards
 

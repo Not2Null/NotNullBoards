@@ -80,10 +80,6 @@ export function accountRoutes({ db, live, config, command, mail }) {
     res.json({ user: toUser(req.session.user), workspaces: rows });
   });
 
-  /** What only the account page needs. */
-  router.get("/me/account", requireSession, async (req, res) => {
-    res.json({ emailConfirmed: req.session.user.email_confirmed_at !== null });
-  });
 
   const myself = async () => {}; // changes to one's own account need the session and nothing else
 

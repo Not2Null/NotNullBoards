@@ -66,7 +66,7 @@ await page.getByText('No link is open.', { exact: false }).waitFor();
   check(results, 'a server that is down is not a sign-out', new URL(two.page.url()).pathname === '/account');
   await shot(two.page, 'people-server-down');
   down = false;
-  await two.page.getByRole('heading', { name: 'Account' }).waitFor();
+  await two.page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
   check(results, 'the page opens by itself when the server is back', true);
 
   // The session ends in another tab, and somebody else signs in on this one.

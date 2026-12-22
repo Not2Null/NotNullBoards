@@ -13,6 +13,8 @@ import { TextField } from '@/components/ui/Field';
 import { Page, Section } from '@/components/shell/Page';
 import { PasswordField, tooShort } from '@/components/auth/PasswordField';
 import { AddressNote } from './AddressNote';
+import { DeleteAccount, Download, Sessions } from './OwnData';
+import { useAccountDetails } from './useAccountDetails';
 import styles from './account.module.css';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
@@ -45,6 +47,7 @@ export function Account() {
   const [nameError, setNameError] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
   const [theme, setThemeState] = useState<Theme>(readTheme);
+  const account = useAccountDetails();
 
   function setTheme(next: Theme) {
     setThemeState(next);
@@ -100,7 +103,7 @@ export function Account() {
         </>
       }
     >
-      {user.demo ? null : <AddressNote />}
+      {!user.demo && account.details?.emailConfirmed === false ? <AddressNote /> : null}
       <Section id="profile-h" title={t('account.profile')}>
         <form onSubmit={saveName} noValidate className={styles.inline}>
           <TextField className={styles.grow} label={t('account.name')} value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={80} autoComplete="name" />
@@ -148,6 +151,8 @@ export function Account() {
         </div>
       </Section>
 
+      <Sessions {...account} />
+
       <Section id="session-h" title={t('account.session')}>
         <div>
           <Button
@@ -164,6 +169,9 @@ export function Account() {
           </Button>
         </div>
       </Section>
+
+      <Download />
+      {user.demo ? null : <DeleteAccount details={account.details} read={account.read} />}
     </Page>
   );
 }

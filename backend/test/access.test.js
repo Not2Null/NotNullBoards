@@ -18,7 +18,7 @@ function registeredRoutes(router, found = []) {
 
 const PUBLIC = ["GET /api/health", "POST /auth/register", "POST /auth/login", "POST /auth/logout", "POST /demo", "GET /invites/:token",
   "POST /auth/forgot", "POST /auth/reset/check", "POST /auth/reset", "POST /auth/confirm"]; // the last three need the secret from a message
-const OWN = ["GET /me", "GET /me/account", "POST /me/confirm", "PATCH /me", "POST /me/password", "POST /workspaces", "POST /invites/:token", "GET /me/tasks", "GET /updates", "POST /updates/read"];
+const OWN = ["GET /me", "GET /me/account", "POST /me/confirm", "GET /me/export", "POST /me/delete", "DELETE /me/sessions/:id", "POST /me/sessions/end-others", "PATCH /me", "POST /me/password", "POST /workspaces", "POST /invites/:token", "GET /me/tasks", "GET /updates", "POST /updates/read"];
 // Allowed for a viewer: reading, and leaving (checked separately).
 const READ = ["GET /workspaces/:id", "GET /boards/:id", "GET /boards/:id/archive", "GET /tasks/:id"];
 
