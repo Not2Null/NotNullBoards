@@ -47,6 +47,25 @@ try {
   await stuck.getByRole('link', { name: 'Open settings' }).waitFor();
   check(results, 'the only owner of a team can’t delete the account, and is led to the team', (await stuck.getByLabel('Current password').count()) === 0);
 
+  // The dialog says that a workspace goes on, and then the only other owner leaves it. Nothing is deleted that wasn't on the screen.
+  const shared = (await call(page, 'POST', '/workspaces', { name: 'Shared garden' })).workspace.id;
+  const joining = (await call(page, 'POST', `/workspaces/${shared}/invites`, { role: 'member' })).invite.token;
+  await call(friend.page, 'POST', '/invites/join', { token: joining });
+  const friendId = (await call(friend.page, 'GET', '/me')).user.id;
+  await call(page, 'PATCH', `/workspaces/${shared}/members/${friendId}`, { role: 'owner' });
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Delete account' }).click();
+  const promised = page.getByRole('dialog', { name: 'Delete your account?' });
+  await promised.getByText(/^Goes on without you: .*Shared garden/).waitFor();
+  await call(friend.page, 'DELETE', `/workspaces/${shared}/members/${friendId}`);
+  await promised.getByLabel('Current password').fill(PASSWORD);
+  await promised.getByRole('button', { name: 'Delete for good' }).click();
+  await promised.getByRole('alert').filter({ hasText: 'nothing was deleted' }).waitFor();
+  await promised.getByText(/^Deleted with all boards.*Shared garden/).waitFor();
+  check(results, 'when a team changed meanwhile nothing is deleted, and the dialog shows what would happen now', (await promised.getByLabel('Current password').inputValue()) === '' && (await call(page, 'GET', `/workspaces/${shared}`)).workspace.name === 'Shared garden');
+  await shot(page, 'account-delete-changed');
+  await promised.getByRole('button', { name: 'Keep' }).click();
+
   // Deleting, from the phone in Arabic for the look of it, then for real in English.
   await call(phone.page, 'POST', '/auth/login', { email: mine.email, password: PASSWORD });
   await phone.page.goto('/account');
@@ -82,5 +101,5 @@ try {
 } finally {
   await browser.close();
 }
-// Expected here: the wrong password.
-report(results, [...problems, ...phone.problems, ...friend.problems].filter((p) => !/^422 POST .*\/api\/me\/delete$/.test(p)));
+// Expected here: the wrong password, and the team that changed.
+report(results, [...problems, ...phone.problems, ...friend.problems].filter((p) => !/^(422|409) POST .*\/api\/me\/delete$/.test(p)));

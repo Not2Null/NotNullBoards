@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { api, describeError, fieldErrors } from '@/lib/api';
+import { api, ApiError, describeError, fieldErrors } from '@/lib/api';
 import { useSession } from '@/lib/session-store';
 import { toast } from '@/lib/toast-store';
 import { Button } from '@/components/ui/Button';
@@ -101,7 +101,7 @@ export function Download() {
   );
 }
 
-export function DeleteAccount({ details, read }: { details: AccountDetails | null; read: () => Promise<void> }) {
+export function DeleteAccount({ details, read, correct }: { details: AccountDetails | null; read: () => Promise<void>; correct: (now: Fate[]) => void }) {
   const router = useRouter();
   const { t, list } = useT();
   const [open, setOpen] = useState(false);
@@ -120,14 +120,19 @@ export function DeleteAccount({ details, read }: { details: AccountDetails | nul
     if (!password) return;
     setBusy(true);
     try {
-      await api('/me/delete', { method: 'POST', body: { password } });
+      // The server deletes what is on the screen and nothing else.
+      const ids = (fate: Fate['fate']) => teams(fate).map((x) => x.id);
+      await api('/me/delete', { method: 'POST', body: { password, deletes: ids('deleted'), leaves: ids('left') } });
       const exit = '/sign-in?reason=deleted';
       useSession.getState().forget(exit);
       router.replace(exit);
     } catch (err) {
       setFailure(err);
       setBusy(false);
-      void read(); // a team may have changed since the page was opened
+      if (err instanceof ApiError && Array.isArray(err.current)) {
+        correct(err.current as Fate[]);
+        setPassword(''); // so that nobody confirms the new list without having looked
+      } else void read();
     }
   }
 

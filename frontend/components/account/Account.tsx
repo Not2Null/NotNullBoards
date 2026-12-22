@@ -171,7 +171,7 @@ export function Account() {
       </Section>
 
       <Download />
-      {user.demo ? null : <DeleteAccount details={account.details} read={account.read} />}
+      {user.demo ? null : <DeleteAccount details={account.details} read={account.read} correct={account.correct} />}
     </Page>
   );
 }

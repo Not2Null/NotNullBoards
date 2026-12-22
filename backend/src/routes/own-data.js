@@ -5,10 +5,11 @@ import { checkPassword } from "../passwords.js";
 import { limiter, MINUTE } from "../rate-limits.js";
 import { clearCookie, requireSession } from "../session.js";
 import { mentionedIn } from "../updates.js";
-import { anyPassword, isId, parse } from "../validate.js";
+import { anyPassword, ids, isId, parse } from "../validate.js";
 import { leave, lockBoards } from "./workspaces.js";
 
-const myself = async () => {};
+const myself = async () => {}; // the session is enough. Deleting the account takes its locks itself, the person last
+const MANY = 10_000; // workspaces of one person, so that a request can't be endless
 
 /** What becomes of each workspace when this person goes: it is deleted with them, left, or in the way because nobody else owns it. */
 async function whatHappens(q, userId) {
@@ -91,7 +92,8 @@ export function ownDataRoutes({ db, config, command, mail }) {
 
   router.post("/me/delete", requireSession, limit("delete", limits.login, 15 * MINUTE, { ...perPerson, skipSuccessfulRequests: true }), command(myself, async (w) => {
     if (w.user.demo) throw new ApiError("DEMO_NO_PASSWORD");
-    const { password } = parse(w.body, { password: anyPassword });
+    // What the person was shown and agrees to. Between that and now somebody may have left or joined.
+    const { password, ...shown } = parse(w.body, { password: anyPassword, deletes: ids("The workspaces to delete", MANY), leaves: ids("The workspaces to leave", MANY) });
     if (!(await checkPassword(password, w.user.password_hash, config.passwordCost)).ok) throw invalid({ password: "PASSWORD_WRONG" });
 
     // Workspaces first, then their boards, the person last: whoever assigns somebody holds the board and then needs the row of that person.
@@ -99,7 +101,9 @@ export function ownDataRoutes({ db, config, command, mail }) {
       `SELECT 1 FROM tickln.workspaces WHERE id IN (SELECT workspace_id FROM tickln.members WHERE user_id = $1) ORDER BY id FOR UPDATE`, [w.user.id]);
     const teams = await whatHappens(w.q, w.user.id);
     const blocked = teams.filter((t) => t.fate === "blocked");
-    if (blocked.length) throw new ApiError("OWNS_TEAMS", { teams: blocked.map((t) => t.name).join(", ") });
+    if (blocked.length) throw new ApiError("OWNS_TEAMS", { teams: blocked.map((t) => t.name).join(", ") }, { current: teams });
+    const agreed = (fate, list) => list.length === teams.filter((t) => t.fate === fate).length && teams.every((t) => t.fate !== fate || list.includes(t.id));
+    if (!agreed("deleted", shown.deletes) || !agreed("left", shown.leaves)) throw new ApiError("ACCOUNT_STALE", {}, { current: teams });
     for (const { id, fate } of teams) {
       if (fate === "left") await leave(w, id, w.user.id);
       else {
@@ -111,7 +115,8 @@ export function ownDataRoutes({ db, config, command, mail }) {
 
     const { rows: [now] } = await w.q("SELECT password_hash FROM tickln.users WHERE id = $1 FOR UPDATE", [w.user.id]);
     if (now?.password_hash !== w.user.password_hash) throw invalid({ password: "PASSWORD_WRONG" }); // changed meanwhile
-    if ((await whatHappens(w.q, w.user.id)).length) throw new ApiError("INTERNAL"); // joined a team in this very moment; trying again takes it along
+    const joined = await whatHappens(w.q, w.user.id); // in this very moment. From here on nobody can: the row of the person is held
+    if (joined.length) throw new ApiError("ACCOUNT_STALE", {}, { current: [...teams, ...joined] });
 
     const { rows: sessions } = await w.q("DELETE FROM tickln.sessions WHERE user_id = $1 RETURNING token_hash", [w.user.id]);
     w.news.push({ type: "sessions", hashes: sessions.map((r) => r.token_hash) });

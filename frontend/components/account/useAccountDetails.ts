@@ -27,5 +27,7 @@ export function useAccountDetails() {
     window.addEventListener('focus', read);
     return () => window.removeEventListener('focus', read);
   }, [read]);
-  return { details, error, read };
+  /** What the server says would happen now, when that isn't what was on the page. */
+  const correct = useCallback((ifDeleted: Fate[]) => setDetails((d) => d && { ...d, ifDeleted }), []);
+  return { details, error, read, correct };
 }

@@ -34,7 +34,8 @@ type ErrorAnswer = { error: {
   values: Record<string, unknown>; // what the sentence needs, often {}
   fields?: Record<string, string>; // one English message per wrong field
   problems?: Record<string, { code: string; values: Record<string, unknown> }>; // the same keys as `fields`, for translation
-  current?: Task | Comment;        // the saved task with TASK_STALE and TASK_ARCHIVED, the saved comment with COMMENT_STALE
+  current?: Task | Comment | Fate[]; // the saved task with TASK_STALE and TASK_ARCHIVED, the saved comment with COMMENT_STALE,
+                                   // `ifDeleted` as it is now with ACCOUNT_STALE and OWNS_TEAMS
 } };
 ```
 
@@ -44,7 +45,7 @@ type ErrorAnswer = { error: {
 | 401 | `UNAUTHENTICATED`, `BAD_CREDENTIALS` |
 | 403 | `FORBIDDEN`, `BAD_ORIGIN`, `DEMO_ACCOUNT` (sample accounts have no password and no mailbox and can't join a real workspace) |
 | 404 | `NOT_FOUND` (also for things you may not see), `INVITE_INVALID`, `LINK_INVALID` |
-| 409 | `TASK_STALE` (with `current`), `TASK_ARCHIVED` (with `current`), `COMMENT_STALE` (with `current`), `LIST_ARCHIVED`, `BOARD_ARCHIVED`, `EMAIL_TAKEN`, `LAST_OWNER`, `LIMIT_REACHED` |
+| 409 | `TASK_STALE` (with `current`), `TASK_ARCHIVED` (with `current`), `COMMENT_STALE` (with `current`), `ACCOUNT_STALE` (with `current`), `LIST_ARCHIVED`, `BOARD_ARCHIVED`, `EMAIL_TAKEN`, `LAST_OWNER`, `LIMIT_REACHED` |
 | 413, 415 | `TOO_LARGE`, `JSON_ONLY` |
 | 422 | `VALIDATION` (with `fields` and `problems`), `MUTATION_REUSED` (same id, different request) |
 | 429 | `TOO_MANY_TRIES` (with a `Retry-After` header) |
@@ -71,7 +72,7 @@ Problems of a field (`problems[field].code`). `values.item` is there when one en
 | `NOT_ALLOWED` | `allowed` | `role`, `priority`, `color` of a label |
 | `NOT_BOOLEAN` | `item?` | `archived`, `finished`, `checklist`, `lists`, `all` |
 | `BAD_ID`, `NOT_IDS` | | ids |
-| `TOO_MANY` | `max` | `assigneeIds`, `labelIds`, `lists` |
+| `TOO_MANY` | `max` | `assigneeIds`, `labelIds`, `lists`, `deletes`, `leaves` |
 | `BAD_EMAIL`, `EMAIL_TAKEN` | | `email` |
 | `PASSWORD_SHORT` | `min` | `password`, `next` |
 | `PASSWORD_LONG` | `max` | `password`, `next` |
@@ -110,9 +111,9 @@ whoever made it, that grants more than the new role. Otherwise they could leave 
 ## Forgotten password and confirming an address
 
 - `POST /auth/forgot` `{email}` answers `204`, whether there is such an account or not. The answer goes out before the server looks. If there is one, a message with a link follows,
-  at most three an hour for one account.
+  at most three that still work at a time, so that nobody can use them all up and leave the person without one.
 - `POST /auth/reset/check` `{token}` answers `204` while the link works, else `LINK_INVALID`. `POST /auth/reset` `{token, password}` answers `204`. It ends every session of the person,
-  signs nobody in, and sends a notice. The link works once, for 30 minutes; using one ends the others. A refused password doesn't use it up.
+  signs nobody in, and sends a notice. The link works once, for 30 minutes; using one ends the others, and so does changing the password while signed in. A refused password doesn't use it up.
 - `POST /auth/confirm` `{token}` answers `204`: the address belongs to the person. The link comes after registering and works for 24 hours. `POST /me/confirm` sends another one, or answers `429` after three in an hour.
 - `GET /me/account` has `emailConfirmed`. An address that isn't confirmed limits nothing; the account page says so.
   For the rest of it see [the account page](#the-account-page).
@@ -126,14 +127,18 @@ whoever made it, that grants more than the new role. Otherwise they could leave 
 type Account = {
   emailConfirmed: boolean;
   sessions: { id: string; current: boolean; browser: string | null; system: string | null; createdAt: string; seenAt: string }[]; // seenAt is right to ten minutes
-  ifDeleted: { id: string; name: string; fate: "deleted" | "left" | "blocked" }[]; // what becomes of each workspace
+  ifDeleted: Fate[]; // what becomes of each workspace
 };
+type Fate = { id: string; name: string; fate: "deleted" | "left" | "blocked" };
 ```
 
 - `DELETE /me/sessions/:id` ends one session, `POST /me/sessions/end-others` all but this one. Open pages there are signed out at once.
 - `GET /me/export` is a JSON file: the account, sessions, workspaces, the tasks the person made or is assigned to, and their comments, in the workspaces they belong to.
-- `POST /me/delete` `{password}` deletes the account. Workspaces without anybody else are deleted with it. The others go on: the person is taken off tasks and out of the members.
-  Where they are the only owner among others, nothing happens at all and the answer is `409` with `OWNS_TEAMS`.
+  Tasks they were given have texts by others in them, and comments name the task they are on.
+- `POST /me/delete` `{password, deletes, leaves}` deletes the account. Workspaces without anybody else are deleted with it. The others go on: the person is taken off tasks and out of the members.
+  `deletes` and `leaves` are the ids that the person was shown with the fates `deleted` and `left`. If that isn't what would happen now, because somebody left or joined,
+  nothing happens and the answer is `409` with `ACCOUNT_STALE` and the new list in `current`. Show it and ask again.
+  Where they are the only owner among others, nothing happens at all either and the answer is `409` with `OWNS_TEAMS`.
 - What they wrote in workspaces that go on (tasks, comments, history) stays, without a name: the person appears among `formerMembers` and in `people` with the name `""`. The client words that.
   Name, address, password, sessions, links and updates are gone, and the address can be registered again.
 
@@ -159,8 +164,9 @@ it isn't archived, and it is the only such list on its board. On all other board
 
 - `POST /workspaces/:id/invites` `{role, boardId?}`. The board must belong to the workspace and not be archived. The link still gives access to the whole workspace;
   the board only says where the person lands. `invite` and the entries of `GET .../invites` have `boardId: string | null`, the board that was chosen.
-- `GET /invites/:token` (no session needed) answers `{inviterName, workspaceName, boardName: string | null, role, expiresAt}` and nothing else.
-- `POST /invites/:token` answers `{workspaceId, boardId: string | null}`: open the board, or the workspace when it is `null`.
+- `POST /invites/preview` `{token}` (no session needed) answers `{inviterName, workspaceName, boardName: string | null, role, expiresAt}` and nothing else.
+- `POST /invites/join` `{token}` answers `{workspaceId, boardId: string | null}`: open the board, or the workspace when it is `null`.
+- The link is `<address>/invite#<token>`. A token never stands in an address that a server sees, because those are written into logs.
 - In these two answers `boardName` and `boardId` are `null` when the link names no board, or the board was archived or deleted since. The link still works then.
 
 ## Undo of a move
@@ -262,7 +268,7 @@ Entries from before the update have no names of lists and labels.
 
 ## Details
 
-- **Invitation preview.** `GET /invites/:token` works without a session, so that an invited person sees who invites them, and to what, before signing up.
+- **Invitation preview.** `POST /invites/preview` works without a session, so that an invited person sees who invites them, and to what, before signing up.
 - **Workspace.** `GET /workspaces/:id` also returns `formerMembers: [{userId,name,color}]`: people who left and still appear on tasks, comments or history.
   `boards` includes archived ones.
 - **Stale edits.** `PATCH /tasks/:id` answers `409` only when a field you send was changed after the `version` you send. Changes to different fields both stay.

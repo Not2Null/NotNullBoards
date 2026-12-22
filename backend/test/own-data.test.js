@@ -9,7 +9,12 @@ let server;
 before(async () => (server = await testServer()));
 after(() => server?.close());
 const PASSWORD = "correct horse";
-const remove = (p, password = PASSWORD) => p.send("POST", "/me/delete", { password });
+const removeAs = (p, shown, password = PASSWORD) => {
+  const of = (fate) => shown.filter((x) => x.fate === fate).map((x) => x.id);
+  return p.send("POST", "/me/delete", { password, deletes: of("deleted"), leaves: of("left") });
+};
+/** Reads what would happen and agrees to it, as the page does. */
+const remove = async (p, password) => removeAs(p, (await p.ok("GET", "/me/account")).ifDeleted, password);
 const signIn = async (p, agent) => {
   const c = new Client(server);
   await c.ok("POST", "/auth/login", { email: p.user.email, password: PASSWORD }, agent && { "User-Agent": agent });
@@ -79,6 +84,48 @@ test("my data: what I wrote or have to do, with names for mentions, and nothing 
   await t.owner.ok("DELETE", `/workspaces/${t.workspace.id}/members/${t.member.user.id}`);
   const later = await t.member.ok("GET", "/me/export");
   assert.deepEqual([later.workspaces, later.tasks, later.comments], [[], [], []], "a team somebody was removed from stays closed");
+});
+
+test("my data: a due date is the day that was chosen", async () => {
+  const t = await team(server);
+  const task = await addTask(t.owner, t.list.id, "Due");
+  await t.owner.ok("PATCH", `/tasks/${task.id}`, { version: 1, dueOn: "2027-03-31" });
+  await addTask(t.owner, t.list.id, "Some day");
+  assert.deepEqual((await t.owner.ok("GET", "/me/export")).tasks.map((x) => x.dueOn), ["2027-03-31", null]);
+  // The same wherever a date is read as it is.
+  assert.deepEqual(await server.sql("SELECT due_on FROM tickln.tasks WHERE id = $1", [task.id]), [{ due_on: "2027-03-31" }]);
+});
+
+test("deleting an account deletes only what the person was shown", async () => {
+  const t = await team(server, ["member"]);
+  await t.owner.ok("PATCH", `/workspaces/${t.workspace.id}/members/${t.member.user.id}`, { role: "owner" });
+  const read = async () => (await t.owner.ok("GET", "/me/account")).ifDeleted;
+  const shown = await read();
+  assert.deepEqual(shown.map((x) => x.fate), ["left"]);
+
+  // The other one leaves after the dialog was opened, so the workspace would now be deleted.
+  await t.member.ok("DELETE", `/workspaces/${t.workspace.id}/members/${t.member.user.id}`);
+  const refused = await removeAs(t.owner, shown);
+  assert.equal(refused.status, 409);
+  assert.deepEqual([refused.body.error.code, refused.body.error.reason], ["ACCOUNT_STALE", "ACCOUNT_STALE"]);
+  assert.deepEqual(refused.body.error.current, [{ id: t.workspace.id, name: "Team", fate: "deleted" }]);
+  assert.equal((await t.owner.ok("GET", `/workspaces/${t.workspace.id}`)).boards.length, 1, "it is all still there");
+
+  // The other way round: shown as deleted, but somebody has joined.
+  const alone = await read();
+  await join(server, t.owner, t.workspace.id, "member").then((p) => t.owner.ok("PATCH", `/workspaces/${t.workspace.id}/members/${p.user.id}`, { role: "owner" }));
+  const joined = await removeAs(t.owner, alone);
+  assert.deepEqual([joined.status, joined.body.error.current.map((x) => x.fate)], [409, ["left"]]);
+
+  // A workspace that wasn't on the list at all.
+  const before = await read();
+  await t.owner.ok("POST", "/workspaces", { name: "New" });
+  assert.equal((await removeAs(t.owner, before)).body.error.reason, "ACCOUNT_STALE");
+
+  // Without saying what was shown, nothing happens.
+  const silent = await t.owner.send("POST", "/me/delete", { password: PASSWORD });
+  assert.deepEqual([silent.status, Object.keys(silent.body.error.problems)], [422, ["deletes", "leaves"]]);
+  assert.equal((await removeAs(t.owner, await read())).status, 204);
 });
 
 test("deleting an account: the own workspace goes, the team goes on, and no trace of the person is left", async () => {
