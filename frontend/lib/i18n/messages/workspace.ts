@@ -56,7 +56,7 @@ export const en = {
   'members.removeConfirm': 'Remove from workspace',
 
   'invites.title': 'Invite people',
-  'invites.hint': 'Anyone with the link can join with the role you choose. The link works for 7 days.',
+  'invites.hint': 'Anyone with this link can join the workspace for seven days, with the role you choose.',
   'invites.role': 'Role for the new person',
   'invites.create': 'Create invite link',
   'invites.link': 'Invite link',
@@ -167,7 +167,7 @@ export const ar: Translation<typeof en> = {
   'members.removeConfirm': 'إزالة من مساحة العمل',
 
   'invites.title': 'دعوة أشخاص',
-  'invites.hint': 'يمكن لأي شخص لديه الرابط الانضمام بالدور الذي تختاره. يعمل الرابط سبعة أيام.',
+  'invites.hint': 'يمكن لأي شخص لديه هذا الرابط الانضمام إلى مساحة العمل خلال سبعة أيام، بالدور الذي تختاره.',
   'invites.role': 'دور الشخص الجديد',
   'invites.create': 'إنشاء رابط دعوة',
   'invites.link': 'رابط الدعوة',

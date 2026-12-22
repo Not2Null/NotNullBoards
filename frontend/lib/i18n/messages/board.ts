@@ -117,7 +117,7 @@ export const en = {
   'table.addFirst': 'Add the first task',
   'table.emptyBody': 'Tasks from every list appear here, in one table you can sort and filter.',
   'table.emptyViewer': 'Tasks from every list appear here once someone adds them.',
-  'table.noMatchTitle': 'No tasks match these filters',
+  'table.noMatchTitle': 'No matching tasks',
   'table.clearFilters': 'Clear filters',
   'table.noMatchBody': 'Try a shorter search, or remove a filter.',
   'table.shown': { one: '{shown} of {count} task shown. Manual order follows the board.', other: '{shown} of {count} tasks shown. Manual order follows the board.' },
