@@ -8,6 +8,10 @@
   width: min(420px, calc(100vw - 32px));
   pointer-events: none;
 }
+.list {
+  display: grid;
+  gap: var(--s-2);
+}
 .toast {
   display: flex;
   align-items: center;
@@ -15,6 +19,7 @@
   padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
   background: var(--ink);
   color: var(--paper);
+  border: 1px solid transparent; /* shows in forced colours */
   border-radius: var(--r-1);
   font-size: var(--fs-sm);
   line-height: var(--lh-sm);
