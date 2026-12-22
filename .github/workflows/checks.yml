@@ -126,18 +126,29 @@ jobs:
       - name: Browser tests against the images
         run: npm run test:e2e --prefix frontend -- smoke security collab
         env: { TICKLN_WEB: "http://localhost:3000" }
-      - name: Backup and restore as docs/RUNNING.md says
+      - name: Backup, word for word as in docs/RUNNING.md
         run: |
-          docker compose exec -T --index 1 api node src/backup.js backup /tmp/all.dump
-          docker compose exec -T db createdb -U tickln copy
-          docker compose exec -T --index 1 -e DATABASE_URL="postgres://tickln:$POSTGRES_PASSWORD@db:5432/copy" api node src/backup.js restore /tmp/all.dump
-          count() { docker compose exec -T db psql -U tickln -d "$1" -tAc "SELECT (SELECT count(*) FROM tickln.users) || ' people, ' || (SELECT count(*) FROM tickln.tasks) || ' tasks'"; }
-          echo "$(count tickln) / $(count copy)"
-          test "$(count tickln)" = "$(count copy)"
+          mkdir -p backups
+          docker compose exec -T api node src/backup.js backup /tmp/tickln.dump
+          docker compose cp api:/tmp/tickln.dump backups/tickln.dump
+          docker compose exec -T api rm /tmp/tickln.dump
       - name: An orderly stop
         run: |
-          docker compose stop api
+          docker compose stop web api
           test "$(docker compose logs api | grep -c '"Stopped"')" = 2
+      - name: Restore, word for word as in docs/RUNNING.md
+        run: |
+          docker compose exec -T db createdb -U tickln tickln_new
+          docker compose run --rm -T api sh -c 'cat > /tmp/b.dump && DATABASE_URL="${DATABASE_URL}_new" node src/backup.js restore /tmp/b.dump' < backups/tickln.dump
+          docker compose exec -T db psql -U tickln -d postgres -c 'ALTER DATABASE tickln RENAME TO tickln_old' -c 'ALTER DATABASE tickln_new RENAME TO tickln'
+          docker compose up -d --wait
+      - name: Everything is there, and the app works on it
+        run: |
+          count() { docker compose exec -T db psql -U tickln -d "$1" -tAc "SELECT (SELECT count(*) FROM tickln.users) || ' people, ' || (SELECT count(*) FROM tickln.tasks) || ' tasks'"; }
+          echo "$(count tickln_old) / $(count tickln)"
+          test "$(count tickln_old)" = "$(count tickln)"
+          npm run test:e2e --prefix frontend -- smoke
+        env: { TICKLN_WEB: "http://localhost:3000" }
       - name: What the containers said
         if: failure()
         run: docker compose logs --tail 200
