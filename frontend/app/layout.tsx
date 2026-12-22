@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import './fonts.css';
 import './globals.css';
 import { Toaster } from '@/components/ui/Toaster';
 
@@ -25,6 +26,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // The theme script sets data-theme before hydration, so the html attribute is allowed to differ.
     <html lang="en" suppressHydrationWarning>
       <head>
+        {['source-sans-3-latin', 'source-serif-4-latin'].map((file) => (
+          <link key={file} rel="preload" as="font" type="font/woff2" href={`/fonts/v1/${file}.woff2`} crossOrigin="anonymous" />
+        ))}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>

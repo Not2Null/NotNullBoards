@@ -41,9 +41,9 @@
   --label-grey-fg: #4b4a46;    --label-grey-bg: #e2dfd8;
 
   /* Type. The Arabic faces come before the system fallbacks, which have Arabic letters of their own.
-     Faces and their files are declared in fonts.css. */
-  --font-ui: "Source Sans 3", "Noto Sans Arabic", "Source Sans 3 Fallback", system-ui, sans-serif;
-  --font-display: "Source Serif 4", "Noto Naskh Arabic", "Source Serif 4 Fallback", Georgia, serif;
+     Faces, files and licences: fonts.css. */
+  --font-ui: "Tickln Sans", "Noto Sans Arabic", "Noto Sans Arabic Fallback", "Tickln Sans Fallback", system-ui, sans-serif;
+  --font-display: "Tickln Serif", "Noto Naskh Arabic", "Noto Naskh Arabic Fallback", "Tickln Serif Fallback", Georgia, serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", "Noto Sans Arabic", monospace;
 
   /* Type scale: size / line height. Arabic gets 4px more on every line (--lh-bump). */
