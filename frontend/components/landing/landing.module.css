@@ -1,6 +1,6 @@
-/* One centred column for everything below the top line. */
+/* One measure for everything below the top line, set wide: the board is the picture and needs the room. */
 .page {
-  --side: max(var(--s-4), calc((100vw - 1120px) / 2));
+  --side: max(var(--s-6), calc((100vw - 1200px) / 2));
   min-height: 100dvh;
 }
 .top {
@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
-  min-height: var(--topbar-h);
+  min-height: 56px;
   padding: 0 var(--side);
   border-bottom: var(--hairline);
 }
@@ -16,75 +16,221 @@
   font-family: var(--font-display);
   font-size: var(--fs-lg);
   font-weight: 600;
-  text-decoration: none;
 }
+.nav {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 var(--s-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+/* A large line on one side, what it is and what to do on the other, both sitting on the same rule. */
 .hero {
   display: grid;
-  gap: var(--s-4);
-  padding: clamp(var(--s-10), 9vh, 88px) var(--side) var(--s-10);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--s-8) var(--s-12);
+  align-items: end;
+  padding: clamp(var(--s-8), 7vh, 80px) var(--side) var(--s-8);
 }
 .headline {
   font-family: var(--font-display);
-  font-size: var(--fs-hero);
-  line-height: var(--lh-hero);
-  max-width: 20ch;
+  font-size: clamp(var(--fs-hero), 5.2vw, 72px);
+  line-height: 1.07;
   font-weight: 600;
   margin: 0;
   letter-spacing: -0.02em;
   text-wrap: balance;
+}
+.headline:lang(ar) {
+  line-height: 1.35;
+}
+.pitch {
+  display: grid;
+  gap: var(--s-4);
+  padding-inline-start: var(--s-6);
+  border-inline-start: 1px solid var(--line-strong);
 }
 .lede {
   font-size: var(--fs-md);
   line-height: var(--lh-md);
   color: var(--ink-2);
   margin: 0;
-  max-width: 62ch;
+  max-width: 48ch;
 }
 .actions {
   display: flex;
-  gap: var(--s-2);
+  gap: var(--s-3);
   flex-wrap: wrap;
   align-items: center;
 }
+.main,
+.second {
+  min-height: 44px;
+  padding-inline: var(--s-5);
+  font-size: var(--fs-md);
+}
 .note {
   font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
   color: var(--ink-3);
+  max-width: 48ch;
 }
+
 .sample {
   padding: 0 var(--side) var(--s-10);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-2);
 }
-.sampleCap {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s-3);
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
-  flex-wrap: wrap;
+.story {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+  min-height: var(--lh-sm);
+}
+.who {
+  font-weight: 600;
+  color: var(--ink);
 }
 .frame {
-  border: var(--hairline);
-  border-radius: var(--r-2);
-  background: var(--paper);
-  overflow: hidden;
+  border-top: 2px solid var(--ink);
+  border-bottom: var(--hairline);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
-.facts {
+.spread {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--s-6) var(--s-8);
-  padding: var(--s-6) var(--side) var(--s-12);
-  font-size: var(--fs-base);
-  line-height: 1.5;
-  color: var(--ink-2);
+  min-width: max-content;
 }
-.fact {
-  max-width: 40ch;
-  margin: 0;
+.spread > .columns {
+  padding: var(--s-4) 0;
+  overflow: visible;
 }
-.fact strong {
-  display: block;
-  color: var(--ink);
+.columns > .column {
+  flex: 1 0 248px;
+  width: 248px;
+}
+
+.steps {
+  padding: var(--s-6) var(--side) var(--s-8);
+}
+.stepsTitle {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-xl);
   font-weight: 600;
-  margin-bottom: 2px;
+  margin: 0 0 var(--s-5);
+}
+.steps ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line-strong);
+}
+.steps li {
+  padding-block: var(--s-4);
+  padding-inline: 0 var(--s-5);
+}
+.steps li + li {
+  padding-inline-start: var(--s-5);
+  border-inline-start: var(--hairline);
+}
+.stepNumber {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-xl);
+  color: var(--accent);
+}
+.steps h3 {
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: 600;
+  margin: var(--s-2) 0 var(--s-1);
+}
+.steps p {
+  color: var(--ink-2);
+  max-width: 36ch;
+}
+
+.facts {
+  padding: 0 var(--side) var(--s-12);
+}
+.facts dl {
+  margin: 0;
+  border-top: 1px solid var(--line-strong);
+}
+.facts dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: var(--s-2) var(--s-6);
+  padding: var(--s-4) 0;
+  border-bottom: var(--hairline);
+}
+.facts dt {
+  font-weight: 600;
+}
+.facts dd {
+  margin: 0;
+  color: var(--ink-2);
+  max-width: 68ch;
+}
+
+@media (max-width: 899px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .headline {
+    font-size: var(--fs-hero);
+    max-width: 16ch;
+  }
+  .pitch {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+  .steps ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .steps li,
+  .steps li + li {
+    padding: var(--s-4) 0;
+    border-inline-start: 0;
+  }
+  .steps li + li {
+    border-top: var(--hairline);
+  }
+  .facts dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 719px) {
+  .page {
+    --side: var(--s-4);
+  }
+  .hero {
+    gap: var(--s-4);
+    padding-top: var(--s-6);
+    padding-bottom: var(--s-6);
+  }
+  .headline {
+    font-size: var(--fs-hero);
+    line-height: var(--lh-hero);
+  }
+  .headline:lang(ar) {
+    line-height: 1.4;
+  }
+  .actions > * {
+    flex: 1 1 auto;
+  }
 }
