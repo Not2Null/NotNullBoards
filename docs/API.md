@@ -9,6 +9,7 @@ The endpoint table and the types are in [PLAN.md](PLAN.md#http-contract). This p
   Locally that is `localhost` or `127.0.0.1` on any port, in production the addresses in `APP_ORIGIN`.
 - `X-Mutation-Id: <uuid>` makes a change safe to repeat. The same person, id and request get the first answer again and nothing runs twice.
   Ids are kept for two days. A change that failed is not remembered, so it can be tried again with the same id.
+  When no answer comes, the change may still have been made. Repeat a request that creates something with the same id, or it may be there twice.
   Not used by `/auth/*` and `/demo`.
 - Success is `200` with a body or `204` without one.
 
@@ -45,7 +46,9 @@ curl -b jar.txt http://localhost:4000/api/me
 | Manage admins and owners, delete the workspace | | | | yes |
 
 A workspace always keeps at least one owner. An invitation link works for seven days and for several people.
-Removing somebody withdraws all open links of the workspace; changing a role withdraws that person's links.
+Admins and owners can list the open links and withdraw them. The list doesn't contain the links themselves; those are shown only once, when they are made.
+Removing somebody withdraws all open links of the workspace. Giving somebody a lower role withdraws the links they made and every open link,
+whoever made it, that grants more than the new role. Otherwise they could leave and join again with the old one.
 
 ## Details
 
@@ -58,6 +61,7 @@ Removing somebody withdraws all open links of the workspace; changing a role wit
 - **Lists.** `afterId: null` puts a list first. Tasks of an archived list are hidden with it. Restoring the list sends a `list` event and one `task` event per task.
 - **Catching up.** `GET /boards/:id?since=seq` answers `{seq,events}`. When more than 500 events are missing, or they are older than seven days,
   it answers with the whole board instead: check for `events`.
+- **Deleted comments.** The text is removed from the stored event too, so `?since=` returns such a `comment` event with an empty `body`, followed by `comment-removed`.
 - **Comments.** `comment` and `comment-removed` events don't come with a `task` event. They carry the task's new `commentCount`.
 - **Events** name their board in `boardId`.
 - **Limits.** Names 80 characters, label names 40, task title 255, description 10,000, comment 5,000, checklist 100 items of 300, password 8 to 72.

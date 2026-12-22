@@ -8,9 +8,9 @@ A shared task board for small teams. Everybody sees a change the moment it is ma
 
 - **Boards.** Workspaces with several boards, lists and tasks. Tasks have people, labels, a priority, a due date, a checklist, comments and a history.
 - **Live.** Changes, comments and who is looking at the board reach every open screen. After a lost connection the board catches up with exactly what it missed.
-- **Two people, one task.** Edits of different fields both stay. If two people change the same field, the second one sees what changed and decides.
-- **Roles.** Owner, admin, member and viewer, checked on the server for every request. People join with a link that works for seven days.
-- **Moving tasks.** By mouse, by touch or with the keyboard alone. Moves to another list and archiving can be undone.
+- **Two people, one task.** Edits of different fields both stay. If two people change the same field, the second one sees both versions and decides.
+- **Roles.** Owner, admin, member and viewer, checked on the server for every request. People join with a link that works for seven days; open links are listed in the workspace settings and can be withdrawn there.
+- **Moving tasks.** By mouse, by touch (hold a task to pick it up) or with the keyboard alone. Moves to another list and archiving can be undone.
 - **Find.** Search, filters and a sortable list view. Filters are part of the address, so a filtered view can be shared.
 - **Light and dark**, and a phone layout that shows one list at a time.
 - **Demo.** One button opens a private sample workspace with made-up people. It is deleted after 24 hours.
@@ -51,9 +51,10 @@ More in [Architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [Design](docs/
 
 ## Limits
 
+- On a public host where the web server reaches the API through the API's public address, all visitors may share one rate limit. [Architecture](docs/ARCHITECTURE.md#visitor-addresses) says when and what to do.
 - The API is made for one process. More than one needs a Socket.IO adapter and shared rate limits.
 - It sends no email, so addresses aren't verified and a forgotten password can't be reset.
-- Changes made while offline are refused with a message; they are not kept for later.
+- Changes made while offline are not sent later. A title or description that couldn't be saved stays in the task until it is saved or discarded, but not after reloading the page or signing out.
 - The interface is in English and has not been tested with right-to-left languages.
 - Tested in Chrome on a computer and at phone size, not on real phones, in Safari or in Firefox.
 

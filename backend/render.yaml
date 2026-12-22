@@ -14,5 +14,7 @@ services:
         sync: false
       - key: APP_ORIGIN
         sync: false
+      # 1 can't be faked, but everybody who comes through the web server shares one rate limit.
+      # Before changing it, read "Visitor addresses" in docs/ARCHITECTURE.md.
       - key: TRUST_PROXY
         value: 1

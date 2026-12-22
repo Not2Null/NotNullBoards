@@ -66,7 +66,9 @@ Base `/api`. JSON in and out. Errors: `{ "error": { "code": "TASK_STALE", "messa
 | GET `/workspaces/:id` | | `{workspace,members:[Member],formerMembers:[{userId,name,color}],boards:[BoardSummary],labels:[Label]}` |
 | PATCH / DELETE `/workspaces/:id` | `{name}` | `{workspace}` / `204` |
 | PATCH / DELETE `/workspaces/:id/members/:userId` | `{role}` | `{member}` / `204` |
-| POST `/workspaces/:id/invites` | `{role}` | `{invite:{token,role,expiresAt}}` |
+| GET `/workspaces/:id/invites` | | `{invites:[{id,role,createdBy,expiresAt}]}` (open links, admins and owners) |
+| POST `/workspaces/:id/invites` | `{role}` | `{invite:{id,token,role,createdBy,expiresAt}}` |
+| DELETE `/workspaces/:id/invites/:inviteId` | | `204` |
 | GET (no session needed) / POST `/invites/:token` | | `{workspaceName,role}` / `{workspaceId}` |
 | POST / PATCH / DELETE `/workspaces/:id/labels[/:labelId]` | `{name,color}` | `{label}` / `204` |
 | POST `/workspaces/:id/boards` | `{name}` | `{board}` |
