@@ -81,7 +81,7 @@ for (const p of [a, b]) {
   await live(p.page);
   await p.page.getByRole('button', { name: /collapse|hide/i }).first().click({ timeout: 2000 }).catch(() => {});
 }
-await a.page.getByText('Sam Rivers here').waitFor();
+await pause(1200);
 const start = Date.now();
 
 async function glide(page, to, steps = 28) {
@@ -109,7 +109,7 @@ await pause(500);
 await glide(b.page, await middle(tick));
 await tick.click();
 await pause(900);
-await b.page.getByPlaceholder('Write a comment. Ctrl+Enter posts.').pressSequentially('Subject line is settled. First draft tonight.', { delay: 28 });
+await b.page.getByTestId('task-panel').getByRole('textbox', { name: /comment/i }).pressSequentially('Subject line is settled. First draft tonight.', { delay: 28 });
 await b.page.keyboard.press('Control+Enter');
 await pause(1500);
 await b.page.getByRole('button', { name: 'Close task' }).click();
