@@ -4,5 +4,15 @@ services:
     env: node
     plan: free
     region: oregon
-    buildCommand: 'yarn install'
-    startCommand: 'yarn run dev'
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_ORIGIN
+        sync: false
+      - key: TRUST_PROXY
+        value: 1

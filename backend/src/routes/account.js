@@ -1,0 +1,105 @@
+import bcrypt from "bcryptjs";
+import { Router } from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { createDemo } from "../demo.js";
+import { ApiError, invalid } from "../errors.js";
+import { clearCookie, requireSession, startSession, toUser } from "../session.js";
+import { anyPassword, COLORS, email, hexColor, newPassword, parse, text } from "../validate.js";
+
+const MINUTE = 60_000;
+
+export function accountRoutes({ db, live, config, command }) {
+  const router = Router();
+  const limit = (max, windowMs, options = {}) => rateLimit({
+    windowMs, limit: max, standardHeaders: "draft-7", legacyHeaders: false, validate: { xForwardedForHeader: false },
+    handler: (req, res, next) => next(new ApiError(429, "TOO_MANY_TRIES", "Too many tries. Wait a few minutes and try again.")),
+    ...options,
+  });
+  const { limits } = config;
+  // Counted per address and account, so that nobody can lock another person out.
+  const perAccount = limit(limits.login, 15 * MINUTE, {
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip)} ${String(req.body?.email).trim().toLowerCase().slice(0, 254)}`,
+  });
+  const perPerson = limit(limits.login, 15 * MINUTE, { skipSuccessfulRequests: true, keyGenerator: (req) => req.session.user.id });
+  const noOne = bcrypt.hashSync("nobody has this password", config.bcryptCost);
+
+  router.post("/auth/register", limit(limits.register, 60 * MINUTE), async (req, res) => {
+    const input = parse(req.body, { name: text("Name", 80), email, password: newPassword });
+    const hash = await bcrypt.hash(input.password, config.bcryptCost);
+    const user = await db.tx(async (q) => {
+      const { rows } = await q(
+        `INSERT INTO tickln.users (name, email, password_hash, color) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (email) DO NOTHING RETURNING *`,
+        [input.name, input.email, hash, COLORS[Math.floor(Math.random() * COLORS.length)]]);
+      if (!rows[0]) throw new ApiError(409, "EMAIL_TAKEN", "This email already has an account. Sign in instead.", {
+        fields: { email: "This email already has an account." } });
+      await startSession(q, config, req, res, rows[0].id);
+      return rows[0];
+    });
+    if (req.session) live.endSessions([req.session.hash]);
+    res.json({ user: toUser(user) });
+  });
+
+  router.post("/auth/login", limit(limits.address, 15 * MINUTE), perAccount, async (req, res) => {
+    const input = parse(req.body, { email: (v) => text("Email", 254)(v).toLowerCase(), password: anyPassword });
+    const user = (await db.query("SELECT * FROM tickln.users WHERE email = $1", [input.email])).rows[0];
+    // Compare even without an account, so that the time taken doesn't tell which emails exist.
+    const ok = await bcrypt.compare(input.password, user?.password_hash ?? noOne);
+    if (!ok || !user?.password_hash) throw new ApiError(401, "BAD_CREDENTIALS", "The email or password isn't right.");
+    await db.tx((q) => startSession(q, config, req, res, user.id));
+    if (req.session) live.endSessions([req.session.hash]);
+    res.json({ user: toUser(user) });
+  });
+
+  router.post("/auth/logout", async (req, res) => {
+    if (req.session) {
+      await db.query("DELETE FROM tickln.sessions WHERE token_hash = $1", [req.session.hash]);
+      live.endSessions([req.session.hash]);
+    }
+    clearCookie(config, res);
+    res.status(204).end();
+  });
+
+  router.post("/demo", limit(limits.demo, 60 * MINUTE), async (req, res) => {
+    const demo = await db.tx(async (q) => {
+      const made = await createDemo(q, config);
+      await startSession(q, config, req, res, made.user.id, config.demoMs);
+      return made;
+    });
+    if (req.session) live.endSessions([req.session.hash]);
+    res.json({ user: toUser(demo.user), workspaceId: demo.workspaceId, boardId: demo.boardId });
+  });
+
+  router.get("/me", requireSession, async (req, res) => {
+    const { rows } = await db.query(
+      `SELECT w.id, w.name, m.role FROM tickln.members m JOIN tickln.workspaces w ON w.id = m.workspace_id
+       WHERE m.user_id = $1 AND (w.expires_at IS NULL OR w.expires_at > now()) ORDER BY m.joined_at, w.id`, [req.session.user.id]);
+    res.json({ user: toUser(req.session.user), workspaces: rows });
+  });
+
+  const myself = async () => {}; // changes to one's own account need the session and nothing else
+
+  router.patch("/me", requireSession, command(myself, async (w) => {
+    const input = parse(w.body, {}, { name: text("Name", 80), color: hexColor });
+    const user = (await w.q(
+      "UPDATE tickln.users SET name = coalesce($2, name), color = coalesce($3, color) WHERE id = $1 RETURNING *",
+      [w.user.id, input.name ?? null, input.color ?? null])).rows[0];
+    const { rows } = await w.q("SELECT workspace_id FROM tickln.members WHERE user_id = $1", [w.user.id]);
+    w.after.push((l) => rows.forEach((r) => l.workspaceChanged(r.workspace_id)));
+    return { user: toUser(user) };
+  }));
+
+  router.post("/me/password", requireSession, perPerson, command(myself, async (w) => {
+    if (w.user.demo) throw new ApiError(403, "DEMO_ACCOUNT", "Sample accounts have no password.");
+    const input = parse(w.body, { current: anyPassword, next: newPassword });
+    const { password_hash: old } = (await w.q("SELECT password_hash FROM tickln.users WHERE id = $1 FOR UPDATE", [w.user.id])).rows[0];
+    if (!old || !(await bcrypt.compare(input.current, old))) throw invalid({ current: "This isn't your current password." });
+    await w.q("UPDATE tickln.users SET password_hash = $2 WHERE id = $1", [w.user.id, await bcrypt.hash(input.next, config.bcryptCost)]);
+    const { rows } = await w.q("DELETE FROM tickln.sessions WHERE user_id = $1 AND token_hash <> $2 RETURNING token_hash", [
+      w.user.id, w.req.session.hash]);
+    w.after.push((l) => l.endSessions(rows.map((r) => r.token_hash)));
+  }, { secret: true }));
+
+  return router;
+}
