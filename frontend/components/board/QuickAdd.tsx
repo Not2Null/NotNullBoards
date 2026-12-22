@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { boardStore } from '@/lib/board-store';
 import { itemsFromText } from '@/lib/task-checklist';
 import { Button } from '@/components/ui/Button';
@@ -116,6 +116,8 @@ function PasteDialog({ listId, listName, titles, cut, announce, onOne, onClose }
   const [left, setLeft] = useState(titles);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The answer most people want, not the one that comes first.
+  const addButton = useRef<HTMLButtonElement>(null);
 
   async function addAll() {
     setBusy(true);
@@ -135,7 +137,7 @@ function PasteDialog({ listId, listName, titles, cut, announce, onOne, onClose }
   }
 
   return (
-    <Dialog open onClose={onClose} title={t('list.pasteTitle', { count: left.length })}>
+    <Dialog open onClose={onClose} title={t('list.pasteTitle', { count: left.length })} initialFocus={addButton}>
       <div className={boardStyles.form}>
         <p className={boardStyles.hint}>{t('list.pasteBody', { name: listName })}</p>
         <ul className={styles.pasted}>
@@ -155,7 +157,7 @@ function PasteDialog({ listId, listName, titles, cut, announce, onOne, onClose }
           <Button onClick={onOne} disabled={busy}>
             {t('list.pasteOne')}
           </Button>
-          <Button variant="primary" busy={busy} onClick={() => void addAll()} data-autofocus>
+          <Button ref={addButton} variant="primary" busy={busy} onClick={() => void addAll()}>
             {t('list.pasteAdd', { count: left.length })}
           </Button>
         </div>

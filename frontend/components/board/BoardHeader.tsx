@@ -245,7 +245,7 @@ export function BoardHeader(props: Props) {
             </>
           )}
           <span className={styles.spacer} />
-          {canEdit && view !== 'archive' ? (
+          {canEdit && lists.length > 0 && view !== 'archive' ? (
             <Button variant="primary" onClick={onNewTask}>
               <IconPlus size={14} /> {t('board.addTask')}
             </Button>

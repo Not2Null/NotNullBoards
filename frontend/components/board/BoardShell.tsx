@@ -274,7 +274,7 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
           />
         )}
       </div>
-      {phone && ready && canEdit && view !== 'archive' ? (
+      {phone && ready && canEdit && ordered.length > 0 && view !== 'archive' ? (
         <div className={styles.addBar}>
           <Button variant="primary" onClick={newTask}>
             <IconPlus size={14} /> {t('board.addTask')}

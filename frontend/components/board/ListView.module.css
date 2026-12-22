@@ -164,6 +164,14 @@
   color: var(--ink);
 }
 
+/* A task's title is the way into it: tall enough for a finger in the table, the rows and the archive. */
+@media (pointer: coarse) {
+  .link {
+    display: block;
+    padding-block: calc((var(--target) - var(--lh-base)) / 2);
+  }
+}
+
 /* The archive: the same rows, with the way back at the end of each. */
 .section + .section {
   margin-block-start: var(--s-6);

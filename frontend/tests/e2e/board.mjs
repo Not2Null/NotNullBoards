@@ -150,7 +150,9 @@ try {
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
   });
   const paste = page.getByRole('dialog', { name: 'Add 3 tasks?' });
-  await paste.getByRole('button', { name: 'Add 3 tasks' }).click();
+  const add3 = paste.getByRole('button', { name: 'Add 3 tasks' });
+  await add3.and(page.locator(':focus')).waitFor({ timeout: 3000 });
+  await add3.press('Enter');
   await paste.waitFor({ state: 'hidden' });
   const pasted = await until(() => order(page, a.board, a.doing), 'First line,Two,Three,Four');
   check(results, 'several pasted lines become tasks, in order', pasted === 'First line,Two,Three,Four', pasted);
