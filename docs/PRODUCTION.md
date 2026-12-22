@@ -53,7 +53,7 @@ The details are in [EXPERIENCE.md](EXPERIENCE.md).
 | Old database | [Guide](OLD-DATABASE.md) done, its steps tried with made-up data. Not tried with a copy of the real one, which only the owners can make | The comparison in the guide ran on 100,000 made-up tickets; `backup.test.js`: migrations have no time limit |
 | Images and automatic checks | Written, **not run yet**: Docker isn't on this computer, and the workflow runs only once it is on GitHub. Here the steps of both images were done by hand (only the files they get, production packages, the standalone web server), started on PostgreSQL, and three browser tests passed against them | `.github/workflows/checks.yml`: types, lint, unit tests, audit, the API on PGlite and PostgreSQL 16 and 19 with the backup round trip, the browser suite in three parts, and both images started together with two API processes, browser tests, backup, restore and an orderly stop |
 | Load | Done ([numbers](#load)) | `npm run test:load --prefix backend` measures it again |
-| Dragging with 300 tasks | Several times faster ([numbers](#dragging-with-300-tasks)); under 20 ms a frame with the mouse and with a finger only while the computer has time | `long-lists.mjs`: far down a list of 80 with the keyboard, into the middle of another, with the mouse at the edge, focus and announcements, and that slips out of view aren't touched. `drag.mjs`, `touch.mjs`, `arabic.mjs` as before |
+| Dragging with 300 tasks | Several times faster ([numbers](#dragging-with-300-tasks)). The goal of 20 ms a frame was reached in one round only, so it isn't reliably met | `long-lists.mjs`: far down a list of 80 with the keyboard, into the middle of another, with the mouse at the edge, focus and announcements, and that slips out of view aren't touched. `drag.mjs`, `touch.mjs`, `arabic.mjs` as before |
 | Guide for running it | Done: [RUNNING.md](RUNNING.md). Its Docker steps are the ones in the workflow, so they are as unproven as that | |
 | Invitation links | Done | `secrets.test.js` reads every table and finds no link and no session, also not in the remembered answers; links from before keep working |
 
@@ -93,17 +93,22 @@ Four lists of 75, Chrome with its CPU slowed four times, a drag through three li
 | Mouse, computer more than 80% busy | 225 to 263 ms | 31 ms |
 | Mouse in Arabic, the same | 256 to 325 ms | 31 to 50 ms |
 | Finger on a phone, the same | 200 to 206 ms | 25 to 31 ms |
-| Mouse, finger, in a calmer moment | 131, 131 ms | 19, 19 ms |
+| Mouse, two rounds with less other work (how much wasn't noted) | 131, 500 ms | 19, 38 ms |
+| Mouse in Arabic, the same rounds | 219, 569 ms | 25, 25 ms |
+| Finger, the same rounds | 131, 231 ms | 19, 25 ms |
 
-The earlier 44 to 62 ms came from another way of measuring on a computer that had nothing else to do, so they don't compare with these.
+The best round of the old version was 81 ms with the mouse and 113 ms with a finger. The computer was never free for a measurement without other work.
+The earlier 44 to 62 ms were measured in another way, so they don't compare with these.
 
 Two causes. dnd-kit tells every part inside it about every change under the pointer, so all 300 slips were drawn again; now it sits beside the lists, and only slips near the view are connected to it.
-And the browser prepared every icon and every cut text again for each frame, also those far out of view; now far slips draw only their title, and each list is a layer of its own while something is held.
+And the browser prepared every icon and every cut text again for each frame, also those far out of view; while something is held, far slips now draw only their title, and each list is a layer of its own.
 What is left is mostly the browser's own drawing.
 
 ## Not proven
 
 - The Docker images and the workflow on GitHub have never run. The round trip of a backup through the commands happens there for the first time.
+- PostgreSQL 16 and 18. The suite ran on 19 here; 16 and 18 are tried for the first time on GitHub.
+- A backup over an encrypted connection (`sslmode=verify-full`).
 - No message went through a real mail provider.
 - The old data was never copied from the real database, only from made-up rows.
 - Chrome only, on a computer and at phone size. Not on a phone, not in Safari or Firefox.

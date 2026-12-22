@@ -3,8 +3,8 @@
   position: relative;
   min-width: 0;
 }
-/* Far from the view only the title is drawn, for the browser's own search: each icon and each cut text costs time in every frame of a drag. */
-.slot[data-far='true'] :is(.labels, .meta, .move) {
+/* While something is held, slips far from the view draw only their title: each icon and each cut text costs time in every frame. */
+[data-held='true'] .slot[data-far='true'] :is(.labels, .meta, .move) {
   visibility: hidden;
 }
 /* Where a task from another list would land. */

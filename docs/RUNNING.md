@@ -12,7 +12,7 @@ People only ever reach the web app; it passes `/api` and `/socket.io` on to the 
 | In front | HTTPS, WebSocket connections that stay open for hours, and an `X-Forwarded-For` header that it writes itself |
 | Web app | Node 22.9 or newer, about 200 MB of memory. Must reach the API; the address is set **when it is built** (`TICKLN_API_ORIGIN`) |
 | API | Node 22.9 or newer, about 300 MB (hashing passwords takes up to 128 MB for a moment). Nothing on its disk matters |
-| PostgreSQL | Tested with 19 here; 16 and 18 run in the checks on GitHub. Up to 11 connections for each API process. One of them stays open for good and can't go through a transaction pooler |
+| PostgreSQL | 16 or newer. Tested with 19; the checks on GitHub use 16, 18 and 19. Up to 11 connections for each API process. One of them stays open for good and can't go through a transaction pooler |
 | Mail | SMTP, or an account at Resend for hosts that close the SMTP ports. Your domain needs the SPF and DKIM entries that the provider names, or messages land in spam |
 
 A free plan is fine to look at it, not for work: free services sleep, which ends every connection, and a free Render database is deleted after 30 days plus 14.

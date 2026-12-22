@@ -16,12 +16,13 @@ const OWN = "n.nspname NOT LIKE 'pg\\_%' AND n.nspname <> 'information_schema'";
 
 /** What libpq reads from the environment. An argument with the password could be seen by everybody on the computer. */
 export function libpqEnv(url) {
+  // Node checks a certificate against the well-known authorities. pg_dump only does that when it is told to, and looks for a file otherwise.
   const { hostname, port, username, password, pathname, searchParams } = new URL(url);
   const param = (name) => searchParams.get(name) || undefined;
   const all = {
     PGHOST: hostname.replace(/^\[|\]$/g, "") || param("host"), PGPORT: port || param("port"),
     PGUSER: decodeURIComponent(username), PGPASSWORD: decodeURIComponent(password), PGDATABASE: decodeURIComponent(pathname.slice(1)),
-    PGSSLMODE: param("sslmode") === "no-verify" ? "require" : param("sslmode"), PGSSLROOTCERT: param("sslrootcert"), PGCHANNELBINDING: param("channel_binding"),
+    PGSSLMODE: param("sslmode") === "no-verify" ? "require" : param("sslmode"), PGSSLROOTCERT: param("sslrootcert") ?? (param("sslmode") === "verify-full" ? "system" : undefined), PGCHANNELBINDING: param("channel_binding"),
   };
   return Object.fromEntries(Object.entries(all).filter(([, value]) => value));
 }

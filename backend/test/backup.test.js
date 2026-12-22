@@ -26,6 +26,8 @@ test("the address of the database reaches pg_dump without its password being an 
   assert.deepEqual(libpqEnv("postgres://us%40er:p%2Fw@db.example:6543/tick%20ln?sslmode=no-verify&channel_binding=require"),
     { PGHOST: "db.example", PGPORT: "6543", PGUSER: "us@er", PGPASSWORD: "p/w", PGDATABASE: "tick ln", PGSSLMODE: "require", PGCHANNELBINDING: "require" });
   assert.deepEqual(libpqEnv("postgres://me@[::1]/x"), { PGHOST: "::1", PGUSER: "me", PGDATABASE: "x" });
+  assert.equal(libpqEnv("postgres://me@db.example/x?sslmode=verify-full").PGSSLROOTCERT, "system");
+  assert.equal(libpqEnv("postgres://me@db.example/x?sslmode=verify-full&sslrootcert=/ca.pem").PGSSLROOTCERT, "/ca.pem");
 });
 
 test("the command says what is missing", async (t) => {
