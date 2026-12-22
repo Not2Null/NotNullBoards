@@ -18,6 +18,8 @@
   margin-inline-start: auto;
 }
 .text {
+  /* As tall as the field with its two rows, so that what is below doesn't move when writing ends. */
+  min-height: calc(2 * var(--lh-input) + 2 * var(--s-2) + 2px);
   padding: var(--s-2) var(--s-3);
   border: 1px solid transparent;
   border-radius: var(--r-1);

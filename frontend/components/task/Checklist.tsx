@@ -172,23 +172,20 @@ function Item({ item, readOnly, onToggle, onText, onRemove }: ItemProps) {
 
   return (
     <li ref={setNodeRef} className={styles.item} style={style} data-dragging={isDragging || undefined}>
-      {!readOnly ? (
-        <button ref={setActivatorNodeRef} type="button" className={styles.grip} {...attributes} {...listeners} aria-label={t('task.moveItem', { text: item.text })}>
-          <IconGrip size={14} />
-        </button>
-      ) : null}
       <label className={styles.tick}>
         <input type="checkbox" checked={item.done} disabled={readOnly} aria-label={t(item.done ? 'task.itemDone' : 'task.itemNotDone', { text: item.text })} onChange={onToggle} />
       </label>
       {editing !== null ? (
-        <input
+        <textarea
           className={styles.edit}
           aria-label={t('task.itemText')}
           dir="auto"
+          rows={1}
           value={editing}
           maxLength={ITEM_MAX}
           autoFocus
-          onChange={(e) => setEditing(e.target.value)}
+          onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
+          onChange={(e) => setEditing(e.target.value.replace(/[\r\n]+/g, ' '))}
           onBlur={() => finish(true, false)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === 'Escape') {
@@ -199,14 +196,19 @@ function Item({ item, readOnly, onToggle, onText, onRemove }: ItemProps) {
           }}
         />
       ) : readOnly ? (
-        <span className={`${styles.text} ${item.done ? styles.done : ''}`} dir="auto">
-          {item.text}
+        <span className={`${styles.text} ${item.done ? styles.done : ''}`}>
+          <span dir="auto">{item.text}</span>
         </span>
       ) : (
-        <button ref={textButton} type="button" className={`${styles.text} ${item.done ? styles.done : ''}`} dir="auto" title={t('task.editItem', { text: item.text })} onClick={() => setEditing(item.text)}>
-          {item.text}
+        <button ref={textButton} type="button" className={`${styles.text} ${item.done ? styles.done : ''}`} title={t('task.editItem', { text: item.text })} onClick={() => setEditing(item.text)}>
+          <span dir="auto">{item.text}</span>
         </button>
       )}
+      {!readOnly ? (
+        <button ref={setActivatorNodeRef} type="button" className={styles.grip} {...attributes} {...listeners} aria-label={t('task.moveItem', { text: item.text })}>
+          <IconGrip size={14} />
+        </button>
+      ) : null}
       {!readOnly ? (
         <button type="button" className={styles.remove} aria-label={t('task.removeItem', { text: item.text })} onClick={onRemove}>
           <IconClose size={12} />

@@ -23,8 +23,8 @@ type Props = {
 
 /** On touch a text field is not focused by itself: the keyboard would cover the choices. */
 function first(box: HTMLElement | null, touch: boolean) {
-  const wanted = box?.querySelector<HTMLElement>(touch ? '[data-first-touch], [data-first]' : '[data-first]');
-  wanted?.focus({ preventScroll: true });
+  const wanted = (touch && box?.querySelector<HTMLElement>('[data-first-touch]')) || box?.querySelector<HTMLElement>('[data-first]');
+  if (wanted) wanted.focus({ preventScroll: true });
 }
 
 export function Flyout(props: Props) {

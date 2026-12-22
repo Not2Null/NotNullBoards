@@ -77,7 +77,9 @@ export function TitleField({ task, readOnly, save }: { task: Task; readOnly: boo
           )}
         </h2>
       )}
-      <FieldState status={save.status.title} />
+      <div className={styles.state}>
+        <FieldState status={save.status.title} />
+      </div>
       {save.unsaved('title') && !save.inConflict('title') && (failed || !focused) ? (
         <Unsaved message={readOnly ? t('task.unsavedReadOnly') : failed ?? t('task.unsaved')} failed={!!failed} onSave={readOnly ? undefined : commit} onDiscard={() => save.discard('title')} />
       ) : null}

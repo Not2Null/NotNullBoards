@@ -1,12 +1,27 @@
 .wrap {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-1);
 }
+/* "Saving" and "Saved" sit above the title and push nothing down. A failure takes a line of its own. */
+.state {
+  position: absolute;
+  bottom: calc(100% - var(--s-1));
+  inset-inline-end: 0;
+}
+.state:has([data-state='failed']) {
+  position: static;
+}
 .heading {
   margin: 0;
+  margin-inline: calc(-1 * var(--s-2) - 1px);
   font: inherit;
   min-width: 0;
+}
+/* The panel puts the focus here when it opens. It is not a control. */
+.heading:focus {
+  outline: none;
 }
 .title,
 .input,
@@ -33,6 +48,8 @@
 }
 /* The same box as the heading, so that nothing moves when it becomes a field. */
 .input {
+  width: calc(100% + 2 * var(--s-2) + 2px);
+  margin-inline: calc(-1 * var(--s-2) - 1px);
   border-color: var(--line-strong);
   background: var(--surface);
   resize: none;

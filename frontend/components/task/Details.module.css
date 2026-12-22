@@ -10,7 +10,6 @@
   grid-template-columns: 96px minmax(0, 1fr);
   align-items: start;
   gap: var(--s-2);
-  padding-inline: var(--s-2);
 }
 .name {
   display: flex;
@@ -52,7 +51,6 @@
   background: var(--hover);
 }
 .select {
-  border-color: var(--line);
   cursor: pointer;
   color: var(--ink);
 }
@@ -86,7 +84,7 @@
 .due {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--s-1);
   font-variant-numeric: tabular-nums;
 }
 .now {
@@ -141,10 +139,4 @@
   background: var(--hover);
   color: var(--ink);
 }
-@media (max-width: 420px) {
-  .row,
-  .add {
-    grid-template-columns: 76px minmax(0, 1fr);
-    padding-inline: 0;
-  }
-}
+
