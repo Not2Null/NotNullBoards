@@ -111,9 +111,11 @@ Playwright’s own builds. `TICKLN_BROWSER=firefox` or `webkit` chooses the engi
 Playwright whose builds are on the computer, when those of `playwright-core` aren’t. A check an engine can’t make is printed with
 the reason: dragging with a finger (only Chrome can move one in a test), and in this WebKit the date field and forced colours.
 On a busy computer `long-lists.mjs` in WebKit sometimes counts 37 to 39 of its 40 quick steps with the keyboard: a press is lost,
-and the place announced is still the real one.
+and the place announced is still the real one. Two more failures in WebKit were seen once each and not reproduced, so their cause
+isn’t known: in `arabic.mjs` the field for a new task ended up empty with no task made, and in `task-modes.mjs` the task on the
+board could not be clicked within ten seconds.
 
-The same test found a fault that isn't WebKit’s: with three copies of it running side by side the board sometimes gave up during
+`long-lists.mjs` also found a fault that isn't WebKit’s: with three copies of it running side by side the board sometimes gave up during
 a drag with the keyboard (React error 185, too many updates in a row). Fixed in `components/board/dragging.tsx`; three copies side
 by side is how to look for it again.
 
