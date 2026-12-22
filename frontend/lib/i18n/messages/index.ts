@@ -4,15 +4,16 @@ import * as auth from './auth.ts';
 import * as board from './board.ts';
 import * as common from './common.ts';
 import * as errors from './errors.ts';
+import * as invite from './invite.ts';
 import * as landing from './landing.ts';
 import * as shell from './shell.ts';
 import * as task from './task.ts';
 import * as workspace from './workspace.ts';
 
-export const areas = { auth, board, common, errors, landing, shell, task, workspace };
+export const areas = { auth, board, common, errors, invite, landing, shell, task, workspace };
 
-const en = { ...auth.en, ...board.en, ...common.en, ...errors.en, ...landing.en, ...shell.en, ...task.en, ...workspace.en };
-const ar: Record<keyof typeof en, unknown> = { ...auth.ar, ...board.ar, ...common.ar, ...errors.ar, ...landing.ar, ...shell.ar, ...task.ar, ...workspace.ar };
+const en = { ...auth.en, ...board.en, ...common.en, ...errors.en, ...invite.en, ...landing.en, ...shell.en, ...task.en, ...workspace.en };
+const ar: Record<keyof typeof en, unknown> = { ...auth.ar, ...board.ar, ...common.ar, ...errors.ar, ...invite.ar, ...landing.ar, ...shell.ar, ...task.ar, ...workspace.ar };
 
 export type English = typeof en;
 export type Key = keyof English;

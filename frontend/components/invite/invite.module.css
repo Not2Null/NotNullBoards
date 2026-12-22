@@ -1,0 +1,119 @@
+.panel {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.roles {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.legend {
+  padding: 0;
+  margin-bottom: var(--s-1);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.role {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--s-3);
+  align-items: center;
+  min-height: var(--target);
+  padding: var(--s-2) 0;
+  border-bottom: var(--hairline);
+  cursor: pointer;
+}
+.role input {
+  grid-row: span 2;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.roleName {
+  font-weight: 600;
+}
+.can {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+}
+.access {
+  display: grid;
+  gap: var(--s-1);
+}
+.quiet {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+}
+.note {
+  color: var(--ink-2);
+}
+.error {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+.made {
+  display: grid;
+  gap: var(--s-2);
+}
+.linkRow {
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+.link {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  background: var(--sunken);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+}
+.open {
+  display: grid;
+  gap: var(--s-2);
+  border-top: var(--hairline);
+  padding-top: var(--s-3);
+}
+.openTitle {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: 600;
+}
+.openList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.openList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+}
+.openList li + li {
+  border-top: var(--hairline);
+}
+.openText {
+  display: grid;
+  min-width: 0;
+}
+.openRole {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
