@@ -19,6 +19,8 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* Room for a focus ring when the keyboard brings something in from the edge. */
+  scroll-padding-block: var(--s-2);
   padding: var(--s-3) var(--s-5) var(--s-8);
   display: grid;
   /* Bounded track: an auto track sizes to the widest child and pushes past the screen on phones. */

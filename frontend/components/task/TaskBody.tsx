@@ -78,7 +78,7 @@ export function TaskBody(p: Props) {
 
       {hasChecklist || adding === 'checklist' ? <Checklist task={task} readOnly={readOnly} save={save} autoFocus={adding === 'checklist'} /> : null}
 
-      <Comments taskId={task.id} comments={p.comments} loaded={p.loaded} everyone={p.everyone} currentUserId={p.currentUserId} isAdmin={p.isAdmin} readOnly={readOnly} />
+      <Comments taskId={task.id} taskTitle={task.title} comments={p.comments} loaded={p.loaded} members={p.members} everyone={p.everyone} nameOf={nameOf} currentUserId={p.currentUserId} isAdmin={p.isAdmin} readOnly={readOnly} />
 
       <History activity={p.activity} loaded={p.loaded} nameOf={nameOf} lists={p.lists} created={{ by: nameOf(task.createdBy), on: task.createdAt }} />
     </>

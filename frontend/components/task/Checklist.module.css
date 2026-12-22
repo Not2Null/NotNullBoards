@@ -39,6 +39,10 @@
   background: var(--surface);
   position: relative;
 }
+/* Each row is painted over the one before it, and would take the bottom off a focus ring. */
+.item:focus-within {
+  z-index: 1;
+}
 .item[data-dragging] {
   z-index: 2;
   outline: 1px solid var(--line-strong);

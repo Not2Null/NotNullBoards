@@ -46,7 +46,7 @@
   color: var(--ink);
 }
 .time,
-.delete {
+.act {
   min-height: 24px;
   padding: 0;
   border: 0;
@@ -55,30 +55,49 @@
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
-.delete {
+.acts {
+  display: inline-flex;
+  gap: var(--s-3);
   margin-inline-start: auto;
+}
+.act {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.delete:hover,
+.act:hover,
 .time:hover {
   color: var(--ink);
 }
 @media (pointer: coarse) {
   .time,
-  .delete {
+  .act {
     min-height: var(--target);
     min-width: var(--target);
   }
 }
 @media (pointer: fine) {
-  .delete {
+  .acts {
     opacity: 0;
   }
-  .comment:hover .delete,
-  .delete:focus-visible {
+  .comment:hover .acts,
+  .acts:focus-within {
     opacity: 1;
   }
+}
+.editor {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-1);
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.error {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--danger);
 }
 .body {
   white-space: pre-wrap;

@@ -310,7 +310,7 @@ try {
   const controls = {
     text: await read.getByRole('textbox').count(),
     select: await read.locator('select').count(),
-    add: await read.getByRole('button', { name: /^Add |Archive|Delete|^Move |^Remove |Select to|Clear date/ }).count(),
+    add: await read.getByRole('button', { name: /^Add |^Edit|Archive|Delete|^Move |^Remove |Select to|Clear date/ }).count(),
     boxes: await read.getByRole('checkbox').count(),
   };
   check(results, 'a viewer has no fields or editing buttons', controls.text === 0 && controls.select === 0 && controls.add === 0 && controls.boxes === 0, JSON.stringify(controls));

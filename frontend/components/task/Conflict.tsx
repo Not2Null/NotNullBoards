@@ -83,6 +83,32 @@ export function ConflictNotice({ task, conflict, mine, busy, nameOf, labels, onK
   );
 }
 
+type TextProps = { title: string; theirs: string; mine: string; nameOf: NameOf; busy: boolean; onKeep: () => void; onTake: () => void };
+
+/** The same two sides for one piece of text that is not a field of the task: a comment. */
+export function TextConflict({ title, theirs, mine, nameOf, busy, onKeep, onTake }: TextProps) {
+  const { t } = useT();
+  const [a, b] = diffWords(plainText(theirs, nameOf), plainText(mine, nameOf));
+  return (
+    <div className={styles.conflict} role="alert">
+      <p className={styles.title}>{title}</p>
+      <p>
+        {t('task.conflictTextKept')} {t('task.differences')}
+      </p>
+      <div className={styles.versions}>
+        <Version name={t('task.theirs')} lines={[a]} />
+        <Version name={t('task.yours')} lines={[b]} mine />
+      </div>
+      <div className={styles.actions}>
+        <Button variant="primary" busy={busy} onClick={onKeep}>
+          {t('task.keepMine')}
+        </Button>
+        <Button onClick={onTake}>{t('task.useTheirs')}</Button>
+      </div>
+    </div>
+  );
+}
+
 function Version({ name, lines, mine }: { name: string; lines: Piece[][]; mine?: boolean }) {
   return (
     <section className={`${styles.version} ${mine ? styles.mine : ''}`}>
