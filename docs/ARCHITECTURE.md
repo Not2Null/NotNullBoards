@@ -62,6 +62,9 @@ They carry ids only. Each process, also the one that made the change, does what 
 - **Rate limits** are counted in `tickln.rate_limits`, under a hash instead of the address or email. If the database can't be reached, signing in isn't possible anyway.
 - `NOTIFY` makes commits that announce something wait for each other for a moment. That is no limit at the size this is made for ([numbers](PRODUCTION.md)).
 
+- **WebSocket only.** Long polling would need every request of a browser to reach the same process, so it is off on both sides and no sticky sessions are needed.
+  Where WebSocket is blocked, the board says so and offers to try again; changes are still saved over HTTP.
+
 `test/processes.test.js` starts two real processes on one PostgreSQL and moves, cuts and kills.
 
 ## Data

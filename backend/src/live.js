@@ -37,6 +37,8 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
   const io = new Server(httpServer, {
     maxHttpBufferSize: 10_000,
     serveClient: false,
+    // WebSocket only. Long polling would need every request of a browser to reach the same process.
+    transports: ["websocket"],
     // Non-browser clients send no Origin; they still need the cookie.
     allowRequest: (req, done) => done(null, !req.headers.origin || isAllowedOrigin(req.headers.origin)),
   });

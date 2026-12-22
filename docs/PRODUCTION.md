@@ -42,6 +42,7 @@ The details are in [EXPERIENCE.md](EXPERIENCE.md).
 | Step | State | Where it is tested |
 |---|---|---|
 | Several processes | Done | `backend/test/processes.test.js`: two real processes on one PostgreSQL. A move on one is seen on the other, tries are counted together, `LISTEN` is cut while things happen, a process is killed and its people move over through a balancer without sticky sessions |
+| WebSocket only | Done | `smoke.mjs` counts the requests: one WebSocket through `next start`, no polling. `blocked.mjs`: the message, saving while blocked, Try again. `live.test.js`: the server refuses polling and other websites |
 
 ## Not done, on purpose
 

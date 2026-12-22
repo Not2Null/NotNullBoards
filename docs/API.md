@@ -242,6 +242,6 @@ Entries from before the update have no names of lists and labels.
 
 ## Socket
 
-The events are in [PLAN.md](PLAN.md#socket-contract), and `updates` is described [above](#updates). A refused connection gives `connect_error` with the message `UNAUTHENTICATED`.
+The events are in [PLAN.md](PLAN.md#socket-contract), and `updates` is described [above](#updates). Only the `websocket` transport is on; a client has to ask for it (`transports: ["websocket"]`). A refused connection gives `connect_error` with the message `UNAUTHENTICATED`.
 `board:join` answers with the newest `seq`; if it is higher than yours, ask for `?since=`. After a reconnect, join again.
 The server ends the connection when the session ends, and takes a removed member out of the room at once.

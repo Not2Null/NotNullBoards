@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { get } from "node:http";
 import { after, before, test } from "node:test";
-import { addTask, Client, person, team, testServer, until } from "./helpers.js";
+import { addTask, Client, ORIGIN, person, team, testServer, until } from "./helpers.js";
 
 let server;
 before(async () => (server = await testServer()));
@@ -164,6 +165,17 @@ test("a socket doesn't outlive a session that ends while it connects", async (ct
 
 test("a socket from another website is refused", async () => {
   const p = await person(server);
-  const res = await fetch(`${server.url}/socket.io/?EIO=4&transport=polling`, { headers: { Cookie: p.cookie, Origin: "https://evil.example" } });
-  assert.equal(res.status, 403);
+  const upgrade = (origin) => new Promise((resolve, reject) => {
+    const headers = { Cookie: p.cookie, Origin: origin, Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==" };
+    get(`${server.url}/socket.io/?EIO=4&transport=websocket`, { headers })
+      .on("upgrade", (res, socket) => (socket.destroy(), resolve(res.statusCode)))
+      .on("response", (res) => (res.resume(), resolve(res.statusCode))).on("error", reject);
+  });
+  assert.equal(await upgrade("https://evil.example"), 400);
+  assert.equal(await upgrade(ORIGIN), 101, "the same request from Tickln itself is taken, so it was the origin");
+  // Long polling is off, for everybody.
+  for (const Origin of ["https://evil.example", ORIGIN]) {
+    const res = await fetch(`${server.url}/socket.io/?EIO=4&transport=polling`, { headers: { Cookie: p.cookie, Origin } });
+    assert.ok([400, 403].includes(res.status), `${res.status}`);
+  }
 });

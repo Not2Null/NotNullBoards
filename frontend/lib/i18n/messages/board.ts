@@ -158,6 +158,7 @@ export const en = {
   'board.addTask': 'Add task',
   'board.readOnly': 'Read only',
   'board.offline': 'Offline. You can read this board, but changes need a connection.',
+  'board.blocked': 'Something on this network blocks live updates. Your changes are saved, but you don’t see what others change until you try again.',
   'board.invite': 'Invite',
   'board.peopleCount': { one: '{count} person in this workspace', other: '{count} people in this workspace' },
   'board.hereNow': 'Here now',
@@ -392,6 +393,7 @@ export const ar: Translation<typeof en> = {
   'board.addTask': 'إضافة مهمة',
   'board.readOnly': 'للقراءة فقط',
   'board.offline': 'أنت غير متصل. يمكنك قراءة اللوحة، لكن التعديل يحتاج إلى اتصال.',
+  'board.blocked': 'شيء ما على هذه الشبكة يمنع التحديثات المباشرة. تُحفظ تعديلاتك، لكنك لن ترى تعديلات الآخرين حتى تعيد المحاولة.',
   'board.invite': 'دعوة',
   'board.peopleCount': {
     zero: 'لا أحد في مساحة العمل',

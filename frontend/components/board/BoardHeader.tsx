@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useBoard } from '@/lib/board-store';
+import { boardStore, useBoard } from '@/lib/board-store';
+import { realtime } from '@/lib/realtime';
 import { useConnection } from '@/lib/connection-store';
 import { updateUrl, useLiveSearchParams } from '@/lib/url-filters';
 import { useSession } from '@/lib/session-store';
@@ -258,6 +259,19 @@ export function BoardHeader(props: Props) {
         <p className={styles.offline} role="status">
           {t('board.offline')}
         </p>
+      ) : connection === 'blocked' ? (
+        <div className={styles.offline} role="status">
+          <span>{t('board.blocked')}</span>
+          <Button
+            size="small"
+            onClick={() => {
+              realtime.reconnect();
+              void boardStore.getState().refresh();
+            }}
+          >
+            {t('common.tryAgain')}
+          </Button>
+        </div>
       ) : null}
       <div className="visually-hidden" aria-live="polite">
         {here.length ? t('board.here', { names: list(here) }) : ''}
