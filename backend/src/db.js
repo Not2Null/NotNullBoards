@@ -26,10 +26,15 @@ function withRetry(run) {
   };
 }
 
+/** A day has no time zone. As a Date it would be midnight somewhere, and another day in the next time zone, so both drivers leave it as text. */
+const DATE = 1082;
+const asText = (value) => value;
+
 const READ_ONLY = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY";
 
 async function openPostgres(connectionString, directUrl, queryTimeout) {
   const { default: pg } = await import("pg");
+  pg.types.setTypeParser(DATE, asText);
   const pool = new pg.Pool({ connectionString, max: 10, connectionTimeoutMillis: 10_000, query_timeout: queryTimeout });
   // An idle connection can drop at any time. Without a listener that ends the process.
   pool.on("error", (err) => log.error("Database connection lost", err));
@@ -74,7 +79,7 @@ async function openPostgres(connectionString, directUrl, queryTimeout) {
 async function openPglite(dir) {
   const { PGlite } = await import("@electric-sql/pglite");
   const unlock = dir ? await lockDir(path.resolve(dir)) : async () => {};
-  const db = await PGlite.create(dir ? path.resolve(dir) : undefined);
+  const db = await PGlite.create({ dataDir: dir ? path.resolve(dir) : undefined, parsers: { [DATE]: asText } });
   const tx = withRetry((fn) =>
     db.transaction((t) => {
       const q = (sql, params) => t.query(sql, params);
