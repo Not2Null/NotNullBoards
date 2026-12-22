@@ -103,15 +103,18 @@ jobs:
           retention-days: 7
 
   # The other two engines get the files that have told them apart: headers and policy, live updates, forms and what is typed
-  # early, moving tasks, date fields and touch. The whole suite runs in Chrome above.
+  # early, moving tasks, date fields and touch. The whole suite runs in Chrome above. WebKit runs on a Mac, where it draws text with
+  # the system's own fonts, as Safari does. The Arabic pictures are kept every time, to be looked at.
   engines:
     name: Browser in ${{ matrix.engine }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        engine: [firefox, webkit]
+        include:
+          - { engine: firefox, os: ubuntu-24.04 }
+          - { engine: webkit, os: macos-15 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -126,10 +129,10 @@ jobs:
       # The browser that belongs to the locked version of playwright-core, with the system packages it needs.
       - run: npx playwright-core install --with-deps ${{ matrix.engine }}
         working-directory: frontend
-      - run: npm run test:browser -- smoke security journeys drag unsaved task-phone
+      - run: npm run test:browser -- smoke security journeys drag unsaved task-phone arabic
         env: { TICKLN_BROWSER: "${{ matrix.engine }}" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
           name: pictures-${{ matrix.engine }}
           path: frontend/tests/e2e/screenshots

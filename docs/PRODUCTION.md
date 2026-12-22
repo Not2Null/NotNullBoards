@@ -128,7 +128,7 @@ by side is how to look for it again.
 - Not on a real phone, and not in Safari itself. On an iPhone and a Mac, look at: signing in, the date field, dragging with a
   finger, tapping a name to mention, the clipboard, Arabic letters and bold text (Playwright’s WebKit on Windows draws the fonts
   at normal weight and sets some Arabic words unevenly), and the lists and check boxes, which WebKit draws its own way.
-- The Firefox and WebKit jobs in the workflow have not run yet. They run on Linux, which was not tried.
+- In the workflow Firefox runs on Linux and WebKit on a Mac, each with seven of the 29 files, not all of them.
 - No HTTPS proxy and no host was tried with this version.
 
 ## Not done, on purpose
