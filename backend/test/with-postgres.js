@@ -28,8 +28,10 @@ try {
   console.log((await client.query("SELECT version()")).rows[0].version);
   await client.end();
   const files = process.argv.slice(2);
+  // With --run the file is started as it is, for example the load measurement.
+  const args = files[0] === "--run" ? files.slice(1) : ["--test", "--test-timeout=60000", ...(files.length ? files : ["test/*.test.js"])];
   code = await new Promise((resolve) => {
-    spawn(process.execPath, ["--test", "--test-timeout=60000", ...(files.length ? files : ["test/*.test.js"])], {
+    spawn(process.execPath, args, {
       cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: "inherit",
       env: { ...process.env, DATABASE_URL_TEST: `postgres://tickln:tickln@127.0.0.1:${port}/postgres` },
     }).on("exit", resolve);
