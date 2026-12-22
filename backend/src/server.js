@@ -5,6 +5,7 @@ import { cleanUp } from "./cleanup.js";
 import { openDb } from "./db.js";
 import { ApiError, toAnswer } from "./errors.js";
 import { createLive } from "./live.js";
+import { createMailer } from "./mail.js";
 import { migrate } from "./migrate.js";
 import { accountRoutes } from "./routes/account.js";
 import { boardRoutes } from "./routes/boards.js";
@@ -19,7 +20,7 @@ const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 export async function startServer(config) {
   const db = config.db ?? (await openDb(config));
   const app = express();
-  let httpServer, live, timer;
+  let httpServer, live, mail, timer;
   try {
     await migrate(db);
 
@@ -29,7 +30,9 @@ export async function startServer(config) {
     httpServer.keepAliveTimeout = 75_000;
     live = createLive({ httpServer, db, isAllowedOrigin, heartbeatMs: config.heartbeatMs });
     const command = commands({ db, live });
-    const deps = { db, live, config, command };
+    mail = await createMailer(config.mail);
+    if (config.production && !mail.real) console.warn(`No mail settings: messages go to ${mail.way}, and nobody gets them. Set SMTP_URL or RESEND_API_KEY.`);
+    const deps = { db, live, config, command, mail };
 
     app.disable("x-powered-by");
     app.set("trust proxy", config.trustProxy);
@@ -88,6 +91,7 @@ export async function startServer(config) {
       await live.close(); // resolves when every connection is gone
       clearInterval(idle);
       clearTimeout(force);
+      await mail.close();
       await db.close();
     })()),
   };

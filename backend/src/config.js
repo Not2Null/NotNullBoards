@@ -1,5 +1,13 @@
 const HOUR = 3600_000;
 
+function mailSettings(env) {
+  const [smtpUrl, resendKey] = [env.SMTP_URL || null, env.RESEND_API_KEY || null];
+  if (smtpUrl && resendKey) throw new Error("Set SMTP_URL or RESEND_API_KEY, not both.");
+  if (smtpUrl && !/^smtps?:$/.test(URL.canParse(smtpUrl) ? new URL(smtpUrl).protocol : "")) throw new Error("SMTP_URL must look like smtps://user:password@mail.example:465.");
+  if ((smtpUrl || resendKey) && !env.MAIL_FROM) throw new Error("MAIL_FROM is required to send mail, for example Tickln <hello@tickln.example>.");
+  return { from: env.MAIL_FROM || "Tickln <tickln@localhost>", smtpUrl, resendKey, dir: env.MAIL_DIR || ".mail" };
+}
+
 /** Reads settings from the environment. Throws when production would start with an unsafe default. */
 export function loadConfig(env = process.env) {
   const production = env.NODE_ENV === "production";
@@ -15,6 +23,7 @@ export function loadConfig(env = process.env) {
     origins: (env.APP_ORIGIN || "").split(",").map((o) => o.trim().replace(/\/$/, "")).filter(Boolean),
     // Trusted proxies in front of the server: how many, or which addresses. Without it the proxy's address counts as the visitor.
     trustProxy: /^\s*\d*\s*$/.test(env.TRUST_PROXY ?? "") ? Number(env.TRUST_PROXY ?? 0) : env.TRUST_PROXY,
+    mail: mailSettings(env),
     heartbeatMs: Number(env.HEARTBEAT_MS) || 10_000,
     bcryptCost: 12,
     sessionMs: 30 * 24 * HOUR,

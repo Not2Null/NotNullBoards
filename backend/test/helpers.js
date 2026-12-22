@@ -1,5 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import pg from "pg";
 import { io as connect } from "socket.io-client";
 import { loadConfig } from "../src/config.js";
@@ -28,10 +31,17 @@ export async function testServer({ prepare, ...overrides } = {}) {
   const database = await freshDatabase();
   const db = await openDb(database.config);
   await prepare?.(db);
-  const server = await startServer({ ...loadConfig({}), db, port: 0, bcryptCost: 4, ...overrides });
+  const dir = path.join(tmpdir(), `tickln-mail-${randomUUID()}`);
+  const server = await startServer({ ...loadConfig({}), db, port: 0, bcryptCost: 4, mail: { from: "Tickln <t@test.example>", dir }, ...overrides });
   const close = server.close;
   let closed;
-  server.close = () => (closed ??= close().then(database.drop));
+  server.close = () => (closed ??= close().then(() => rm(dir, { recursive: true, force: true })).then(database.drop));
+  /** The messages to one address, oldest first: { subject, text, link }. */
+  server.mailsTo = async (address) => {
+    const files = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith(".txt")).sort();
+    const all = await Promise.all(files.map((f) => readFile(path.join(dir, f), "utf8")));
+    return all.filter((m) => m.startsWith(`To: ${address}\n`)).map((text) => ({ text, subject: /^Subject: (.*)$/m.exec(text)[1], link: /https?:\S+/.exec(text)?.[0] }));
+  };
   server.sql = async (sql, params) => (await server.db.query(sql, params)).rows;
   return server;
 }
