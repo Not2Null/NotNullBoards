@@ -5,6 +5,16 @@ import styles from './Field.module.css';
 
 type Common = { label: string; hint?: string; error?: string | null; hideLabel?: boolean };
 
+/**
+ * Which way the text in a field runs: what people write follows its own letters, addresses always run left to right,
+ * and an empty field follows the page.
+ */
+function direction(type: string | undefined, value: unknown, defaultValue: unknown) {
+  if (type === 'email' || type === 'url') return 'ltr';
+  if (type === 'password' || type === 'number' || type === 'date') return undefined;
+  return value || defaultValue ? 'auto' : undefined;
+}
+
 /** Props for a text input. ref is passed through so callers can focus the field. */
 type InputProps = InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement> };
 
@@ -21,6 +31,7 @@ export function TextField({ label, hint, error, hideLabel, className, ref, ...re
         ref={ref}
         id={id}
         className={styles.input}
+        dir={direction(rest.type, rest.value, rest.defaultValue)}
         aria-invalid={error ? true : undefined}
         aria-describedby={[hint ? hintId : '', error ? errId : ''].filter(Boolean).join(' ') || undefined}
         {...rest}
@@ -50,6 +61,7 @@ export function TextArea({ label, hint, error, hideLabel, className, ...rest }: 
       <textarea
         id={id}
         className={`${styles.input} ${styles.textarea}`}
+        dir={direction(undefined, rest.value, rest.defaultValue)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errId : undefined}
         {...rest}

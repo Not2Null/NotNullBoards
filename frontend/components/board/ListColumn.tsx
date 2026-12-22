@@ -70,7 +70,9 @@ export function ListColumn({ list, tasks, labels, members, today, canEdit, dragD
 }
 
 function ListMenu({ list, onRename }: { list: List; onRename: () => void }) {
-  const { t } = useT();
+  const { t, dir } = useT();
+  // Lists run from right to left in Arabic, so “left” is further on there.
+  const toLeft = dir === 'rtl' ? 1 : -1;
   const move = (delta: -1 | 1) => {
     const ord = listsInOrder(boardStore.getState());
     const idx = ord.findIndex((l) => l.id === list.id);
@@ -84,8 +86,8 @@ function ListMenu({ list, onRename }: { list: List; onRename: () => void }) {
   return (
     <Menu label={t('list.options', { name: list.name })} trigger={<IconDots />} triggerClassName={styles.menuBtn}>
       <MenuItem onSelect={onRename}>{t('list.rename')}</MenuItem>
-      <MenuItem onSelect={() => move(-1)}>{t('list.moveLeft')}</MenuItem>
-      <MenuItem onSelect={() => move(1)}>{t('list.moveRight')}</MenuItem>
+      <MenuItem onSelect={() => move(toLeft)}>{t('list.moveLeft')}</MenuItem>
+      <MenuItem onSelect={() => move(toLeft === 1 ? -1 : 1)}>{t('list.moveRight')}</MenuItem>
       <MenuSeparator />
       <MenuItem danger onSelect={() => void boardStore.getState().archiveList(list.id)}>
         {t('list.archive')}
@@ -135,6 +137,7 @@ function QuickAdd({ listId, listName, announce }: { listId: string; listName: st
         id={`add-${listId}`}
         className={styles.addInput}
         placeholder={t('list.addPlaceholder')}
+        dir={value ? 'auto' : undefined}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={onKey}

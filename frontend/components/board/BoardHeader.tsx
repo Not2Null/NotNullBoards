@@ -70,7 +70,7 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
   const tab = (href: string, label: string, Icon: typeof IconBoard, current: boolean) => (
     <Link href={`${href}${sp.size ? `?${sp.toString()}` : ''}`} className={styles.tab} aria-current={current ? 'page' : undefined}>
       <Icon size={14} />
-      <span style={{ marginLeft: 6 }}>{label}</span>
+      <span style={{ marginInlineStart: 6 }}>{label}</span>
     </Link>
   );
 
@@ -128,6 +128,7 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
             ref={searchRef}
             className={styles.searchInput}
             type="search"
+            dir={q ? 'auto' : undefined}
             placeholder={t('board.search')}
             aria-label={t('board.search')}
             value={q}

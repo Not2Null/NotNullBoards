@@ -121,9 +121,9 @@ function WorkspaceGroup({ ws, active, pathname }: { ws: WorkspaceRef; active: bo
       </button>
       {open ? (
         <div>
-          {entry?.loading && !entry.data ? <p style={{ margin: '4px 0 4px 24px', fontSize: 'var(--fs-xs)', color: 'var(--ink-3)' }}>{t('nav.loadingBoards')}</p> : null}
+          {entry?.loading && !entry.data ? <p style={{ marginBlock: 4, marginInlineStart: 24, marginInlineEnd: 0, fontSize: 'var(--fs-xs)', color: 'var(--ink-3)' }}>{t('nav.loadingBoards')}</p> : null}
           {entry?.error && !entry.data ? (
-            <p style={{ margin: '4px 0 4px 24px', fontSize: 'var(--fs-xs)', color: 'var(--danger)' }} role="alert">
+            <p style={{ marginBlock: 4, marginInlineStart: 24, marginInlineEnd: 0, fontSize: 'var(--fs-xs)', color: 'var(--danger)' }} role="alert">
               {entry.error}{' '}
               <button type="button" onClick={() => void load(ws.id)} style={{ textDecoration: 'underline', background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0, font: 'inherit' }}>
                 {t('common.retry')}
@@ -144,7 +144,7 @@ function WorkspaceGroup({ ws, active, pathname }: { ws: WorkspaceRef; active: bo
             })}
             {entry?.data && boards.length === 0 ? <li className={styles.quiet} style={{ cursor: 'default', fontSize: 'var(--fs-xs)' }}>{t('nav.noBoards')}</li> : null}
           </ul>
-          <div style={{ margin: '0 0 var(--s-2) var(--s-4)' }}>
+          <div style={{ marginBlockEnd: 'var(--s-2)', marginInlineStart: 'var(--s-4)' }}>
             {canEdit ? (
               <button type="button" className={styles.quiet} onClick={() => setNewBoard(true)}>
                 <IconPlus size={14} /> {t('nav.newBoard')}

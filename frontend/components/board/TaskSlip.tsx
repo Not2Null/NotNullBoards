@@ -95,7 +95,7 @@ export function TaskSlip({ task, labels, members, today, listId, selected, dragD
       }}
     >
       <div className={styles.top}>
-        <span className={styles.num}>{temp ? t('slip.adding') : `#${task.number}`}</span>
+        <span className={styles.num}>{temp ? t('slip.adding') : <bdi dir="ltr">#{task.number}</bdi>}</span>
         {task.priority !== 'none' ? <PriorityMark priority={task.priority} /> : null}
         <span className={styles.spacer} />
         <DueText dueOn={task.dueOn} today={today} />

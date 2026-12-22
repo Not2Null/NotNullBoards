@@ -273,7 +273,7 @@ a {
 .skip-link {
   position: fixed;
   top: var(--s-2);
-  left: var(--s-2);
+  inset-inline-start: var(--s-2);
   z-index: 100;
   padding: var(--s-2) var(--s-3);
   background: var(--surface);

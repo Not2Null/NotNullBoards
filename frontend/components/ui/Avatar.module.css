@@ -22,10 +22,10 @@
   align-items: center;
 }
 .stack > * + * {
-  margin-left: 2px; /* no overlap: it would cover the initials */
+  margin-inline-start: 2px; /* no overlap: it would cover the initials */
 }
 .more {
-  margin-left: 6px;
+  margin-inline-start: 6px;
   font-size: var(--fs-xs);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;

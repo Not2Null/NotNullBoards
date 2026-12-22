@@ -226,7 +226,7 @@ function MembersSection({ workspaceId, members, role, isOwner, userId }: { works
                       t(`role.${m.role}`)
                     )}
                   </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td style={{ textAlign: 'end' }}>
                     {canRemove ? (
                       <Button variant="ghost" size="small" onClick={() => setConfirm(m)}>
                         {t('common.remove')}

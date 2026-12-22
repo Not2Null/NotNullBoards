@@ -97,7 +97,15 @@ export function TaskPanel({ taskId, workspaceId, boardId }: Props) {
           <span>{t('task.backShort')}</span>
         </Link>
         <span className={styles.crumb}>
-          {task ? [task.archived ? t('task.archived') : '', listName, `#${task.number}`].filter(Boolean).join(' · ') : t('task.untitled')}
+          {task ? (
+            <>
+              {task.archived ? `${t('task.archived')} · ` : null}
+              {listName ? <><bdi>{listName}</bdi> · </> : null}
+              <bdi dir="ltr">#{task.number}</bdi>
+            </>
+          ) : (
+            t('task.untitled')
+          )}
         </span>
         {task && canEdit && !task.archived ? <ArchiveButton taskId={task.id} onDone={close} /> : null}
         <Button variant="ghost" size="small" icon aria-label={t('task.close')} onClick={close}>
@@ -372,6 +380,7 @@ function TaskBody(p: BodyProps) {
             <input
               id="task-title"
               className={styles.titleInput}
+              dir="auto"
               value={drafts.title?.text ?? task.title}
               readOnly={readOnly}
               onChange={(e) => type('title', e.target.value)}
@@ -386,7 +395,7 @@ function TaskBody(p: BodyProps) {
             {unsavedNote('title')}
           </>
         ) : (
-          <h2 id="task-title" tabIndex={-1} className={styles.heading}>
+          <h2 id="task-title" tabIndex={-1} className={styles.heading} dir="auto">
             {readOnly ? (
               task.title
             ) : (
@@ -529,7 +538,7 @@ function TaskBody(p: BodyProps) {
                 }}
               >
                 <Avatar name={m.name} color={m.color} />
-                {m.name}
+                <bdi>{m.name}</bdi>
               </button>
             );
           })}
@@ -565,6 +574,7 @@ function TaskBody(p: BodyProps) {
         <textarea
           className={styles.textarea}
           aria-labelledby="desc-h"
+          dir={(drafts.description?.text ?? task.description) ? 'auto' : undefined}
           value={drafts.description?.text ?? task.description}
           readOnly={readOnly}
           data-esc-closes={readOnly ? 'yes' : undefined}
@@ -591,7 +601,7 @@ function TaskBody(p: BodyProps) {
               aria-label={t(item.done ? 'task.itemDone' : 'task.itemNotDone', { text: item.text })}
               onChange={() => void save({ checklist: task.checklist.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c)) }, 'checklist')}
             />
-            <span className={`${styles.itemText} ${item.done ? styles.itemDone : ''}`}>{item.text}</span>
+            <span className={`${styles.itemText} ${item.done ? styles.itemDone : ''}`} dir="auto">{item.text}</span>
             {readOnly ? null : (
               <Button
                 variant="ghost"
@@ -620,6 +630,7 @@ function TaskBody(p: BodyProps) {
             </label>
             <input
               id="check-add"
+              dir={checkDraft ? 'auto' : undefined}
               value={checkDraft}
               onChange={(e) => setCheckDraft(e.target.value)}
               placeholder={t('task.addItemPlaceholder')}
@@ -651,7 +662,7 @@ function TaskBody(p: BodyProps) {
                 </>
               ) : null}
             </div>
-            <p>{c.body}</p>
+            <p dir="auto">{c.body}</p>
           </div>
         ))}
         {!readOnly ? (
@@ -677,6 +688,7 @@ function TaskBody(p: BodyProps) {
             </label>
             <textarea
               id="comment-body"
+              dir={commentDraft ? 'auto' : undefined}
               className={styles.textarea}
               style={{ minHeight: 72 }}
               value={commentDraft}

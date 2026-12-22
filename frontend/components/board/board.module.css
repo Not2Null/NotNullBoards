@@ -69,10 +69,10 @@
   font-size: var(--fs-sm);
   color: var(--ink-2);
   text-decoration: none;
-  border-right: var(--hairline);
+  border-inline-end: var(--hairline);
 }
 .tab:last-child {
-  border-right: 0;
+  border-inline-end: 0;
 }
 .tab[aria-current='page'] {
   background: var(--surface);
@@ -93,14 +93,15 @@
 }
 .searchIcon {
   position: absolute;
-  left: 10px;
+  inset-inline-start: 10px;
   color: var(--ink-3);
   pointer-events: none;
 }
 .searchInput {
   width: 100%;
   min-height: 32px;
-  padding: 0 var(--s-8) 0 32px;
+  padding-block: 0;
+  padding-inline: 32px var(--s-8);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-1);
   background: var(--surface);
@@ -112,7 +113,7 @@
 }
 .kbd {
   position: absolute;
-  right: 8px;
+  inset-inline-end: 8px;
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   color: var(--ink-3);
@@ -128,7 +129,8 @@
 }
 .select {
   min-height: 32px;
-  padding: 0 var(--s-6) 0 var(--s-2);
+  padding-block: 0;
+  padding-inline: var(--s-2) var(--s-6);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-1);
   background: var(--surface);
@@ -214,7 +216,7 @@
   }
   .searchInput {
     min-height: 40px;
-    padding-right: var(--s-2);
+    padding-inline-end: var(--s-2);
   }
   .header .filterBtn {
     display: inline-flex;

@@ -1,14 +1,14 @@
 .panel {
   position: fixed;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   bottom: 0;
   z-index: 25;
   width: var(--panel-w);
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border-left: 1px solid var(--line-strong);
+  border-inline-start: 1px solid var(--line-strong);
   min-width: 0;
 }
 .bar {
@@ -48,7 +48,8 @@
   align-items: center;
   gap: 2px;
   min-height: var(--target);
-  padding: 0 var(--s-2) 0 0;
+  padding-block: 0;
+  padding-inline: 0 var(--s-2);
   color: var(--ink-2);
   font-size: var(--fs-sm);
   text-decoration: none;
@@ -64,7 +65,7 @@
   margin: 0;
   padding: var(--s-1) 0;
   border-radius: var(--r-1);
-  text-align: left;
+  text-align: start;
   background: none;
   border: 1px solid transparent;
   cursor: text;
@@ -301,9 +302,9 @@
     display: inline-flex;
   }
   .panel {
-    left: 0;
+    inset-inline-start: 0;
     width: auto;
-    border-left: 0;
+    border-inline-start: 0;
     background: var(--surface);
     z-index: 45;
   }

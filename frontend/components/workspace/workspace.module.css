@@ -43,7 +43,7 @@
 }
 .table th,
 .table td {
-  text-align: left;
+  text-align: start;
   padding: 10px 8px;
   border-bottom: var(--hairline);
   vertical-align: middle;

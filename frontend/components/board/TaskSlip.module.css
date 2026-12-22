@@ -26,6 +26,14 @@
   box-shadow: inset 2px 0 0 var(--accent);
   background: var(--surface);
 }
+.slip[data-selected='true']:dir(rtl) {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+@media (forced-colors: active) {
+  .slip[data-selected='true'] {
+    border-color: Highlight;
+  }
+}
 .slip[data-saving='true'] {
   opacity: 0.6;
 }

@@ -1,6 +1,6 @@
 .region {
   position: fixed;
-  left: var(--s-4);
+  inset-inline-start: var(--s-4);
   bottom: var(--s-4);
   z-index: 60;
   display: grid;
@@ -16,7 +16,8 @@
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  padding-block: var(--s-2);
+  padding-inline: var(--s-4) var(--s-2);
   background: var(--ink);
   color: var(--paper);
   border: 1px solid transparent; /* shows in forced colours */

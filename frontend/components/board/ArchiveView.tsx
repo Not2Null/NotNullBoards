@@ -65,7 +65,7 @@ export function ArchiveView({ workspaceId, boardId, canEdit, selectedId, onOpen 
             {data.tasks.map((task) => (
               <li key={task.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)', minHeight: 44, borderBottom: 'var(--hairline)', padding: '4px 0', flexWrap: 'wrap' }} data-selected={selectedId === task.id ? 'true' : undefined}>
                 <Link href={`/w/${workspaceId}/b/${boardId}/archive/t/${task.id}${qs ? `?${qs}` : ''}`} scroll={false} onClick={(e) => { e.preventDefault(); onOpen(task.id); }} style={{ flex: '1 1 240px', minWidth: 0, color: 'var(--ink)', textDecoration: 'none', overflowWrap: 'anywhere' }}>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--ink-3)', marginRight: 8 }}>#{task.number}</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--ink-3)', marginInlineEnd: 8 }}><bdi dir="ltr">#{task.number}</bdi></span>
                   <bdi>{task.title}</bdi>
                 </Link>
                 <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--ink-3)' }}>

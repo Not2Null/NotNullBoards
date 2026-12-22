@@ -11,7 +11,7 @@ export function PriorityMark({ priority, withWord = false }: { priority: Priorit
   const { t } = useT();
   return (
     <span className={`${styles.priority} ${priority === 'urgent' ? styles.urgent : ''}`} title={t(`priority.long.${priority}`)}>
-      <svg width="12" height="10" viewBox="0 0 12 10" aria-hidden="true" focusable="false">
+      <svg data-mirror width="12" height="10" viewBox="0 0 12 10" aria-hidden="true" focusable="false">
         {[0, 1, 2].map((i) => (
           <rect key={i} x={i * 4} y={6 - i * 3} width="3" height={4 + i * 3} rx="0.5" fill={i < level ? 'currentColor' : 'var(--line-strong)'} opacity={i < level ? 1 : 0.5} />
         ))}
