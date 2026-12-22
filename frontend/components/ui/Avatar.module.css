@@ -17,6 +17,13 @@
   height: 32px;
   font-size: var(--fs-xs);
 }
+/* Forced colours drop the person's colour: an outline keeps the circle, without moving anything. */
+@media (forced-colors: active) {
+  .avatar {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
 .stack {
   display: inline-flex;
   align-items: center;

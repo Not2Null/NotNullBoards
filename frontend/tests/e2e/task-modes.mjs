@@ -182,6 +182,10 @@ try {
     const panel = p.getByTestId('task-panel');
     const tag = name.replace(' ', '-');
     check(results, `forced colours, ${name}: the panel has an edge`, options.width ? true : await edged(panel));
+    const shapes = await Promise.all(
+      [panel.locator('[role="img"][aria-label="Person 1"]').first(), panel.getByRole('button', { name: /^Labels:/ }).locator('span:has(> bdi)')].map((el) => el.evaluate((node) => getComputedStyle(node).outlineStyle)),
+    );
+    check(results, `forced colours, ${name}: people and labels keep their shape`, shapes.every((s) => s === 'solid'), shapes.join(' '));
     await shot(p, `forced-${tag}`);
 
     await panel.getByRole('button', { name: /^Due .*Select/ }).click();
