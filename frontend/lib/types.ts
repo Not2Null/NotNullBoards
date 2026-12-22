@@ -9,7 +9,8 @@ export type WorkspaceRef = { id: string; name: string; role: Role };
 export type Workspace = { id: string; name: string; role?: Role };
 export type Member = { userId: string; name: string; color: string; role: Role };
 export type BoardSummary = { id: string; workspaceId: string; name: string; archived: boolean };
-export type List = { id: string; boardId: string; name: string; position: string; archived: boolean };
+/** inished: the list for finished work, where nothing is overdue. Absent in events from before it existed. */
+export type List = { id: string; boardId: string; name: string; position: string; archived: boolean; finished?: boolean };
 export type Label = { id: string; name: string; color: LabelColour };
 export type CheckItem = { id: string; text: string; done: boolean };
 
@@ -50,6 +51,8 @@ export type BoardEvent = { seq: number; boardId: string; mutationId: string | nu
 export type WorkspaceDetail = {
   workspace: Workspace;
   members: Member[];
+  /** People who left and still appear on tasks, comments or history. */
+  formerMembers?: { userId: string; name: string; color: string }[];
   boards: BoardSummary[];
   labels: Label[];
 };
