@@ -2,7 +2,7 @@
   position: relative;
   display: grid;
   gap: 4px;
-  padding: 7px 9px 8px;
+  padding: 9px 11px; /* 10 by 12 with the border */
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-1);
@@ -56,16 +56,15 @@
   font-variant-numeric: tabular-nums;
 }
 .num {
-  font-family: var(--font-mono);
-  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 .spacer {
   flex: 1;
 }
 .title {
   margin: 0;
-  font-size: var(--fs-sm);
-  line-height: var(--lh-sm);
+  font-size: var(--fs-slip);
+  line-height: var(--lh-slip);
   font-weight: 500;
   overflow-wrap: anywhere;
   color: var(--ink);
@@ -90,9 +89,4 @@
 }
 .grow {
   flex: 1;
-}
-@media (pointer: coarse) {
-  .slip {
-    padding: 10px 12px 11px;
-  }
 }

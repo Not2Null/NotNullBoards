@@ -54,7 +54,6 @@
   width: 56px;
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
-  font-family: var(--font-mono);
 }
 .title {
   min-width: 240px;

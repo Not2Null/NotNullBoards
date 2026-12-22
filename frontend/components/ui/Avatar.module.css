@@ -4,7 +4,7 @@
   width: 20px;
   height: 20px;
   border-radius: var(--r-round);
-  color: #fff;
+  color: var(--avatar-ink);
   font-size: 10px;
   line-height: 1;
   font-weight: 600;

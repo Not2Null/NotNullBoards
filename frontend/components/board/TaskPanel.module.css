@@ -58,8 +58,8 @@
 }
 .title {
   font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  line-height: var(--lh-lg);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
   font-weight: 600;
   margin: 0;
   padding: var(--s-1) 0;
@@ -78,8 +78,8 @@
 .titleInput {
   width: 100%;
   font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  line-height: var(--lh-lg);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
   font-weight: 600;
   padding: var(--s-1) var(--s-2);
   border: 1px solid var(--line-strong);
@@ -111,7 +111,7 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--r-1);
   background: var(--surface);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-input);
   max-width: 100%;
 }
 .section h3 {
@@ -128,8 +128,8 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--r-1);
   background: var(--surface);
-  font-size: var(--fs-base);
-  line-height: var(--lh-base);
+  font-size: var(--fs-input);
+  line-height: var(--lh-input);
   resize: vertical;
 }
 .textarea:read-only {
@@ -153,7 +153,7 @@
   gap: 6px;
   min-height: 28px;
   padding: 0 var(--s-2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r-round);
   background: var(--surface);
   font-size: var(--fs-sm);

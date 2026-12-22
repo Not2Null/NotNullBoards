@@ -80,17 +80,15 @@
   width: 100%;
   min-height: 32px;
   padding: 0 var(--s-2);
-  border: 1px solid transparent;
+  border: 1px solid var(--line-strong);
   border-radius: var(--r-1);
   background: var(--surface);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-input);
+  line-height: var(--lh-input);
 }
 .addInput::placeholder {
   color: var(--ink-3);
   opacity: 1;
-}
-.addInput:focus {
-  border-color: var(--line-strong);
 }
 .addInput:disabled {
   background: transparent;

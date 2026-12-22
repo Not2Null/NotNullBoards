@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { api, describeError } from '@/lib/api';
 import { newId } from '@/lib/ids';
+import { PERSON_COLOURS } from '@/lib/person-colours';
 import { useSession } from '@/lib/session-store';
 import { toast } from '@/lib/toast-store';
 import { Avatar } from '@/components/ui/Avatar';
@@ -11,7 +12,6 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import styles from '@/components/workspace/workspace.module.css';
 
-const USER_COLOURS = ['#b0401a', '#1f4e86', '#2d5f1b', '#5b3788', '#0f5e58', '#8a3d0b', '#7a6a00', '#55504a'];
 type Theme = 'system' | 'light' | 'dark';
 const THEME_KEY = 'tickln-theme';
 
@@ -104,7 +104,7 @@ export function Account() {
             Colour, shown behind your initials
           </p>
           <div role="radiogroup" aria-labelledby="colour-h" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {USER_COLOURS.map((c) => (
+            {PERSON_COLOURS.map((c) => (
               <button
                 key={c}
                 type="button"
