@@ -28,6 +28,12 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Nothing to write in: the words start where the heading does. */
+.text:not(.editable) {
+  min-height: 0;
+  padding-inline: 0;
+  border: 0;
+}
 .editable {
   cursor: text;
   border-color: var(--line);

@@ -2,7 +2,7 @@
 
 // The panel of one task: beside the board on a wide screen, the whole screen on a phone. Each task has its own
 // address, under the view it was opened from, so that closing and moving on keep that view.
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { boardStore, useBoard } from '@/lib/board-store';
 import { useSession } from '@/lib/session-store';
@@ -14,7 +14,7 @@ import { useT } from '@/components/i18n/LocaleProvider';
 import type { NameOf } from '@/lib/mentions';
 import { Composer } from './Composer';
 import type { Mentionable } from './MentionField';
-import { keepFocusOn, panelClosed, panelOpened, takeKeptFocus } from './panel-focus';
+import { keepFocusOn, panelClosed, panelOpened, panelShowing, takeKeptFocus } from './panel-focus';
 import { TaskBar } from './TaskBar';
 import { TaskBody } from './TaskBody';
 import { useNeighbours, type View } from './useNeighbours';
@@ -50,6 +50,7 @@ export function TaskPanel({ taskId, workspaceId, boardId }: Props) {
   const { previous, next } = useNeighbours(taskId, view, params);
 
   const panel = useRef<HTMLElement>(null);
+  const [arriving] = useState(() => !panelShowing());
   const phone = usePhonePanel(panel, t('common.notifications'));
 
   const close = useCallback(() => router.push(boardUrl, { scroll: false }), [router, boardUrl]);
@@ -115,7 +116,7 @@ export function TaskPanel({ taskId, workspaceId, boardId }: Props) {
   const gone = !task && detail?.errorStatus === 404;
 
   return (
-    <section ref={panel} className={styles.panel} aria-labelledby={task ? 'task-title' : undefined} aria-label={task ? undefined : t('task.untitled')} data-testid="task-panel" data-phone={phone || undefined} tabIndex={-1}>
+    <section ref={panel} className={styles.panel} aria-labelledby={task ? 'task-title' : undefined} aria-label={task ? undefined : t('task.untitled')} data-testid="task-panel" data-phone={phone || undefined} data-arrive={arriving || undefined} tabIndex={-1}>
       <TaskBar
         task={task}
         listName={task ? lists[task.listId]?.name ?? '' : ''}

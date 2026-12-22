@@ -91,7 +91,9 @@ export function Details({ task, readOnly, save, adding, setAdding, members, ever
       {rows.people ? (
         <Row name={t('task.people')} status={save.status.assigneeIds}>
           {readOnly ? (
-            <People people={people} />
+            <span className={styles.plain}>
+              <People people={people} />
+            </span>
           ) : (
             <Flyout
               title={t('task.choosePeople')}

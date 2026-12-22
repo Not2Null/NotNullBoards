@@ -5,6 +5,10 @@ let opener: HTMLElement | null = null;
 /** The task the panel was opened on. */
 let openedOn = '';
 let keep: 'previous' | 'next' | null = null;
+let showing = false;
+
+/** Whether a panel is already on screen, so that going to the next task doesn't bring it in again. */
+export const panelShowing = () => showing;
 
 /** Call just before going to the neighbouring task, so that the same button has the focus there. */
 export function keepFocusOn(which: 'previous' | 'next') {
@@ -18,6 +22,7 @@ export function takeKeptFocus() {
 }
 
 export function panelOpened(taskId: string) {
+  showing = true;
   const active = document.activeElement;
   if (active instanceof HTMLElement && active !== document.body && !active.closest('[data-testid="task-panel"]')) {
     opener = active;
@@ -40,6 +45,7 @@ function onScreen(taskId: string, label: string): HTMLElement | null {
 export function panelClosed(taskId: string, label: string) {
   setTimeout(() => {
     if (document.querySelector('[data-testid="task-panel"]')) return;
+    showing = false;
     const back = opener && document.contains(opener) ? opener : null;
     const target = (openedOn === taskId ? back : null) ?? onScreen(taskId, label) ?? back ?? document.getElementById('main');
     opener = null;

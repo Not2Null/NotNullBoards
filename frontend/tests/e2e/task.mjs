@@ -69,6 +69,8 @@ try {
   // An en-US browser begins its week on Sunday.
   check(results, '“Next week” is the first day of the next week for this reader', weekday === 0 && detail.task.dueOn > day(0) && detail.task.dueOn <= day(7), `${detail.task.dueOn}, weekday ${weekday}`);
   await panel.getByRole('button', { name: /^Due .*Select to change/ }).press('Enter');
+  // The menu opens on its first choice.
+  await page.waitForFunction(() => document.activeElement?.textContent?.startsWith('Today'));
   await page.keyboard.press('Enter');
   detail = await saved(id, (d) => d.task.dueOn === day(0));
   check(results, '“Today” can be chosen with the keyboard alone', detail.task.dueOn === day(0), detail.task.dueOn);
@@ -107,6 +109,20 @@ try {
   await posted.waitFor();
   const link = posted.getByRole('link');
   check(results, 'the comment shows the name and a safe link', (await posted.innerText()).includes('@أحمد الخطيب') && (await link.getAttribute('href')) === 'https://example.com/plan' && /noopener/.test(await link.getAttribute('rel')));
+
+  // ----- Deleting a comment asks first, by keyboard -----
+  await comment.fill('Never mind');
+  await comment.press('Control+Enter');
+  const extra = panel.getByRole('listitem').filter({ hasText: 'Never mind' });
+  const remove = extra.getByRole('button', { name: /^Delete/ }).first();
+  await remove.press('Enter');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  check(results, 'Escape keeps the comment and the focus, and the task stays open', (await panel.isVisible()) && (await remove.evaluate((el) => el === document.activeElement)));
+  await remove.press('Enter');
+  await extra.getByRole('group').getByRole('button', { name: 'Delete', exact: true }).press('Enter');
+  detail = await saved(id, (d) => d.comments.length === 1);
+  check(results, 'a comment of one’s own is deleted after being asked', detail.comments.length === 1);
 
   // ----- Mention in the description, by touch of the list, with the caret after it -----
   const description = panel.getByRole('textbox', { name: 'Description' });

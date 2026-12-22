@@ -1,7 +1,7 @@
 'use client';
 
 // Comments, oldest first. There is no way to edit one in the API, so one can only be written or deleted.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { boardStore } from '@/lib/board-store';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -26,7 +26,8 @@ export function Comments({ taskId, comments, loaded, everyone, currentUserId, is
   const { t } = useT();
   return (
     <section className={styles.section} aria-labelledby="comments-h">
-      <h3 id="comments-h">{comments.length ? t('task.commentsCount', { count: comments.length }) : t('task.comments')}</h3>
+      {/* The focus lands here when a comment is deleted from under it. */}
+      <h3 id="comments-h" tabIndex={-1}>{comments.length ? t('task.commentsCount', { count: comments.length }) : t('task.comments')}</h3>
       {!loaded ? <Skeleton rows={2} label={t('task.loadingComments')} /> : null}
       {loaded && comments.length === 0 ? <p className={styles.none}>{t('task.noComments')}</p> : null}
       {comments.length ? (
@@ -51,6 +52,11 @@ function One({ taskId, comment, everyone, canDelete }: { taskId: string; comment
   const { t } = tx;
   const [asking, setAsking] = useState(false);
   const [whole, setWhole] = useState(false);
+  const remove = useRef<HTMLButtonElement>(null);
+  const keep = () => {
+    setAsking(false);
+    requestAnimationFrame(() => remove.current?.focus());
+  };
   const author = everyone.find((m) => m.userId === comment.userId);
   const name = author?.name ?? t('task.someone');
   const full = new Intl.DateTimeFormat(tx.locale === 'ar' ? 'ar-u-ca-gregory-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(comment.createdAt));
@@ -73,7 +79,7 @@ function One({ taskId, comment, everyone, canDelete }: { taskId: string; comment
             </button>
           )}
           {canDelete && !asking ? (
-            <button type="button" className={styles.delete} aria-label={t('task.deleteComment', { name })} onClick={() => setAsking(true)}>
+            <button ref={remove} type="button" className={styles.delete} aria-label={t('task.deleteComment', { name })} onClick={() => setAsking(true)}>
               {t('common.delete')}
             </button>
           ) : null}
@@ -90,14 +96,21 @@ function One({ taskId, comment, everyone, canDelete }: { taskId: string; comment
               if (e.key !== 'Escape') return;
               e.preventDefault();
               e.stopPropagation();
-              setAsking(false);
+              keep();
             }}
           >
             <span>{t('task.confirmDelete')}</span>
-            <Button size="small" variant="danger" onClick={() => void boardStore.getState().deleteComment(taskId, comment.id)}>
+            <Button
+              size="small"
+              variant="danger"
+              onClick={() => {
+                document.getElementById('comments-h')?.focus({ preventScroll: true });
+                void boardStore.getState().deleteComment(taskId, comment.id);
+              }}
+            >
               {t('common.delete')}
             </Button>
-            <Button size="small" autoFocus onClick={() => setAsking(false)}>
+            <Button size="small" autoFocus onClick={keep}>
               {t('common.cancel')}
             </Button>
           </div>

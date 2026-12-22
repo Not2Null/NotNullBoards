@@ -54,3 +54,12 @@
     padding: var(--s-2) var(--s-3) var(--s-6);
   }
 }
+/* Reduced motion makes this instant (globals.css). */
+.panel[data-arrive] {
+  animation: arrive 180ms var(--ease);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
