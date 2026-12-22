@@ -30,6 +30,8 @@ export type Detail = {
   activity: Activity[];
   loaded: boolean;
   error: string | null;
+  /** The HTTP status behind `error`: 404 for a task that is gone or not for this person. */
+  errorStatus?: number;
 };
 
 export type SaveResult =
@@ -668,7 +670,7 @@ export const boardStore = create<BoardStore>((set, get) => {
         set({
           detail: {
             ...get().detail,
-            [taskId]: { task: prev?.task ?? null, comments: prev?.comments ?? [], activity: prev?.activity ?? [], loaded: prev?.loaded ?? false, error: describeError(err) },
+            [taskId]: { task: prev?.task ?? null, comments: prev?.comments ?? [], activity: prev?.activity ?? [], loaded: prev?.loaded ?? false, error: describeError(err), errorStatus: err instanceof ApiError ? err.status : 0 },
           },
         });
       }
