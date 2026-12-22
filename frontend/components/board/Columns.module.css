@@ -26,6 +26,10 @@
 .column[data-over='true'] {
   border-color: var(--accent);
 }
+/* A layer for each list while something is dragged: a movement in one is then no work for the others. */
+.columns[data-held='true'] .column {
+  will-change: transform;
+}
 .head {
   display: flex;
   align-items: center;

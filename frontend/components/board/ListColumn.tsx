@@ -1,8 +1,7 @@
 'use client';
 
-import { memo, useMemo, useState, type FormEvent } from 'react';
-import { useDndContext, useDroppable } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { memo, useMemo, useRef, useState, type FormEvent } from 'react';
+
 import { boardStore } from '@/lib/board-store';
 import { clearFilters } from '@/lib/url-filters';
 import type { Label, List, Member, Task } from '@/lib/types';
@@ -10,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { TextField } from '@/components/ui/Field';
 import { IconPlus } from '@/components/ui/icons';
+import { NearProvider, useColumn, useDrag, watcher } from './dragging';
 import { TaskSlip } from './TaskSlip';
 import { ListMenu } from './ListMenu';
 import { QuickAdd } from './QuickAdd';
@@ -39,21 +39,42 @@ type Props = {
 };
 
 export const ListColumn = memo(function ListColumn({ list, tasks, total, filtering, labels, members, today, canEdit, dragDisabled, selectedId, marks, onOpen, onMove, announce }: Props) {
-  // The whole column takes drops, down to the bottom of the board.
-  const { setNodeRef } = useDroppable({ id: `list:${list.id}`, data: { type: 'list', listId: list.id }, disabled: dragDisabled });
-  const { active, over } = useDndContext();
+  const column = useRef<HTMLElement>(null);
+  const [watch] = useState(() => watcher(() => document.getElementById(`tasks-${list.id}`)));
+  useColumn(list.id, column);
   const { t, number } = useT();
   const phone = useIsPhone();
-  const items = useMemo(() => tasks.map((task) => task.id), [tasks]);
 
-  const overData = over?.data.current as { type?: string; listId?: string } | undefined;
-  const isOver = !dragDisabled && overData?.listId === list.id;
-  // Coming from another list, a task lands before the slip under it; the slips of its own list make room by themselves.
-  const fromElsewhere = isOver && (active?.data.current as { listId?: string } | undefined)?.listId !== list.id;
+
+  const isOver = useDrag((s) => !dragDisabled && s.overList === list.id);
+  // Coming from another list, a task lands before the slip under it, or at the end; the slips of its own list make room by themselves.
+  const atEnd = useDrag((s) => !dragDisabled && s.overList === list.id && s.overTask === null && s.from !== list.id);
   const hidden = filtering && tasks.length < total;
+  const slips = useMemo(
+    () =>
+      tasks.map((task, i) => (
+        <TaskSlip
+          key={task.id}
+          task={task}
+          labels={labels}
+          members={members}
+          today={today}
+          listId={list.id}
+          finished={list.finished}
+          selected={selectedId === task.id}
+          changed={marks[task.id]}
+          early={i < 15}
+          dragDisabled={dragDisabled}
+          onOpen={onOpen}
+          onMove={onMove}
+          position={t('list.position', { name: list.name, position: i + 1, total: tasks.length })}
+        />
+      )),
+    [tasks, labels, members, today, list.id, list.finished, list.name, selectedId, marks, dragDisabled, onOpen, onMove, t],
+  );
 
   return (
-    <section ref={setNodeRef} id={`column-${list.id}`} data-list={list.id} className={styles.column} data-over={isOver ? 'true' : undefined} aria-labelledby={`list-${list.id}`}>
+    <section ref={column} id={`column-${list.id}`} data-list={list.id} className={styles.column} data-over={isOver ? 'true' : undefined} aria-labelledby={`list-${list.id}`}>
       <header className={styles.head}>
         <h2 id={`list-${list.id}`} className={styles.name} title={list.name}>
           <bdi className="cut">{list.name}</bdi>
@@ -73,28 +94,9 @@ export const ListColumn = memo(function ListColumn({ list, tasks, total, filteri
         {/* On a phone the menu is beside the list navigator; here it would be out of sight. */}
         {canEdit && !phone ? <ListMenu list={list} triggerClassName={styles.menu} /> : null}
       </header>
-      <div className={styles.body}>
-        <SortableContext items={items} strategy={verticalListSortingStrategy}>
-          {tasks.map((task, i) => (
-            <TaskSlip
-              key={task.id}
-              task={task}
-              labels={labels}
-              members={members}
-              today={today}
-              listId={list.id}
-              finished={list.finished}
-              selected={selectedId === task.id}
-              changed={marks[task.id]}
-              insert={fromElsewhere && over?.id === task.id}
-              dragDisabled={dragDisabled}
-              onOpen={onOpen}
-              onMove={onMove}
-              position={t('list.position', { name: list.name, position: i + 1, total: tasks.length })}
-            />
-          ))}
-        </SortableContext>
-        {fromElsewhere && overData?.type === 'list' ? <div className={styles.landing} aria-hidden="true" /> : null}
+      <div id={`tasks-${list.id}`} className={styles.body}>
+        <NearProvider value={watch}>{slips}</NearProvider>
+        {atEnd ? <div className={styles.landing} aria-hidden="true" /> : null}
         {filtering && tasks.length === 0 && total > 0 ? (
           <div className={styles.note}>
             <p>{t('table.noMatchTitle')}</p>

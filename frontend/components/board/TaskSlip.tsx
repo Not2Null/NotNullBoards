@@ -1,10 +1,11 @@
 'use client';
 
-import { memo, useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
-import { useSortable } from '@dnd-kit/sortable';
+import { memo, useEffect, useRef, type KeyboardEvent } from 'react';
+import type { DraggableSyntheticListeners } from '@dnd-kit/core';
 import { AvatarStack } from '@/components/ui/Avatar';
 import { LabelChip } from '@/components/ui/LabelChip';
 import type { Label, Member, Task } from '@/lib/types';
+import { useDrag, useSlip } from './dragging';
 import { DueText, PriorityMark } from './task-bits';
 import { IconChecklist, IconComment, IconMove } from './icons';
 import { useT } from '@/components/i18n/LocaleProvider';
@@ -29,8 +30,8 @@ type Props = {
   finished?: boolean;
   /** Somebody else has just changed it. */
   changed?: boolean;
-  /** A task from another list would land here. */
-  insert?: boolean;
+  /** Among the first of its list, so probably in view from the start. */
+  early?: boolean;
 };
 
 /** What is written on a slip: the title, and only the facts that exist. */
@@ -86,14 +87,15 @@ const Body = memo(function Body({ task, labels, members, today, finished, descri
 });
 
 export const TaskSlip = memo(function TaskSlip(props: Props) {
-  const { task, listId, selected, dragDisabled, onOpen, onMove, overlay, position, changed, insert } = props;
+  const { task, listId, selected, dragDisabled, onOpen, onMove, overlay, position, changed, early } = props;
   const temp = task.id.startsWith('tmp-');
   const inert = overlay || dragDisabled || temp;
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
-    id: task.id,
-    data: { type: 'task', listId },
-    disabled: inert,
-  });
+  const slot = useRef<HTMLDivElement>(null);
+  const slip = useRef<HTMLElement>(null);
+  const listeners = useRef<DraggableSyntheticListeners>(undefined);
+  const { held: isDragging, far, come } = useSlip({ id: task.id, listId, slotRef: slot, slipRef: slip, listenersRef: listeners, on: !inert, early: Boolean(early) });
+  // A task from another list would land here.
+  const insert = useDrag((s) => !inert && s.overTask === task.id && s.from !== listId);
   const { t } = useT();
 
   // A drag ends with a click on the slip. Don't open the panel for it.
@@ -106,22 +108,18 @@ export const TaskSlip = memo(function TaskSlip(props: Props) {
     }
   }, [isDragging]);
 
-  const style: CSSProperties | undefined =
-    !overlay && transform
-      ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, transition }
-      : transition
-        ? { transition }
-        : undefined;
-
-  // dnd attributes and listeners only on slips that can be dragged. Our own aria and tabIndex come after.
-  const dragProps = inert ? {} : { ...attributes, ...listeners };
+  // Only on slips that can be dragged. What dnd-kit wants to hear about goes on to it.
+  const pass = (name: string) => (e: unknown) => listeners.current?.[name]?.(e);
+  const dragProps = inert
+    ? {}
+    : { role: 'button', 'aria-disabled': false, 'aria-pressed': isDragging || undefined, onMouseDown: pass('onMouseDown'), onTouchStart: pass('onTouchStart'), onFocus: come };
   const label = temp ? t('slip.labelNew', { title: task.title }) : t('slip.label', { number: task.number, title: task.title });
   const movable = onMove && !overlay && !temp;
 
   function onKey(e: KeyboardEvent<HTMLElement>) {
     if (overlay || temp) return;
     // dnd-kit's keyboard sensor listens here too (Space picks up); run it first, then ours.
-    (dragProps as { onKeyDown?: (ev: KeyboardEvent<HTMLElement>) => void }).onKeyDown?.(e);
+    listeners.current?.onKeyDown?.(e);
     if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
     // While the slip is held, Enter drops it.
     if (e.key === 'Enter' && !e.defaultPrevented && !isDragging) {
@@ -134,9 +132,9 @@ export const TaskSlip = memo(function TaskSlip(props: Props) {
   }
 
   return (
-    <div ref={overlay ? undefined : setNodeRef} className={styles.slot} style={style} data-insert={insert ? 'true' : undefined}>
+    <div ref={slot} className={styles.slot} data-insert={insert ? 'true' : undefined} data-far={far ? 'true' : undefined}>
       <article
-        ref={overlay ? undefined : setActivatorNodeRef}
+        ref={slip}
         {...dragProps}
         className={styles.slip}
         tabIndex={temp || overlay ? -1 : 0}
@@ -159,7 +157,7 @@ export const TaskSlip = memo(function TaskSlip(props: Props) {
       >
         <Body task={task} labels={props.labels} members={props.members} today={props.today} finished={props.finished} described={!overlay} />
         {position ? (
-          <span id={`pos-${task.id}`} className="visually-hidden">
+          <span id={`pos-${task.id}`} hidden>
             {position}
           </span>
         ) : null}

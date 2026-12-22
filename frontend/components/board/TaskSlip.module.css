@@ -3,6 +3,10 @@
   position: relative;
   min-width: 0;
 }
+/* Far from the view only the title is drawn, for the browser's own search: each icon and each cut text costs time in every frame of a drag. */
+.slot[data-far='true'] :is(.labels, .meta, .move) {
+  visibility: hidden;
+}
 /* Where a task from another list would land. */
 .slot[data-insert='true']::before {
   content: '';
@@ -119,7 +123,10 @@
   margin-inline-start: auto;
 }
 
-/* “Move to…”: in the corner of the slip, beside it for the keyboard and the screen reader. */
+/*
+ * “Move to…”: in the corner of the slip, beside it for the keyboard and the screen reader.
+ * Hidden by colour: with opacity, hundreds of them are a layer each, and dragging gets slow.
+ */
 .move {
   position: absolute;
   top: 5px;
@@ -129,18 +136,19 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: var(--r-1);
-  background: var(--surface);
-  color: var(--ink-2);
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease);
+  background: transparent;
+  color: transparent;
+  transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 .slot:hover .move,
 .slot:focus-within .move {
-  opacity: 1;
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-2);
 }
-.move:hover {
+.slot .move:hover {
   background: var(--hover);
   color: var(--ink);
 }
@@ -154,10 +162,13 @@
     inset-inline-end: 0;
     width: var(--target);
     height: var(--target);
+  }
+  .slot .move,
+  .slot:hover .move,
+  .slot:focus-within .move {
     border-color: transparent;
     background: transparent;
     color: var(--ink-3);
-    opacity: 1;
   }
   .slip[data-movable='true'] .head {
     padding-inline-end: var(--s-8);
