@@ -91,6 +91,10 @@
 :root:lang(ar) {
   --lh-bump: 4px;
 }
+/* Letter spacing pulls joined Arabic letters apart. */
+:root:lang(ar) * {
+  letter-spacing: normal !important;
+}
 
 /* Phones: 16px in fields, so that the browser does not zoom in on focus. */
 @media (max-width: 719px) {
