@@ -37,20 +37,27 @@ try {
   check(results, 'every control is at least 44 px high', small.length === 0, small.join(', '));
   check(results, 'nothing is wider than the screen', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
 
-  const inside = async () => {
+  const inside = async (height = page.viewportSize().height) => {
     const field = await comment.boundingBox();
     const post = await panel.getByRole('button', { name: 'Post comment' }).boundingBox();
-    const height = page.viewportSize().height;
     return { field: field.y + field.height, post: post.y + post.height, height, ok: field.y >= 0 && field.y + field.height <= height && post.y + post.height <= height };
   };
   check(results, 'the comment field is at the foot of the screen', (await inside()).ok);
   await shot(page, 'task-phone');
 
-  // The keyboard takes the lower half. There is no real one in a test: the visible part of the page shrinks.
+  // The keyboard takes the lower half. There is no real one in a test, so the visible part is said to be smaller while
+  // the window stays as it is: that is what a phone does, and dvh alone doesn't follow it.
+  const visible = (height) =>
+    page.evaluate((h) => {
+      const view = window.visualViewport;
+      if (h) Object.defineProperty(view, 'height', { configurable: true, get: () => h });
+      else delete view.height;
+      view.dispatchEvent(new Event('resize'));
+    }, height);
   await comment.tap();
-  await page.setViewportSize({ width: 390, height: 460 });
+  await visible(460);
   await page.waitForTimeout(200);
-  let at = await inside();
+  const at = await inside(460);
   check(results, 'with the keyboard open the field and the button stay in sight', at.ok, JSON.stringify(at));
   await comment.pressSequentially('All watered @');
   await page.getByRole('listbox', { name: 'People to mention' }).waitFor();
@@ -62,12 +69,13 @@ try {
   await panel.getByRole('button', { name: 'Post comment' }).tap();
   await panel.getByText('All watered').waitFor();
   check(results, 'the comment is posted', (await comment.inputValue()) === '');
-  await page.setViewportSize({ width: 390, height: 844 });
+  await visible(0);
 
   // Choices come up as a sheet.
   await panel.getByRole('button', { name: 'Add due date' }).tap();
   const sheet = page.getByRole('dialog', { name: 'Choose a due date' });
   await sheet.waitFor();
+  await page.waitForTimeout(400); // the sheet has arrived
   await shot(page, 'task-phone-due');
   await sheet.getByRole('button', { name: /^Today/ }).tap();
   await panel.getByRole('button', { name: /^Due .*Select to change/ }).waitFor();

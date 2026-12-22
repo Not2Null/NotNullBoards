@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type Announcements, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { IconClose, IconGrip } from '@/components/ui/icons';
+import { IconCheck, IconClose, IconGrip } from '@/components/ui/icons';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { newId } from '@/lib/ids';
 import { ITEMS_MAX, ITEM_MAX, itemsFromText, moveItem } from '@/lib/task-checklist';
@@ -172,9 +172,17 @@ function Item({ item, readOnly, onToggle, onText, onRemove }: ItemProps) {
 
   return (
     <li ref={setNodeRef} className={styles.item} style={style} data-dragging={isDragging || undefined}>
-      <label className={styles.tick}>
-        <input type="checkbox" checked={item.done} disabled={readOnly} aria-label={t(item.done ? 'task.itemDone' : 'task.itemNotDone', { text: item.text })} onChange={onToggle} />
-      </label>
+      {readOnly ? (
+        <span className={styles.tick}>
+          <span className={styles.mark} data-done={item.done || undefined} role="img" aria-label={t(item.done ? 'task.stateDone' : 'task.stateOpen')}>
+            {item.done ? <IconCheck size={12} /> : null}
+          </span>
+        </span>
+      ) : (
+        <label className={styles.tick}>
+          <input type="checkbox" checked={item.done} aria-label={t(item.done ? 'task.itemDone' : 'task.itemNotDone', { text: item.text })} onChange={onToggle} />
+        </label>
+      )}
       {editing !== null ? (
         <textarea
           className={styles.edit}

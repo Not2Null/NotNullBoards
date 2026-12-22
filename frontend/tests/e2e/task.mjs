@@ -55,6 +55,7 @@ try {
   const rows = await panel.getByRole('region', { name: 'Details' }).innerText();
   check(results, 'a new task has no empty rows, only the Add row', !/Nobody|No date|No priority|No labels/.test(rows) && /Add/.test(rows), rows.replace(/\s+/g, ' '));
   check(results, 'the panel is 560 px wide beside the board', (await panel.boundingBox()).width === 560);
+  await page.waitForTimeout(300); // the panel's 180 ms
   await shot(page, 'task-new');
 
   // ----- Due date -----
@@ -290,6 +291,13 @@ try {
   check(results, 'and shows the name', true);
   await arabic.close();
 
+  // ----- Somebody who has left is still named -----
+  await call(page, 'DELETE', `/workspaces/${ws}/members/${ahmed}`);
+  await page.goto(`${url}/t/${tasks[0]}`);
+  const old = panel.getByRole('listitem').filter({ hasText: 'Please see this' });
+  await old.waitFor();
+  check(results, 'a mention of a former member still shows the name', (await old.innerText()).includes('@أحمد الخطيب'), await old.innerText());
+
   // ----- A viewer reads and changes nothing -----
   const viewerInvite = (await call(page, 'POST', `/workspaces/${ws}/invites`, { role: 'viewer' })).invite.token;
   const viewer = await openPage(pw, { ctx: owner, viewport: { width: 1024, height: 768 } });
@@ -303,9 +311,10 @@ try {
     text: await read.getByRole('textbox').count(),
     select: await read.locator('select').count(),
     add: await read.getByRole('button', { name: /^Add |Archive|Delete|^Move |^Remove |Select to|Clear date/ }).count(),
-    disabled: await read.getByRole('checkbox').evaluateAll((els) => els.every((el) => el.disabled)),
+    boxes: await read.getByRole('checkbox').count(),
   };
-  check(results, 'a viewer has no fields or editing buttons', controls.text === 0 && controls.select === 0 && controls.add === 0 && controls.disabled, JSON.stringify(controls));
+  check(results, 'a viewer has no fields or editing buttons', controls.text === 0 && controls.select === 0 && controls.add === 0 && controls.boxes === 0, JSON.stringify(controls));
+  check(results, 'a viewer still sees which items are done', (await read.getByRole('img', { name: 'Done', exact: true }).count()) === 2 && (await read.getByRole('img', { name: 'Not done', exact: true }).count()) === 3);
   check(results, 'and is told so', (await read.getByText('Read only').count()) === 1);
   await shot(viewer.page, 'task-viewer');
   await viewer.context.close();

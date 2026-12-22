@@ -73,6 +73,18 @@
   margin: 0;
   accent-color: var(--accent);
 }
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+.mark[data-done] {
+  border-color: transparent;
+  color: var(--ink-2);
+}
 .text,
 .edit {
   flex: 1;
