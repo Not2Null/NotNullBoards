@@ -8,13 +8,16 @@ const apiOrigin = process.env.TICKLN_API_ORIGIN || 'http://localhost:4000';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Stop next dev from writing AGENTS.md into the repository.
+  agentRules: false,
   poweredByHeader: false,
   // Socket.IO requests /socket.io/?EIO=4 with a trailing slash; don't redirect it away.
   skipTrailingSlashRedirect: true,
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${apiOrigin}/api/:path*` },
-      { source: '/socket.io', destination: `${apiOrigin}/socket.io` },
+      // Order matters: the first match wins, and the handshake is /socket.io/?EIO=4 with its slash kept.
+      { source: '/socket.io/', destination: `${apiOrigin}/socket.io/` },
       { source: '/socket.io/:path*', destination: `${apiOrigin}/socket.io/:path*` },
     ];
   },
