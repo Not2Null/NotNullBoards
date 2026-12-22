@@ -75,11 +75,11 @@ export function Composer({ taskId, members, nameOf, ready }: { taskId: string; m
             onBlur={() => setFocused(false)}
           />
         </div>
-        <button type="button" className={styles.at} aria-label={t('task.mention')} title={t('task.mention')} onPointerDown={(e) => e.preventDefault()} onClick={() => field.current?.mention()}>
+        <button type="button" className={styles.at} aria-label={t('task.mention')} title={t('task.mention')} onMouseDown={(e) => e.preventDefault()} onClick={() => field.current?.mention()}>
           @
         </button>
         {/* The field keeps the focus: losing it takes the hint away, and the button moves from under the pointer. */}
-        <Button type="submit" variant="primary" onPointerDown={(e) => e.preventDefault()} busy={sending} disabled={!body || tooLong || !ready} aria-label={t('task.post')}>
+        <Button type="submit" variant="primary" onMouseDown={(e) => e.preventDefault()} busy={sending} disabled={!body || tooLong || !ready} aria-label={t('task.post')}>
           {t('task.postShort')}
         </Button>
       </div>
