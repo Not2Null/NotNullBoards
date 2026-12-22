@@ -1,0 +1,143 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  code:
+    name: Types, lint, unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci --prefix frontend
+      - run: npm run check
+      - run: npm test --prefix frontend
+
+  audit:
+    name: Known holes in packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, package-manager-cache: false }
+      - run: npm audit --package-lock-only
+        working-directory: backend
+      - run: npm audit --package-lock-only
+        working-directory: frontend
+        if: ${{ !cancelled() }}
+
+  api:
+    name: API on ${{ matrix.database }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { database: PGlite, command: npm test }
+          - { database: PostgreSQL 19, command: npm run test:postgres }
+          # The PostgreSQL that comes with the runner has pg_dump, which the backup test needs. Here it must not be skipped.
+          - { database: "PostgreSQL 16, with backup and restore", command: npm test, own: true }
+    defaults:
+      run: { working-directory: backend }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - name: Start the runner's PostgreSQL
+        if: matrix.own
+        run: |
+          echo "max_connections = 200" | sudo tee -a /etc/postgresql/16/main/postgresql.conf
+          sudo systemctl restart postgresql
+          sudo -u postgres psql -c "CREATE USER tickln SUPERUSER PASSWORD 'tickln'"
+          echo "DATABASE_URL_TEST=postgres://tickln:tickln@127.0.0.1:5432/postgres" >> "$GITHUB_ENV"
+          echo "TICKLN_NEEDS_PG_DUMP=1" >> "$GITHUB_ENV"
+      - run: ${{ matrix.command }}
+
+  browser:
+    name: Browser ${{ matrix.part }} of 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm run setup
+      - run: npm run test:browser -- --part=${{ matrix.part }}/3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: pictures-${{ matrix.part }}
+          path: frontend/tests/e2e/screenshots
+          retention-days: 7
+
+  images:
+    name: Images, started together
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      APP_ORIGIN: http://localhost:3000
+      POSTGRES_PASSWORD: only-for-this-run
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: docker compose build
+      - name: Start with two API processes
+        run: docker compose up -d --wait --wait-timeout 120 --scale api=2
+      - name: Neither process runs as root
+        run: |
+          for service in api web; do
+            test "$(docker compose exec -T "$service" id -u)" != 0
+          done
+      - run: npm ci --prefix frontend
+      - name: Browser tests against the images
+        run: npm run test:e2e --prefix frontend -- smoke security collab
+        env: { TICKLN_WEB: "http://localhost:3000" }
+      - name: Backup and restore as docs/RUNNING.md says
+        run: |
+          docker compose exec -T --index 1 api node src/backup.js backup /tmp/all.dump
+          docker compose exec -T db createdb -U tickln copy
+          docker compose exec -T --index 1 -e DATABASE_URL="postgres://tickln:$POSTGRES_PASSWORD@db:5432/copy" api node src/backup.js restore /tmp/all.dump
+          count() { docker compose exec -T db psql -U tickln -d "$1" -tAc "SELECT (SELECT count(*) FROM tickln.users) || ' people, ' || (SELECT count(*) FROM tickln.tasks) || ' tasks'"; }
+          echo "$(count tickln) / $(count copy)"
+          test "$(count tickln)" = "$(count copy)"
+      - name: An orderly stop
+        run: |
+          docker compose stop api
+          test "$(docker compose logs api | grep -c '"Stopped"')" = 2
+      - name: What the containers said
+        if: failure()
+        run: docker compose logs --tail 200

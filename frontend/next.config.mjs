@@ -20,6 +20,8 @@ const nextConfig = {
   reactStrictMode: true,
   // The browser tests build into their own folder, so they never disturb a running dev server.
   distDir: process.env.TICKLN_DIST || '.next',
+  // For the Docker image: a folder with a small server and only the packages it uses.
+  ...(process.env.TICKLN_STANDALONE ? { output: 'standalone' } : {}),
   // The dev badge would sit over the sidebar account row.
   devIndicators: false,
   // Stop next dev from writing AGENTS.md into the repository.

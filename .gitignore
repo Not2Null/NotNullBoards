@@ -1,0 +1,5 @@
+# Values for compose.yaml; .env.example shows which
+.env
+backups
+*.dump
+node_modules

@@ -1,0 +1,60 @@
+# Everything on one computer: docker compose up -d --build
+# Copy .env.example to .env first. More in docs/RUNNING.md.
+name: tickln
+
+services:
+  db:
+    image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tickln
+      POSTGRES_DB: tickln
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set it in .env}
+    volumes:
+      - data:/var/lib/postgresql
+    networks: [inside]
+    healthcheck:
+      # Over the network: while the database is made for the first time it only answers on a local socket.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, tickln, -d, tickln]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: backend
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://tickln:${POSTGRES_PASSWORD}@db:5432/tickln
+      APP_ORIGIN: ${APP_ORIGIN:?Set it in .env}
+      # Only the web app reaches the API, and your HTTPS proxy writes the visitor's address.
+      TRUST_PROXY: 1
+      MAIL_FROM: ${MAIL_FROM:-}
+      SMTP_URL: ${SMTP_URL:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+    networks: [inside, front]
+    stop_grace_period: 30s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  web:
+    build: frontend
+    restart: unless-stopped
+    init: true
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "${WEB_ADDRESS:-127.0.0.1:3000}:3000"
+    networks: [front]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  front:
+  inside:
+    internal: true # the database reaches nothing outside, and nothing outside reaches it
+
+volumes:
+  data:
