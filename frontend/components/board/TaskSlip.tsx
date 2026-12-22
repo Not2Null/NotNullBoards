@@ -123,7 +123,8 @@ export const TaskSlip = memo(function TaskSlip(props: Props) {
     // dnd-kit's keyboard sensor listens here too (Space picks up); run it first, then ours.
     (dragProps as { onKeyDown?: (ev: KeyboardEvent<HTMLElement>) => void }).onKeyDown?.(e);
     if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'Enter' && !e.defaultPrevented) {
+    // While the slip is held, Enter drops it.
+    if (e.key === 'Enter' && !e.defaultPrevented && !isDragging) {
       e.preventDefault();
       onOpen(task.id);
     } else if (e.key === 'm' && movable && !isDragging) {

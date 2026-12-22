@@ -166,6 +166,8 @@ const SHORTCUTS = [
   ['Space', 'shortcuts.space'],
   ['Enter', 'shortcuts.open'],
   ['m', 'shortcuts.move'],
+  ['j / Alt+↓', 'shortcuts.nextTask'],
+  ['k / Alt+↑', 'shortcuts.previousTask'],
   ['Ctrl+Enter', 'shortcuts.comment'],
 ] as const;
 

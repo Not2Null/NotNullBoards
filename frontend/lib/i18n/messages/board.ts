@@ -67,6 +67,8 @@ export const en = {
   'shortcuts.space': 'Pick up a focused task, then arrows to move, Space to drop, Esc to cancel',
   'shortcuts.open': 'Open a focused task',
   'shortcuts.comment': 'Post a comment',
+  'shortcuts.nextTask': 'Next task, while one is open',
+  'shortcuts.previousTask': 'Previous task, while one is open',
 
   'list.taskCount': { one: '{count} task', other: '{count} tasks' },
   'list.empty': 'Drop a task here, or add one below.',
@@ -297,6 +299,8 @@ export const ar: Translation<typeof en> = {
   'shortcuts.space': 'التقاط المهمة المحدّدة، ثم الأسهم لنقلها، والمسافة لإفلاتها، وEsc للإلغاء',
   'shortcuts.open': 'فتح المهمة المحدّدة',
   'shortcuts.comment': 'نشر التعليق',
+  'shortcuts.nextTask': 'المهمة التالية، أثناء فتح مهمة',
+  'shortcuts.previousTask': 'المهمة السابقة، أثناء فتح مهمة',
 
   'list.taskCount': { zero: 'لا مهام', one: 'مهمة واحدة', two: 'مهمتان', few: '{count} مهام', many: '{count} مهمة', other: '{count} مهمة' },
   'list.empty': 'أفلِت مهمة هنا، أو أضف واحدة في الأسفل.',

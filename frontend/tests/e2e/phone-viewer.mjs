@@ -29,16 +29,22 @@ try {
   await shot(P, 'phone-board');
 
   await P.getByRole('button', { name: 'Filter', exact: true }).tap();
-  await P.getByLabel('Filter by priority').selectOption('urgent');
-  await P.getByRole('button', { name: 'Filter · 1' }).waitFor({ timeout: 5000 });
-  const hidden = await P.getByRole('button', { name: /^Task \d+: Pick up parcel$/ }).count();
+  const sheet = P.getByRole('dialog', { name: 'Filters' });
+  await sheet.getByRole('button', { name: 'Urgent' }).tap();
+  const offered = await sheet.getByRole('button', { name: 'Show 0 tasks' }).count();
   await shot(P, 'phone-filters');
-  await P.getByRole('button', { name: 'Clear' }).tap();
-  await P.getByRole('button', { name: 'Filter', exact: true }).tap();
-  check(results, 'filters open from one button on the phone', hidden === 0 && !(await P.getByLabel('Filter by priority').isVisible()));
+  await sheet.getByRole('button', { name: 'Show 0 tasks' }).tap();
+  await sheet.waitFor({ state: 'hidden', timeout: 5000 });
+  await P.getByRole('button', { name: 'Filter · 1' }).waitFor({ timeout: 5000 });
+  const parcel = P.getByRole('button', { name: /^Task \d+: Pick up parcel$/ });
+  const hidden = await parcel.count();
+  await P.getByRole('button', { name: 'Remove Urgent' }).tap();
+  await P.getByRole('button', { name: 'Filter', exact: true }).waitFor({ timeout: 5000 });
+  check(results, 'filters open in a sheet that says how many match, and each has a chip that removes it', offered === 1 && hidden === 0 && (await parcel.count()) === 1, `${offered}/${hidden}`);
 
   const vw = 390;
-  const doingHead = await P.getByText('Doing', { exact: true }).first().boundingBox();
+  // The second list itself: its name is also in the list navigator at the top.
+  const doingHead = await P.locator('[data-testid="columns"] section').nth(1).boundingBox();
   check(results, 'phone shows one list at a time (second list starts off screen)', !!doingHead && doingHead.x >= vw - 4, doingHead ? `x=${Math.round(doingHead.x)}` : 'no box');
   const scroller = await P.evaluate(() => {
     const el = [...document.querySelectorAll('*')].find((e) => {
@@ -64,13 +70,13 @@ try {
   check(results, 'task opens full screen on phone', panelBox && panelBox.w >= 380 && panelBox.left === 0, panelBox ? `${panelBox.w}x${panelBox.h}` : 'none');
   check(results, 'task panel fits the phone width (no sideways scroll)', pageWide <= 391, `scrollWidth ${pageWide}`);
 
-  const moveTo = P.locator('select[aria-labelledby="k-list"]');
+  const moveTo = P.getByTestId('task-panel').getByRole('combobox', { name: 'List', exact: true });
   await moveTo.selectOption({ label: 'Done' });
   await P.getByRole('link', { name: 'Back to board' }).tap();
   await P.waitForURL((u) => !u.pathname.includes('/t/'), { timeout: 10000 });
   await P.getByRole('button', { name: /^Task \d+: Pick up parcel$/ }).tap();
-  await P.locator('select[aria-labelledby="k-list"]').waitFor({ timeout: 10000 });
-  const nowIn = await P.locator('select[aria-labelledby="k-list"] option:checked').textContent();
+  await moveTo.waitFor({ timeout: 10000 });
+  const nowIn = await moveTo.locator('option:checked').textContent();
   check(results, '“List” on the phone moves the task', nowIn?.trim() === 'Done', nowIn?.trim());
 
   const backBox = await P.getByRole('link', { name: 'Back to board' }).boundingBox();
@@ -102,10 +108,13 @@ try {
   await shot(V, 'viewer-board');
   check(results, 'viewer sees the board', true);
 
-  const newTaskButtons = await V.getByRole('button', { name: 'New task' }).count();
+  const newTaskButtons = await V.getByRole('button', { name: 'Add task' }).count();
   const quickAdds = await V.getByPlaceholder('+ Add a task').count();
   const addListButtons = await V.getByRole('button', { name: 'Add list' }).count();
-  check(results, 'viewer has no New task, Add a task or Add list controls', newTaskButtons === 0 && quickAdds === 0 && addListButtons === 0, `${newTaskButtons}/${quickAdds}/${addListButtons}`);
+  const moveButtons = await V.getByRole('button', { name: /^Move / }).count();
+  const saysSo = await V.getByText('Read only', { exact: true }).count();
+  check(results, 'viewer has no Add task, Add a task, Add list or Move to controls', newTaskButtons === 0 && quickAdds === 0 && addListButtons === 0 && moveButtons === 0, `${newTaskButtons}/${quickAdds}/${addListButtons}/${moveButtons}`);
+  check(results, 'the board says it is read only', saysSo === 1, String(saysSo));
   // Read-only slips are articles (no drag role), named the same way.
   const roleDesc = await V.getByRole('article', { name: /^Task \d+: Read me$/ }).getAttribute('aria-roledescription');
   check(results, 'viewer cannot drag tasks', roleDesc === 'task', roleDesc ?? '');

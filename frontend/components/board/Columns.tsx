@@ -120,7 +120,8 @@ export function Columns({ filters, filtering, canEdit, canMove, members, labels,
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // Hold to pick up; a quick swipe still scrolls.
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: boardKeyboardCoordinates }),
+    // Space picks up. Not Enter, which the library would take too: Enter opens the task.
+    useSensor(KeyboardSensor, { coordinateGetter: boardKeyboardCoordinates, keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] } }),
   );
 
   // Read out by screen readers. Names in the other writing direction are isolated like everywhere else.
