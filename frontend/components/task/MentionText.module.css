@@ -1,0 +1,12 @@
+.mention {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+.link {
+  /* Inside a right-to-left paragraph an address still reads from the left, as one piece. */
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+  text-underline-offset: 3px;
+}
