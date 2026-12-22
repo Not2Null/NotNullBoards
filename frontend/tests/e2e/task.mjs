@@ -200,9 +200,13 @@ try {
   await comment.fill('Half a thought');
   await panel.getByRole('button', { name: 'Next task' }).press('Enter');
   await page.locator('h2#task-title', { hasText: 'Paint the door' }).waitFor();
-  check(results, 'the next task opens and the focus stays on the button', (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Next task');
+  // The title is drawn a moment before the panel takes the focus. Playwright's WebKit can act within that moment, as no
+  // hand can, and a key pressed then still reaches the panel that is going.
+  const onNext = await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Next task', null, { timeout: 3000 }).then(() => true, () => false);
+  check(results, 'the next task opens and the focus stays on the button', onNext);
   await panel.getByRole('button', { name: 'Previous task' }).click();
   await page.locator('h2#task-title', { hasText: 'Water the plants' }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === 'task-title'); // this is the first task, so there is no “previous” to stay on
   check(results, 'an unposted comment is still there', (await comment.inputValue()) === 'Half a thought');
   await page.locator('h2#task-title').focus();
   await page.keyboard.press('j');
@@ -299,6 +303,8 @@ try {
   await page.goto(`${url}/t/${tasks[0]}`);
   const old = panel.getByRole('listitem').filter({ hasText: 'Please see this' });
   await old.waitFor();
+  // Former members' names come with the workspace, which can arrive after the task.
+  await old.getByText('أحمد الخطيب').first().waitFor({ timeout: 5000 }).catch(() => {});
   check(results, 'a mention of a former member still shows the name', (await old.innerText()).includes('@أحمد الخطيب'), await old.innerText());
 
   // ----- A viewer reads and changes nothing -----
