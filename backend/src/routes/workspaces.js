@@ -19,8 +19,9 @@ export function workspaceRoutes({ db, command }) {
   const router = Router();
   const changed = (w) => w.news.push({ type: "workspace", id: w.workspace.id });
 
-  router.get("/invites/:token", async (req, res) => {
-    const invite = await findInvite((sql, params) => db.query(sql, params), req.params.token);
+  // The token comes in the body, here and for joining: addresses end up in the logs of web servers and proxies.
+  router.post("/invites/preview", async (req, res) => {
+    const invite = await findInvite((sql, params) => db.query(sql, params), req.body?.token);
     // Anybody with the link sees this, so it has names and no ids.
     res.json({
       inviterName: invite.inviter_name, workspaceName: invite.workspace_name, boardName: invite.board_name, role: invite.role, expiresAt: invite.expires_at.toISOString() });
@@ -148,11 +149,11 @@ export function workspaceRoutes({ db, command }) {
     },
   }));
 
-  router.post("/invites/:token", command(async (w) => {
-    w.invite = await findInvite(w.q, w.req.params.token);
+  router.post("/invites/join", command(async (w) => {
+    w.invite = await findInvite(w.q, w.body?.token);
     // Lock the workspace, then look again: the link may have been withdrawn while this waited.
     await w.q("SELECT 1 FROM tickln.workspaces WHERE id = $1 FOR UPDATE", [w.invite.workspace_id]);
-    w.invite = await findInvite(w.q, w.req.params.token);
+    w.invite = await findInvite(w.q, w.body?.token);
   }, async (w) => {
     const { workspace_id: workspaceId, role, workspace_expires_at: end } = w.invite;
     if (w.user.demo && !end) throw new ApiError("DEMO_CANT_JOIN");

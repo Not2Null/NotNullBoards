@@ -51,7 +51,7 @@ try {
     for (let i = 1; i < PEOPLE; i++) {
       const member = await person(processes[0], "Member");
       const { invite } = await owner.ok("POST", `/workspaces/${workspace.id}/invites`, { role: "member" });
-      await member.ok("POST", `/invites/${invite.token}`);
+      await member.ok("POST", "/invites/join", { token: invite.token });
       people.push(member);
     }
     // Half of each team is on the other process.

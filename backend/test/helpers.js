@@ -63,6 +63,8 @@ export class Client {
     const raw = await res.text();
     return { status: res.status, body: raw ? JSON.parse(raw) : undefined, headers: res.headers };
   }
+  /** Opens an invitation link and joins. */
+  join(token) { return this.send("POST", "/invites/join", { token }); }
   /** Sends and expects success; returns the body. */
   async ok(method, path, body, headers) {
     const res = await this.send(method, path, body, headers);
@@ -97,7 +99,7 @@ export async function team(server, roles = ["member", "viewer"]) {
 export async function join(server, owner, workspaceId, role) {
   const client = await person(server, role);
   const { invite } = await owner.ok("POST", `/workspaces/${workspaceId}/invites`, { role });
-  await client.ok("POST", `/invites/${invite.token}`);
+  await client.ok("POST", "/invites/join", { token: invite.token });
   return client;
 }
 
@@ -122,6 +124,51 @@ export async function overlap(server, table, id, requests, gap = 0) {
   });
   await holding;
   return Promise.all(sent);
+}
+
+/** Lets a test hold statements back, make one fail or swallow one. They are chosen by words that occur in them. */
+export function interfere(db) {
+  const rules = new Set();
+  const held = new Set();
+  const through = (run) => async (text, params) => {
+    const rule = [...rules].find((r) => text.includes(r.words));
+    return rule ? rule.act(() => run(text, params)) : run(text, params);
+  };
+  const { query, tx } = db;
+  db.query = through(query);
+  db.tx = (fn) => tx((q) => fn(Object.assign(through(q), { exec: q.exec })));
+  const once = (words, act) => {
+    const rule = { words, happened: false, act() {
+      rules.delete(rule);
+      rule.happened = true;
+      return act();
+    } };
+    rules.add(rule);
+    return rule;
+  };
+  return {
+    fail: (words) => once(words, () => { throw new Error("Made to fail by the test"); }),
+    swallow: (words) => once(words, () => ({ rows: [] })),
+    /** Every such statement waits until `release`. With `late` it has run already and only its answer waits. */
+    hold(words, { late = false } = {}) {
+      const [reached, free] = [Promise.withResolvers(), Promise.withResolvers()];
+      const rule = { words, async act(run) {
+        const early = late ? await run() : null;
+        reached.resolve();
+        await free.promise;
+        return late ? early : run();
+      } };
+      rules.add(rule);
+      const release = () => (rules.delete(rule), free.resolve());
+      held.add(release);
+      return { reached: reached.promise, release };
+    },
+    /** Lets everything go on, so that a server can close. */
+    stop() {
+      rules.clear();
+      held.forEach((release) => release());
+    },
+  };
 }
 
 export async function until(check, what = "condition", longest = 8000) {

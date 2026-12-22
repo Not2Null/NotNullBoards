@@ -32,8 +32,8 @@ test("no table holds an invitation link or a session readable, and a repeated re
   for (const secret of [first.token, token, session]) assert.deepEqual(rows.filter((row) => row.includes(secret)), []);
   assert.ok(rows.some((row) => row.startsWith("mutations: ") && row.includes(first.id)), "the answer itself is remembered");
 
-  assert.equal((await new Client(server).send("GET", `/invites/${first.token}`)).status, 404, "nobody got the link of the lost answer");
-  assert.equal((await (await person(server)).send("POST", `/invites/${token}`)).status, 200);
+  assert.equal((await new Client(server).send("POST", "/invites/preview", { token: first.token })).status, 404, "nobody got the link of the lost answer");
+  assert.equal((await (await person(server)).send("POST", "/invites/join", { token })).status, 200);
 
   // Repeating the request brings back neither a withdrawn link nor rights that are gone.
   await t.owner.ok("DELETE", `${at}/${first.id}`);
@@ -65,5 +65,5 @@ test("links from before they were hashed keep working, and remembered answers lo
   assert.deepEqual((await everythingStored(server)).filter((row) => row.includes(token)), []);
   const bodies = (await server.sql("SELECT body FROM tickln.mutations")).map((r) => JSON.stringify(r.body)).sort();
   assert.deepEqual(bodies, ['{"invite":{"id":"kept"}}', '{"task":{"id":"other"}}', "null"].sort());
-  assert.deepEqual(await (await person(server)).ok("POST", `/invites/${token}`), { workspaceId: space, boardId: null });
+  assert.deepEqual(await (await person(server)).ok("POST", "/invites/join", { token }), { workspaceId: space, boardId: null });
 });

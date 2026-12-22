@@ -9,7 +9,7 @@ const apiOrigin = process.env.TICKLN_API_ORIGIN || 'http://localhost:4000';
 const SAFETY = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
-  // Addresses can hold an invitation, so no other site hears where somebody came from.
+  // Addresses name workspaces and boards, and older invitation links are secret, so no other site hears where somebody came from.
   { key: 'Referrer-Policy', value: 'same-origin' },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },

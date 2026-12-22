@@ -99,8 +99,8 @@ try {
   await V.getByLabel('Email').fill(`qa-v${tag}@example.com`);
   await V.getByLabel('Password').fill('correct horse 42');
   await V.getByRole('button', { name: 'Create account' }).click();
-  await V.waitForURL(/\/invite\/|\/w\//, { timeout: 15000 });
-  if (V.url().includes('/invite/')) await V.getByRole('button', { name: /^Join/ }).click();
+  await V.waitForURL(/\/invite#|\/w\//, { timeout: 15000 });
+  if (V.url().includes('/invite#')) await V.getByRole('button', { name: /^Join/ }).click();
   await V.waitForURL(/\/w\/[^/]+/, { timeout: 15000 });
   await V.goto(boardUrl.replace(/^https?:\/\/[^/]+/, BASE));
   await V.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });

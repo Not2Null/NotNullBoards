@@ -15,7 +15,7 @@ try {
   const mine = await makeAll(page, ['Water the plants']);
   const team = await makeAll(friend.page, ['Plan the launch']);
   const { invite } = await call(friend.page, 'POST', `/workspaces/${team.ws}/invites`, { role: 'member' });
-  await call(page, 'POST', `/invites/${invite.token}`);
+  await call(page, 'POST', '/invites/join', { token: invite.token });
   await call(page, 'POST', `/tasks/${team.tasks[0]}/comments`, { body: 'I can bring the cake' });
 
   // Two devices. Ending the other one signs it out while it is open.

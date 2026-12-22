@@ -50,6 +50,8 @@ export type RequestOptions = {
   mutationId?: string;
   query?: Record<string, string | number | undefined>;
   signal?: AbortSignal;
+  /** Changes nothing, although it isn't a GET: a secret goes into the body, because addresses are logged. */
+  readsOnly?: boolean;
 };
 
 /**
@@ -58,6 +60,7 @@ export type RequestOptions = {
  */
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? 'GET';
+  const change = method !== 'GET' && !opts.readsOnly;
   let url = `/api${path}`;
   if (opts.query) {
     const qs = new URLSearchParams();
@@ -79,12 +82,12 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     res = await fetch(url, init);
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
-    throw new NetworkError(method !== 'GET');
+    throw new NetworkError(change);
   }
 
   if (res.status === 204) return undefined as T;
   const text = await res.text().catch(() => {
-    throw new NetworkError(method !== 'GET');
+    throw new NetworkError(change);
   });
   let data: unknown = null;
   if (text) {
@@ -92,7 +95,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
       data = JSON.parse(text);
     } catch {
       // The web server or a proxy answered in the API's place, so the API itself can't be reached.
-      if (res.ok || res.status >= 500) throw new NetworkError(method !== 'GET');
+      if (res.ok || res.status >= 500) throw new NetworkError(change);
     }
   }
   if (!res.ok) throw new ApiError(res.status, data as ApiErrorBody | null, res.headers.get('X-Request-Id'));

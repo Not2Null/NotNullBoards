@@ -13,7 +13,7 @@ const a = await makeAll(A, ['Draft the brief', 'Order chairs']);
 const { invite } = await call(A, 'POST', `/workspaces/${a.ws}/invites`, { role: 'member' });
 await B.goto(`${BASE}/sign-in`);
 await call(B, 'POST', '/auth/register', { name: 'Ben Okafor', email: `ben-${Date.now().toString(36)}@example.com`, password: 'correct horse 42' });
-await call(B, 'POST', `/invites/${invite.token}`);
+await call(B, 'POST', '/invites/join', { token: invite.token });
 const benId = (await call(B, 'GET', '/me')).user.id;
 
 await B.goto(`${BASE}/updates`);

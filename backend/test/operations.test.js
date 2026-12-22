@@ -23,7 +23,7 @@ test("one line for each request: route, status, time and id, and nothing private
   ctx.after(() => server.close());
   const t = await team(server);
   const { invite } = await t.owner.ok("POST", `/workspaces/${t.workspace.id}/invites`, { role: "viewer" });
-  await new Client(server).ok("GET", `/invites/${invite.token}`);
+  await new Client(server).ok("POST", "/invites/preview", { token: invite.token });
   await new Client(server).send("POST", "/auth/login", { email: t.owner.user.email, password: "a wrong secret" });
   await new Client(server).send("GET", "/nothing/here?secret=in-the-address");
   await new Client(server).send("POST", "/auth/login", { email: "x" }, { Origin: "https://evil.example" });
@@ -35,7 +35,7 @@ test("one line for each request: route, status, time and id, and nothing private
   assert.deepEqual({ ...mine, time: null, ms: null }, { time: null, level: "info", message: "request", id: mine.id, method: "GET", route: "/api/me", status: 200, ms: null, user: t.owner.user.id });
   assert.ok(mine.ms >= 0 && Date.now() - new Date(mine.time) < 10_000);
   const has = (route, status) => requests().some((r) => r.route === route && r.status === status);
-  assert.ok(has("/api/invites/:token", 200) && has("/api/auth/login", 401) && has(null, 404) && has(null, 403));
+  assert.ok(has("/api/invites/preview", 200) && has("/api/auth/login", 401) && has(null, 404) && has(null, 403));
   assert.ok(!requests().some((r) => r.route?.includes("health")), "a check that is well isn't logged");
   assert.equal(new Set(requests().map((r) => r.id)).size, requests().length);
   const all = lines.join("\n");

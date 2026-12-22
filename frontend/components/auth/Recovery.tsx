@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, describeError, fieldErrors } from '@/lib/api';
+import { useLinkToken } from '@/lib/link-token';
 import { useSession } from '@/lib/session-store';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
@@ -12,18 +13,6 @@ import { useT } from '@/components/i18n/LocaleProvider';
 import { AuthShell } from './AuthForm';
 import { PasswordField, tooShort } from './PasswordField';
 import styles from './auth.module.css';
-
-const onHash = (changed: () => void) => {
-  window.addEventListener('hashchange', changed);
-  return () => window.removeEventListener('hashchange', changed);
-};
-/** The secret of a link from a message. It stands after #, which no browser sends to a server. Null until the page runs. */
-const useLinkToken = () =>
-  useSyncExternalStore(
-    onHash,
-    () => window.location.hash.slice(1),
-    () => null,
-  );
 
 const isDead = (err: unknown) => err instanceof ApiError && err.reason === 'LINK_INVALID';
 

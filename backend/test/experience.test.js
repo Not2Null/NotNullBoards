@@ -144,7 +144,7 @@ test("an invitation can lead to a board and falls back to the workspace", async 
   const w = `/workspaces/${t.workspace.id}`;
   const other = await team(server, []);
   const invite = async (boardId, by = t.admin) => (await by.ok("POST", `${w}/invites`, { role: "viewer", boardId })).invite;
-  const preview = (token) => new Client(server).ok("GET", `/invites/${token}`);
+  const preview = (token) => new Client(server).ok("POST", "/invites/preview", { token });
   const { id, token, expiresAt } = await invite(t.board.id);
   assert.deepEqual(await preview(token), { inviterName: "admin", workspaceName: "Team", boardName: "Board", role: "viewer", expiresAt }, "names only, no ids");
   assert.equal((await t.owner.ok("GET", `${w}/invites`)).invites.find((i) => i.id === id).boardId, t.board.id);
@@ -156,13 +156,13 @@ test("an invitation can lead to a board and falls back to the workspace", async 
   assert.equal((await t.admin.send("POST", `${w}/invites`, { role: "admin", boardId: t.board.id })).status, 403, "the role rules stay");
 
   const guest = await person(server, "Guest");
-  assert.deepEqual(await guest.ok("POST", `/invites/${token}`), { workspaceId: t.workspace.id, boardId: t.board.id });
+  assert.deepEqual(await guest.ok("POST", "/invites/join", { token }), { workspaceId: t.workspace.id, boardId: t.board.id });
   assert.equal((await guest.ok("GET", `/boards/${t.board.id}`)).board.name, "Board");
 
   // Archived: the link still works, for the workspace.
   await t.owner.ok("PATCH", `/boards/${t.board.id}`, { archived: true });
   assert.equal((await preview(token)).boardName, null);
-  assert.deepEqual(await (await person(server)).ok("POST", `/invites/${token}`), { workspaceId: t.workspace.id, boardId: null });
+  assert.deepEqual(await (await person(server)).ok("POST", "/invites/join", { token }), { workspaceId: t.workspace.id, boardId: null });
   assert.deepEqual((await problems(t.owner, "POST", `${w}/invites`, { role: "viewer", boardId: t.board.id })).boardId.code, "BOARD_NOT_HERE");
   await t.owner.ok("PATCH", `/boards/${t.board.id}`, { archived: false });
   assert.equal((await preview(token)).boardName, "Board");
@@ -172,7 +172,7 @@ test("an invitation can lead to a board and falls back to the workspace", async 
   const second = await invite(board.id);
   await server.sql("DELETE FROM tickln.boards WHERE id = $1", [board.id]);
   assert.equal((await preview(second.token)).boardName, null);
-  assert.deepEqual(await (await person(server)).ok("POST", `/invites/${second.token}`), { workspaceId: t.workspace.id, boardId: null });
+  assert.deepEqual(await (await person(server)).ok("POST", "/invites/join", { token: second.token }), { workspaceId: t.workspace.id, boardId: null });
   assert.equal((await preview((await invite(null)).token)).boardName, null);
 });
 
@@ -182,7 +182,7 @@ test("a link that is withdrawn while somebody opens it: whoever was first decide
   for (let round = 0; round < 6; round++) {
     const guest = await person(server, "Guest");
     const { invite } = await t.owner.ok("POST", `${w}/invites`, { role: "member", boardId: t.board.id });
-    const accept = () => guest.send("POST", `/invites/${invite.token}`);
+    const accept = () => guest.send("POST", "/invites/join", { token: invite.token });
     const withdraw = () => t.owner.send("DELETE", `${w}/invites/${invite.id}`);
     const acceptFirst = round % 2 === 1;
     const results = await overlap(server, "workspaces", t.workspace.id, acceptFirst ? [accept, withdraw] : [withdraw, accept], 60);
@@ -193,7 +193,7 @@ test("a link that is withdrawn while somebody opens it: whoever was first decide
     const wasFirst = server.db.kind === "postgres" ? acceptFirst : accepted.status === 200;
     if (wasFirst) assert.deepEqual([accepted.status, isMember, accepted.body.boardId], [200, true, t.board.id]);
     else assert.deepEqual([accepted.status, isMember, accepted.body.error?.code], [404, false, "INVITE_INVALID"], "a withdrawn link lets nobody in, even if they opened it before");
-    assert.equal((await (await person(server)).send("POST", `/invites/${invite.token}`)).status, 404, "nobody after that");
+    assert.equal((await (await person(server)).send("POST", "/invites/join", { token: invite.token })).status, 404, "nobody after that");
   }
 });
 

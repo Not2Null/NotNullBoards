@@ -124,14 +124,14 @@ for (const [lang, w] of Object.entries(runs)) {
     check(results, `${lang}: the invitation link is made and copied`, (await O.evaluate(() => navigator.clipboard.readText())) === url);
     await O.keyboard.press('Escape');
 
-    const path = new URL(url).pathname;
+    const path = url.slice(new URL(url).origin.length);
     await M.goto(BASE + path);
     await M.getByRole('link', { name: w.createOne }).waitFor({ timeout: 10000 });
     await look(M, '5-invited');
     await press(M, M.getByRole('link', { name: w.createOne }), 'making an account from the invitation');
     await M.waitForURL(/\/register/, { timeout: 15000 });
     await register(M, w, v.mate, `release-${lang}-mate-${stamp}@example.com`);
-    await M.waitForURL((u) => u.pathname === path, { timeout: 15000 });
+    await M.waitForURL((u) => u.pathname + u.hash === path, { timeout: 15000 });
     await press(M, M.getByRole('button', { name: w.join }), 'joining');
     await M.waitForURL(/\/b\/[^/]+/, { timeout: 15000 });
     await M.getByRole('button', { name: w.slip(v.title) }).waitFor({ timeout: 10000 });

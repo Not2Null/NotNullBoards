@@ -30,12 +30,12 @@ await page.getByText('No link is open.', { exact: false }).waitFor();
   await shot(page, 'people-invites');
   await withdraw.click();
   await withdraw.waitFor({ state: 'hidden' });
-  const answer = await two.page.evaluate((t) => fetch(`/api/invites/${t}`).then((r) => r.status), link.split('/').pop());
+  const answer = await two.page.evaluate((token) => fetch('/api/invites/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }).then((r) => r.status), link.split('#').pop());
   check(results, 'a withdrawn link no longer works', answer === 404 || answer === 410, String(answer));
 
   // The second person joins, goes offline, and is removed meanwhile.
   const { invite } = await call(page, 'POST', `/workspaces/${a.ws}/invites`, { role: 'member' });
-  await call(two.page, 'POST', `/invites/${invite.token}`);
+  await call(two.page, 'POST', '/invites/join', { token: invite.token });
   await two.page.goto(a.url);
   await live(two.page);
   await two.context.setOffline(true);
@@ -99,4 +99,4 @@ await page.getByText('No link is open.', { exact: false }).waitFor();
   await browser.close();
 }
 // Expected here: the refused link, what the removed person may no longer read, and the 500s this test makes.
-report(results, [...problems, ...two.problems].filter((p) => !/^(404|410|403) GET|^500 /.test(p)));
+report(results, [...problems, ...two.problems].filter((p) => !/^(404|410|403) GET|^404 POST .*\/api\/invites\/preview$|^500 /.test(p)));

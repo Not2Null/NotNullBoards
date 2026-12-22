@@ -34,7 +34,7 @@ try {
   const other = await openPage(pw, { ctx: owner });
   await other.page.goto('/sign-in');
   await call(other.page, 'POST', '/auth/register', { name: 'أحمد الخطيب', email: `ahmed-${Date.now().toString(36)}@example.com`, password: 'correct horse 42' });
-  await call(other.page, 'POST', `/invites/${invite}`);
+  await call(other.page, 'POST', '/invites/join', { token: invite });
   const ahmed = (await call(page, 'GET', `/workspaces/${ws}`)).members.find((m) => m.name === 'أحمد الخطيب').userId;
   let id = tasks[0];
 
@@ -303,7 +303,7 @@ try {
   const viewer = await openPage(pw, { ctx: owner, viewport: { width: 1024, height: 768 } });
   await viewer.page.goto('/sign-in');
   await call(viewer.page, 'POST', '/auth/register', { name: 'Vera Viewer', email: `vera-${Date.now().toString(36)}@example.com`, password: 'correct horse 42' });
-  await call(viewer.page, 'POST', `/invites/${viewerInvite}`);
+  await call(viewer.page, 'POST', '/invites/join', { token: viewerInvite });
   await viewer.page.goto(`${url}/t/${tasks[0]}`);
   const read = viewer.page.getByTestId('task-panel');
   await read.getByText('Please see this').waitFor();

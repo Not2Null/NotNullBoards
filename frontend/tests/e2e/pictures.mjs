@@ -75,7 +75,7 @@ const mine = await call(a.page, 'POST', '/demo');
 await call(b.page, 'POST', '/demo');
 await call(b.page, 'PATCH', '/me', { name: 'Sam Rivers', color: '#be123c' });
 const { invite } = await call(a.page, 'POST', `/workspaces/${mine.workspaceId}/invites`, { role: 'member' });
-await call(b.page, 'POST', `/invites/${invite.token}`);
+await call(b.page, 'POST', '/invites/join', { token: invite.token });
 for (const p of [a, b]) {
   await p.page.goto(`${BASE}/w/${mine.workspaceId}/b/${mine.boardId}`);
   await live(p.page);

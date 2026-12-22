@@ -16,7 +16,7 @@ export const log = {
 
 /**
  * Gives every request an id, which the answer carries as X-Request-Id, and writes one line when it is over.
- * The line has the route ("/invites/:token"), not the address that was called: that one can hold a secret.
+ * The line has the route ("/workspaces/:id"), not the address that was called: that one can hold a secret.
  */
 export function requestLog({ enabled = true } = {}) {
   return (req, res, next) => {

@@ -63,7 +63,7 @@ export async function registerNew(page, name, tag = `${Date.now().toString(36)}$
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('correct horse 42');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await page.waitForURL(/\/start|\/w\/|\/invite\//, { timeout: 15000 });
+  await page.waitForURL(/\/start|\/w\/|\/invite#/, { timeout: 15000 });
   return email;
 }
 

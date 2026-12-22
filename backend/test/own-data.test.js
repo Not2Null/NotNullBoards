@@ -88,7 +88,7 @@ test("deleting an account: the own workspace goes, the team goes on, and no trac
   p.user = (await p.ok("POST", "/auth/register", { name: "Zenobia Quill", email, password: PASSWORD })).user;
   const alone = (await p.ok("POST", "/workspaces", { name: "Only mine", boardName: "Diary" })).workspace;
   const link = (await t.owner.ok("POST", `/workspaces/${t.workspace.id}/invites`, { role: "admin" })).invite;
-  await p.ok("POST", `/invites/${link.token}`);
+  await p.ok("POST", "/invites/join", { token: link.token });
   const wrote = await addTask(p, t.list.id, "Written by somebody who goes");
   await p.ok("POST", `/tasks/${wrote.id}/comments`, { body: "My words" });
   const theirs = await addTask(t.owner, t.list.id, "Assigned");
@@ -108,7 +108,7 @@ test("deleting an account: the own workspace goes, the team goes on, and no trac
   await until(() => socket.disconnected, "the open page elsewhere to end");
   socket.close();
   assert.deepEqual([(await other.send("GET", "/me")).status, (await new Client(server).send("POST", "/auth/login", { email, password: PASSWORD })).status], [401, 401]);
-  assert.equal((await new Client(server).send("GET", `/invites/${made.token}`)).status, 404);
+  assert.equal((await new Client(server).send("POST", "/invites/preview", { token: made.token })).status, 404);
   assert.deepEqual(await server.sql("SELECT 1 FROM tickln.workspaces WHERE id = $1", [alone.id]), []);
 
   const space = await t.owner.ok("GET", `/workspaces/${t.workspace.id}`);

@@ -26,7 +26,7 @@ try {
   const inviteField = A.getByLabel('Invite link');
   await inviteField.waitFor({ timeout: 10000 });
   const inviteUrl = await inviteField.inputValue();
-  check(results, 'invite link is created', /\/invite\//.test(inviteUrl), inviteUrl.replace(/\/invite\/.*/, '/invite/…'));
+  check(results, 'invite link is created', /\/invite#/.test(inviteUrl), inviteUrl.replace(/#.*/, '#…'));
   await shot(A, 'collab-settings-invite');
 
   // Ben opens the link while signed out, creates an account, and joins.
@@ -40,8 +40,8 @@ try {
   await B.getByLabel('Email').fill(`qa-b${tag}@example.com`);
   await B.getByLabel('Password').fill('correct horse 42');
   await B.getByRole('button', { name: 'Create account' }).click();
-  await B.waitForURL(/\/invite\/|\/w\//, { timeout: 15000 });
-  if (B.url().includes('/invite/')) {
+  await B.waitForURL(/\/invite#|\/w\//, { timeout: 15000 });
+  if (B.url().includes('/invite#')) {
     await B.getByRole('button', { name: /^Join/ }).click();
   }
   await B.waitForURL(/\/w\/[^/]+/, { timeout: 15000 });
