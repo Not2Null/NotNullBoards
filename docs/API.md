@@ -121,10 +121,10 @@ it isn't archived, and it is the only such list on its board. On all other board
 ## Invitation to a board
 
 - `POST /workspaces/:id/invites` `{role, boardId?}`. The board must belong to the workspace and not be archived. The link still gives access to the whole workspace;
-  the board only says where the person lands. `invite` and the entries of `GET .../invites` have `boardId: string | null`.
+  the board only says where the person lands. `invite` and the entries of `GET .../invites` have `boardId: string | null`, the board that was chosen.
 - `GET /invites/:token` (no session needed) answers `{inviterName, workspaceName, boardName: string | null, role, expiresAt}` and nothing else.
 - `POST /invites/:token` answers `{workspaceId, boardId: string | null}`: open the board, or the workspace when it is `null`.
-- `boardName` and `boardId` are `null` when the link names no board, or the board was archived or deleted since.
+- In these two answers `boardName` and `boardId` are `null` when the link names no board, or the board was archived or deleted since. The link still works then.
 
 ## Undo of a move
 

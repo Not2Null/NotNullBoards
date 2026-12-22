@@ -176,7 +176,7 @@ test("an invitation can lead to a board and falls back to the workspace", async 
   assert.equal((await preview((await invite(null)).token)).boardName, null);
 });
 
-test("a link that is withdrawn while somebody opens it: member with an answer, or neither", async () => {
+test("a link that is withdrawn while somebody opens it: whoever was first decides", async () => {
   const t = await team(server, []);
   const w = `/workspaces/${t.workspace.id}`;
   for (let round = 0; round < 6; round++) {
@@ -184,13 +184,15 @@ test("a link that is withdrawn while somebody opens it: member with an answer, o
     const { invite } = await t.owner.ok("POST", `${w}/invites`, { role: "member", boardId: t.board.id });
     const accept = () => guest.send("POST", `/invites/${invite.token}`);
     const withdraw = () => t.owner.send("DELETE", `${w}/invites/${invite.id}`);
-    const both = round % 2 ? [accept, withdraw] : [withdraw, accept];
-    const results = await overlap(server, "workspaces", t.workspace.id, both);
-    const [accepted, withdrawn] = round % 2 ? results : results.toReversed();
+    const acceptFirst = round % 2 === 1;
+    const results = await overlap(server, "workspaces", t.workspace.id, acceptFirst ? [accept, withdraw] : [withdraw, accept], 60);
+    const [accepted, withdrawn] = acceptFirst ? results : results.toReversed();
     assert.equal(withdrawn.status, 204);
     const isMember = (await t.owner.ok("GET", w)).members.some((m) => m.userId === guest.user.id);
-    if (accepted.status === 200) assert.deepEqual([isMember, accepted.body.boardId], [true, t.board.id]);
-    else assert.deepEqual([isMember, accepted.body.error.code], [false, "INVITE_INVALID"]);
+    // PostgreSQL serves them in the order in which they lined up. With PGlite they can swap on the way there, so only the outcome has to agree.
+    const wasFirst = server.db.kind === "postgres" ? acceptFirst : accepted.status === 200;
+    if (wasFirst) assert.deepEqual([accepted.status, isMember, accepted.body.boardId], [200, true, t.board.id]);
+    else assert.deepEqual([accepted.status, isMember, accepted.body.error?.code], [404, false, "INVITE_INVALID"], "a withdrawn link lets nobody in, even if they opened it before");
     assert.equal((await (await person(server)).send("POST", `/invites/${invite.token}`)).status, 404, "nobody after that");
   }
 });
