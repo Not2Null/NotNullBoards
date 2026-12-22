@@ -78,7 +78,10 @@ export async function startServer(config) {
     close: () => (closing ??= (async () => {
       clearInterval(timer);
       const force = setTimeout(() => httpServer.closeAllConnections(), 5000);
-      await live.close();
+      // A connection stays open for reuse after its last answer; close it as soon as it is idle.
+      const idle = setInterval(() => httpServer.closeIdleConnections(), 50);
+      await live.close(); // resolves when every connection is gone
+      clearInterval(idle);
       clearTimeout(force);
       await db.close();
     })()),

@@ -52,7 +52,7 @@ class Screen {
   }
 }
 
-test("four screens, two of them go offline and come back: all end the same", async () => {
+test("four screens, three of them go offline and come back: all end the same", async () => {
   const t = await team(server, ["member", "admin", "viewer"]);
   const people = [t.owner, t.member, t.admin, t.viewer];
   const tasks = [];
@@ -69,16 +69,15 @@ test("four screens, two of them go offline and come back: all end the same", asy
   }));
 
   await round(1);
-  screens[1].socket.disconnect();
-  screens[3].socket.disconnect();
-  await online(2);
+  const away = screens.slice(1);
+  away.forEach((s) => s.socket.disconnect());
+  await online(1);
   const missedFrom = screens[1].seq;
   await round(2);
-  await addTask(t.admin, t.done.id, "Made while two were away");
+  await addTask(t.admin, t.done.id, "Made while three were away");
   // They return in the middle of more changes.
   const third = round(3);
-  screens[1].socket.connect();
-  screens[3].socket.connect();
+  away.forEach((s) => s.socket.connect());
   await third;
   await online(4);
 

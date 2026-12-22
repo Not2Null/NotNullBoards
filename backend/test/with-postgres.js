@@ -1,10 +1,11 @@
 // Runs the whole suite against a real PostgreSQL that is downloaded by npm and lives in a temporary folder.
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import EmbeddedPostgres from "embedded-postgres";
 
 const port = await new Promise((resolve) => {
@@ -34,7 +35,10 @@ try {
     }).on("exit", resolve);
   });
 } finally {
-  await cluster.stop().catch((err) => console.error("Stopping PostgreSQL failed:", err.message));
+  // An orderly stop. The package itself kills the server on Windows, which can leave a child process behind.
+  const { pg_ctl } = await import(`@embedded-postgres/${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`);
+  await promisify(execFile)(pg_ctl, ["stop", "-D", path.join(dir, "data"), "-m", "fast", "-w", "-t", "20"])
+    .catch((err) => console.error("Stopping PostgreSQL failed:", err.message));
   await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
 }
-process.exitCode = code ?? 1;
+process.exit(code ?? 1);

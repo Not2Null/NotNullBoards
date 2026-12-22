@@ -30,7 +30,7 @@ browser ── /api ────────► Express ──► one transactio
 A client that misses something asks for `?since=seq`. Events are kept for seven days, mutation ids for two.
 
 **Order.** `position` is a fractional index compared byte by byte (`COLLATE "C"`), unique per list, archived tasks included.
-A move writes one row. Keys grow when tasks are dropped again and again into the same gap, about one character per six drops; they are never shortened.
+A move writes one row. Keys grow when tasks are dropped again and again into the same gap; they are never shortened.
 
 **Conflicts.** A task remembers the version at which each field last changed. Two people who edit different fields both keep their work; the same field gives `409`.
 

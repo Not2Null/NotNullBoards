@@ -114,14 +114,26 @@ test("a failing database gives a plain answer and the server goes on", async (ct
   }
 });
 
-test("closing lets a running request finish and can be called twice", async () => {
-  const server = await testServer();
+test("closing lets a running request finish before the database goes", async () => {
+  const server = await testServer({ bcryptCost: 11 }); // sign-in: a query, a slow comparison, then a transaction
   const p = await person(server);
-  const running = p.send("POST", "/me/password", { current: "correct horse", next: "another horse" });
-  await new Promise((r) => setTimeout(r, 5));
-  const [res] = await Promise.all([running, server.close()]);
-  assert.equal(res.status, 204);
+  const socket = await p.socket();
+  const order = [];
+  let answered;
+  const query = server.db.query;
+  const reached = new Promise((resolve) => {
+    server.db.query = (sql, params) => (/FROM tickln.users WHERE email/.test(sql) && resolve(), query(sql, params));
+  });
+  const login = p.send("POST", "/auth/login", { email: p.user.email, password: "correct horse" }).then((r) => (order.push("answer"), (answered = Date.now()), r));
+  await reached;
+  assert.deepEqual(order, [], "the request is still running");
+  const closed = Promise.all([server.close(), server.close()]).then(() => order.push("closed"));
+  const [res] = await Promise.all([login, closed]);
+  assert.equal(res.status, 200);
+  assert.deepEqual(order, ["answer", "closed"]);
+  assert.ok(Date.now() - answered < 2000, "no waiting for idle connections");
   await assert.rejects(fetch(`${server.url}/api/health`));
+  socket.close();
 });
 
 test("old people and tickets are copied once, the old tables stay as they were", async (ctx) => {

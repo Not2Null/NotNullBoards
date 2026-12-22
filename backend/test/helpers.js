@@ -30,10 +30,8 @@ export async function testServer({ prepare, ...overrides } = {}) {
   await prepare?.(db);
   const server = await startServer({ ...loadConfig({}), db, port: 0, bcryptCost: 4, ...overrides });
   const close = server.close;
-  server.close = async () => {
-    await close();
-    await database.drop();
-  };
+  let closed;
+  server.close = () => (closed ??= close().then(database.drop));
   server.sql = async (sql, params) => (await server.db.query(sql, params)).rows;
   return server;
 }
