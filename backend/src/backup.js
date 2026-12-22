@@ -14,23 +14,34 @@ import pg from "pg";
 const LEFT_OUT = ["sessions", "mail_links", "presence", "processes", "rate_limits"];
 const OWN = "n.nspname NOT LIKE 'pg\\_%' AND n.nspname <> 'information_schema'";
 
-/** What libpq reads from the environment. An argument with the password could be seen by everybody on the computer. */
+/**
+ * What libpq, and so pg_dump and pg_restore, reads from the environment. An argument with the password could be seen by everybody on the computer.
+ * The two read an address differently, for example when a host stands in it twice. So the app's own client reads it, and libpq gets the result:
+ * a backup or a restore goes to the database that the app uses.
+ */
 export function libpqEnv(url) {
-  // Node checks a certificate against the well-known authorities. pg_dump only does that when it is told to, and looks for a file otherwise.
-  const { hostname, port, username, password, pathname, searchParams } = new URL(url);
-  const param = (name) => searchParams.get(name) || undefined;
+  const { host, port, user, password, database, options, ssl, sslnegotiation } = new pg.Client({ connectionString: url }).connectionParameters;
+  const params = URL.canParse(url) ? new URL(url).searchParams : new URLSearchParams();
+  const param = (name) => params.getAll(name).at(-1) || undefined;
+  // The client checks a certificate against the well-known authorities unless it is told not to. libpq only does that when it is told to.
+  const mode = !ssl ? (param("sslmode") === "disable" ? "disable" : undefined)
+    : ssl.rejectUnauthorized === false ? "require" : ssl.checkServerIdentity ? "verify-ca" : "verify-full";
   const all = {
-    PGHOST: hostname.replace(/^\[|\]$/g, "") || param("host"), PGPORT: port || param("port"),
-    PGUSER: decodeURIComponent(username), PGPASSWORD: decodeURIComponent(password), PGDATABASE: decodeURIComponent(pathname.slice(1)),
-    PGSSLMODE: param("sslmode") === "no-verify" ? "require" : param("sslmode"), PGSSLROOTCERT: param("sslrootcert") ?? (param("sslmode") === "verify-full" ? "system" : undefined), PGCHANNELBINDING: param("channel_binding"),
+    PGHOST: host, PGPORT: String(port), PGUSER: user, PGPASSWORD: password, PGDATABASE: database, PGOPTIONS: options,
+    PGSSLMODE: mode, PGSSLROOTCERT: mode?.startsWith("verify") ? (param("sslrootcert") ?? process.env.PGSSLROOTCERT ?? "system") : undefined,
+    PGSSLCERT: param("sslcert"), PGSSLKEY: param("sslkey"), PGSSLNEGOTIATION: sslnegotiation, PGCHANNELBINDING: param("channel_binding"),
   };
   return Object.fromEntries(Object.entries(all).filter(([, value]) => value));
 }
 
-function run(program, args, env = {}) {
+// These say where to go, and only libpq knows some of them (PGHOSTADDR, PGSERVICE). What counts of them is in the result of the client already.
+const WHERE = /^PG(HOST|HOSTADDR|PORT|DATABASE|USER|PASSWORD|SERVICE|SERVICEFILE|OPTIONS|SSLMODE|REQUIRESSL|SSLNEGOTIATION|CHANNELBINDING|TARGETSESSIONATTRS)$/i;
+export const programEnv = (url, inherited = process.env) => ({ ...Object.fromEntries(Object.entries(inherited).filter(([name]) => !WHERE.test(name))), ...libpqEnv(url) });
+
+function run(program, args, env = process.env) {
   const file = process.env.PG_BIN ? path.join(process.env.PG_BIN, program) : program;
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(file, args, { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let out = "", err = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
@@ -59,7 +70,7 @@ export async function backup(url, file) {
   const part = `${file}.part`;
   const mask = process.umask(0o077); // it holds everybody's work and addresses, so only this account may read it
   try {
-    await run("pg_dump", ["--format=custom", "--no-password", ...LEFT_OUT.map((t) => `--exclude-table-data=tickln.${t}`), `--file=${part}`], libpqEnv(url));
+    await run("pg_dump", ["--format=custom", "--no-password", ...LEFT_OUT.map((t) => `--exclude-table-data=tickln.${t}`), `--file=${part}`], programEnv(url));
     await run("pg_restore", ["--list", part]);
     await rename(part, file);
   } catch (err) {
@@ -79,8 +90,10 @@ export async function restore(url, file) {
       WHERE c.relkind IN ('r', 'p') AND ${OWN} AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e') LIMIT 1`);
     if (rows.length) throw new Error(`The database isn't empty (it has ${rows[0].name}). Make a new one and restore into that.`);
   });
-  const env = libpqEnv(url);
-  await run("pg_restore", ["--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges", "--no-comments", "--no-password", `--dbname=${env.PGDATABASE}`, file], env);
+  const env = programEnv(url);
+  // As a bare name it would be read as an address if it had "=" in it.
+  const dbname = `dbname='${env.PGDATABASE.replace(/[\\']/g, "\\$&")}'`;
+  await run("pg_restore", ["--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges", "--no-comments", "--no-password", `--dbname=${dbname}`, file], env);
   return connected(url, async (q) => {
     if ((await q("SELECT to_regclass('tickln.boards') AS boards")).rows[0].boards) await startNewCount(q);
     await q("ANALYZE");

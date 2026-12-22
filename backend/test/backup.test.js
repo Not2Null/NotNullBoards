@@ -6,7 +6,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import bcrypt from "bcryptjs";
-import { backup, countRows, libpqEnv, restore, startNewCount, versionOf } from "../src/backup.js";
+import pg from "pg";
+import { backup, countRows, libpqEnv, programEnv, restore, startNewCount, versionOf } from "../src/backup.js";
 import { openDb } from "../src/db.js";
 import { addTask, Client, freshDatabase, team, testServer } from "./helpers.js";
 
@@ -22,12 +23,51 @@ async function dumps() {
 }
 const canDump = await dumps();
 
-test("the address of the database reaches pg_dump without its password being an argument", () => {
+test("the address of the database reaches pg_dump without its password being an argument", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "tickln-backup-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const ca = path.join(dir, "ca.pem");
+  await writeFile(ca, "a certificate"); // the client reads it at once
   assert.deepEqual(libpqEnv("postgres://us%40er:p%2Fw@db.example:6543/tick%20ln?sslmode=no-verify&channel_binding=require"),
     { PGHOST: "db.example", PGPORT: "6543", PGUSER: "us@er", PGPASSWORD: "p/w", PGDATABASE: "tick ln", PGSSLMODE: "require", PGCHANNELBINDING: "require" });
-  assert.deepEqual(libpqEnv("postgres://me@[::1]/x"), { PGHOST: "::1", PGUSER: "me", PGDATABASE: "x" });
+  assert.deepEqual(libpqEnv("postgres://me@[::1]/x"), { PGHOST: "::1", PGPORT: "5432", PGUSER: "me", PGDATABASE: "x" });
   assert.equal(libpqEnv("postgres://me@db.example/x?sslmode=verify-full").PGSSLROOTCERT, "system");
-  assert.equal(libpqEnv("postgres://me@db.example/x?sslmode=verify-full&sslrootcert=/ca.pem").PGSSLROOTCERT, "/ca.pem");
+  assert.equal(libpqEnv(`postgres://me@db.example/x?sslmode=verify-full&sslrootcert=${encodeURIComponent(ca)}`).PGSSLROOTCERT, ca);
+});
+
+test("a backup is as strict about the server as the app", () => {
+  const strict = (query) => {
+    const { PGSSLMODE, PGSSLROOTCERT } = libpqEnv(`postgres://me@db.example/x${query}`);
+    return [PGSSLMODE, PGSSLROOTCERT];
+  };
+  for (const query of ["?sslmode=require", "?sslmode=prefer", "?sslmode=verify-ca", "?ssl=true", "?sslmode=disable&sslmode=verify-full"]) assert.deepEqual(strict(query), ["verify-full", "system"], query);
+  for (const query of ["?sslmode=no-verify", "?uselibpqcompat=true&sslmode=require"]) assert.deepEqual(strict(query), ["require", undefined], query);
+  assert.deepEqual([strict(""), strict("?sslmode=disable")], [[undefined, undefined], ["disable", undefined]]);
+});
+
+test("what the environment says about another database doesn't reach pg_dump", () => {
+  const env = programEnv("postgres://me:pw@one.example/app", { PATH: "/bin", PGHOSTADDR: "192.0.2.1", PGSERVICE: "other", PgHost: "two.example", PGOPTIONS: "-c x=y", PGPASSFILE: "/pass" });
+  assert.deepEqual(env, { PATH: "/bin", PGPASSFILE: "/pass", PGHOST: "one.example", PGPORT: "5432", PGUSER: "me", PGPASSWORD: "pw", PGDATABASE: "app" });
+});
+
+test("a backup goes where the app goes, however the address is written", () => {
+  for (const url of [
+    "postgres://me:pw@one.example:5433/app",
+    "postgres://me:pw@one.example/app?host=two.example",
+    "postgres://me:pw@one.example:5433/app?port=6000",
+    "postgres://me:pw@one.example:5433/app?host=two.example&port=6000&host=three.example",
+    "postgres://me:pw@one.example/app?user=other&password=secret&database=elsewhere&dbname=elsewhere",
+    "postgres://me:pw@/app?host=/var/run/postgresql",
+    "postgres://me:pw@%2Fvar%2Frun%2Fpostgresql/app",
+    "postgres://me:pw@one.example/a%2Fb",
+    "postgres://me:pw@one.example",
+    "postgres:///app",
+  ]) {
+    const app = new pg.Client({ connectionString: url });
+    const env = libpqEnv(url);
+    assert.deepEqual([env.PGHOST, env.PGPORT, env.PGUSER, env.PGPASSWORD, env.PGDATABASE],
+      [app.host, String(app.port), app.user, app.password ?? undefined, app.database], url);
+  }
 });
 
 test("the command says what is missing", async (t) => {
@@ -115,7 +155,12 @@ test("a backup comes back whole: every row, the old tables, and people can sign 
   await assert.rejects(restore(target.config.databaseUrl, path.join(dir, "half.dump")), /pg_restore failed/);
 
   const before = await countRows((sql) => server.db.query(sql));
-  const counts = await restore(target.config.databaseUrl, file);
+  // Written so that somebody who only looks at the front would go elsewhere.
+  const other = new URL(target.config.databaseUrl);
+  other.searchParams.set("host", other.hostname);
+  other.searchParams.set("port", other.port);
+  Object.assign(other, { hostname: "nowhere.invalid", port: "1" });
+  const counts = await restore(other.href, file);
   // One task fewer, with its event and its line in the history; and nobody is signed in.
   const expected = { ...before };
   for (const table of ["tasks", "events", "activity"]) expected[`tickln.${table}`] -= 1;
