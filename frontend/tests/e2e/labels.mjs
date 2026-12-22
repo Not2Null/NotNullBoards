@@ -24,9 +24,11 @@ try {
   await page.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: /^Task \d+: Fix the invoice$/ }).click();
   await page.locator('#task-title').waitFor({ timeout: 10000 });
-  const chip = page.getByRole('button', { name: 'Customer', exact: true });
-  await chip.click();
-  await page.getByRole('button', { name: 'Customer', pressed: true }).waitFor({ timeout: 10000 }).then(
+  await page.getByRole('button', { name: 'Add labels' }).click();
+  await page.getByRole('option', { name: 'Customer' }).click();
+  await page.getByRole('option', { name: 'Customer', selected: true }).waitFor({ timeout: 10000 });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Labels: Customer/ }).waitFor({ timeout: 10000 }).then(
     () => check(results, 'the label can be applied to a task', true),
     () => check(results, 'the label can be applied to a task', false),
   );

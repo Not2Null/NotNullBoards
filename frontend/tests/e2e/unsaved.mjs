@@ -30,10 +30,10 @@ try {
   await box.waitFor();
   check(results, 'text is still there after closing and opening the task', (await box.inputValue()) === 'Twenty minutes of careful writing');
   broken = false;
-  await page.getByRole('button', { name: 'Save again' }).click();
-  await page.getByRole('button', { name: 'Save again' }).waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('button', { name: 'Try again' }).waitFor({ state: 'hidden' });
   await page.waitForFunction((t) => fetch(`/api/tasks/${t}`).then((r) => r.json()).then((d) => d.task.description === 'Twenty minutes of careful writing'), id);
-  check(results, '“Save again” saves it', true);
+  check(results, '“Try again” saves it', true);
 
   broken = true;
   await page.getByRole('button', { name: /^Title:/ }).click();
@@ -84,6 +84,7 @@ try {
   // The date field, typed key by key and then left half finished.
   const sent = [];
   page.on('request', (r) => r.method() === 'PATCH' && sent.push(JSON.parse(r.postData()).dueOn));
+  await page.getByRole('button', { name: 'Add due date' }).click();
   const due = page.locator('input[type=date]');
   await due.focus();
   for (const key of '03152027') {
@@ -103,13 +104,17 @@ try {
   id = tasks[3];
   await call(page, 'PATCH', `/tasks/${id}`, { version: 1, description: Array.from({ length: 80 }, (_, i) => `Line ${i}`).join('\n'), archived: true });
   await page.goto(`${url}/archive/t/${id}`);
-  await box.waitFor();
-  await box.focus();
-  await page.keyboard.press('PageDown');
-  await page.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA' && document.activeElement.scrollTop > 0).then(
-    () => check(results, 'a long read-only description scrolls with the keyboard', true),
-    () => check(results, 'a long read-only description scrolls with the keyboard', false),
-  );
+  // It is words on the page rather than a field, and the panel scrolls from where the focus starts.
+  const last = page.getByText('Line 79');
+  await last.waitFor();
+  await page.locator('h2#task-title').focus();
+  const seen = () => last.evaluate((el) => el.getBoundingClientRect().bottom <= window.innerHeight);
+  const before = await seen();
+  for (let i = 0; i < 8 && !(await seen()); i += 1) {
+    await page.keyboard.press('PageDown');
+    await page.waitForTimeout(250);
+  }
+  check(results, 'a long read-only description scrolls with the keyboard', !before && (await seen()));
 } catch (e) {
   check(results, 'unsaved run', false, e.message.split('\n')[0]);
   await shot(page, 'unsaved-failure').catch(() => {});

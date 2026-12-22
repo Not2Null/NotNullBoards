@@ -10,7 +10,7 @@ const slip = (title) => page.getByRole('button', { name: new RegExp(`^Task \\d+:
 
 async function listOf(title) {
   await slip(title).click();
-  const value = await page.locator('select[aria-labelledby="k-list"]').evaluate((el) => el.selectedOptions[0]?.textContent ?? '');
+  const value = await page.getByTestId('task-panel').getByRole('combobox', { name: 'List', exact: true }).evaluate((el) => el.selectedOptions[0]?.textContent ?? '');
   await page.getByRole('button', { name: 'Close task' }).click();
   await page.waitForURL((u) => !u.pathname.includes('/t/'));
   return value?.trim();

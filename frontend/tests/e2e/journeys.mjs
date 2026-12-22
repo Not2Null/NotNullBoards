@@ -62,11 +62,12 @@ try {
   check(results, 'task title edit saves', true);
 
   // Comment and checklist.
-  await page.getByPlaceholder('Write a comment. Ctrl+Enter posts.').fill('Draft is in the shared doc.');
+  await page.getByRole('textbox', { name: 'Write a comment' }).fill('Draft is in the shared doc.');
   await page.getByRole('button', { name: 'Post comment' }).click();
   await page.getByText('Draft is in the shared doc.').waitFor({ timeout: 10000 });
   check(results, 'comment posts and shows', true);
 
+  await page.getByRole('button', { name: 'Add checklist' }).click();
   await page.getByPlaceholder('Add an item').fill('Check the numbers');
   await page.getByPlaceholder('Add an item').press('Enter');
   await page.getByText('Check the numbers').waitFor({ timeout: 10000 });
