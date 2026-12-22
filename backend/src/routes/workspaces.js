@@ -1,14 +1,16 @@
 import { Router } from "express";
-import { getTask, toBoard, toLabel, toMember } from "../board-data.js";
-import { ApiError } from "../errors.js";
+import { generateNKeysBetween } from "fractional-indexing";
+import { getTask, toBoard, toLabel, toList, toMember } from "../board-data.js";
+import { ApiError, invalid, Problem } from "../errors.js";
 import { newToken, requireSession } from "../session.js";
-import { isId, LABEL_COLORS, oneOf, parse, text } from "../validate.js";
+import { forget } from "../updates.js";
+import { id, isId, LABEL_COLORS, nullable, oneOf, parse, starterLists, text } from "../validate.js";
 import { addEvent, atLeast, checkLimit, inWorkspace, membership, uniqueName } from "../work.js";
 
 const INVITE_DAYS = 7;
 const INVITE_ROLES = ["admin", "member", "viewer"];
 const toWorkspace = (r) => ({ id: r.id, name: r.name });
-const toInvite = (r) => ({ id: r.id, role: r.role, createdBy: r.created_by, expiresAt: r.expires_at.toISOString() });
+const toInvite = (r) => ({ id: r.id, role: r.role, boardId: r.board_id, createdBy: r.created_by, expiresAt: r.expires_at.toISOString() });
 const name = text("Name", 80);
 const labelName = text("Name", 40);
 const MEMBER = "SELECT m.*, u.name, u.color FROM tickln.members m JOIN tickln.users u ON u.id = m.user_id";
@@ -19,20 +21,24 @@ export function workspaceRoutes({ db, command }) {
 
   router.get("/invites/:token", async (req, res) => {
     const invite = await findInvite((sql, params) => db.query(sql, params), req.params.token);
-    res.json({ workspaceName: invite.workspace_name, role: invite.role });
+    // Anybody with the link sees this, so it has names and no ids.
+    res.json({
+      inviterName: invite.inviter_name, workspaceName: invite.workspace_name, boardName: invite.board_name, role: invite.role, expiresAt: invite.expires_at.toISOString() });
   });
 
   router.use(["/workspaces", "/invites"], requireSession);
 
+  // With a board name it makes the workspace and its first board together, or neither.
   router.post("/workspaces", command(async () => {}, async (w) => {
-    const input = parse(w.body, { name });
+    const input = parse(w.body, { name }, { boardName: text("The board name", 80), lists: starterLists });
+    if (input.lists && !input.boardName) throw invalid({ boardName: new Problem("EMPTY", {}, "The board name") });
     await checkLimit(w.q, "LIMIT_WORKSPACES", "members", "user_id", w.user.id, 100);
     // What a sample person makes is removed together with that person.
     const workspace = (await w.q("INSERT INTO tickln.workspaces (name, expires_at) VALUES ($1, $2) RETURNING *", [
       input.name, w.user.expires_at])).rows[0];
     await w.q("INSERT INTO tickln.members (workspace_id, user_id, role) VALUES ($1, $2, 'owner')", [workspace.id, w.user.id]);
     w.after.push((live) => live.memberAdded(workspace.id, w.user.id));
-    return { workspace: toWorkspace(workspace) };
+    return { workspace: toWorkspace(workspace), ...(input.boardName && (await createBoard(w.q, workspace.id, input.boardName, input.lists))) };
   }));
 
   router.get("/workspaces/:id", async (req, res) => {
@@ -42,13 +48,14 @@ export function workspaceRoutes({ db, command }) {
       const members = await q(`${MEMBER} WHERE m.workspace_id = $1 ORDER BY m.joined_at, m.user_id`, of);
       const boards = await q("SELECT * FROM tickln.boards WHERE workspace_id = $1 ORDER BY created_at, id", of);
       const labels = await q("SELECT * FROM tickln.labels WHERE workspace_id = $1 ORDER BY created_at, id", of);
-      // People who left but whose name still belongs to tasks, comments or history.
+      // People who left but whose name still belongs to tasks, comments, history or a mention.
       const former = await q(
         `SELECT u.id AS user_id, u.name, u.color FROM tickln.users u
          WHERE NOT EXISTS (SELECT 1 FROM tickln.members m WHERE m.workspace_id = $1 AND m.user_id = u.id) AND u.id IN (
            SELECT t.created_by FROM tickln.tasks t JOIN tickln.boards b ON b.id = t.board_id WHERE b.workspace_id = $1
            UNION SELECT c.user_id FROM tickln.comments c JOIN tickln.tasks t ON t.id = c.task_id JOIN tickln.boards b ON b.id = t.board_id WHERE b.workspace_id = $1
-           UNION SELECT a.user_id FROM tickln.activity a JOIN tickln.tasks t ON t.id = a.task_id JOIN tickln.boards b ON b.id = t.board_id WHERE b.workspace_id = $1)
+           UNION SELECT a.user_id FROM tickln.activity a JOIN tickln.tasks t ON t.id = a.task_id JOIN tickln.boards b ON b.id = t.board_id WHERE b.workspace_id = $1
+           UNION SELECT x.user_id FROM tickln.mentions x JOIN tickln.tasks t ON t.id = x.task_id JOIN tickln.boards b ON b.id = t.board_id WHERE b.workspace_id = $1)
          ORDER BY u.name`, of);
       return {
         workspace: toWorkspace(workspace), members: members.rows.map(toMember), boards: boards.rows.map(toBoard), labels: labels.rows.map(toLabel),
@@ -102,6 +109,9 @@ export function workspaceRoutes({ db, command }) {
       `DELETE FROM tickln.task_assignees a USING tickln.tasks t, tickln.boards b
        WHERE a.user_id = $2 AND t.id = a.task_id AND b.id = t.board_id AND b.workspace_id = $1 RETURNING t.id`, [w.workspace.id, target.user_id]);
     await touchTasks(w, rows.map((r) => r.id), "assigneeIds");
+    await forget(w,
+      `user_id = $2 AND task_id IN (SELECT t.id FROM tickln.tasks t JOIN tickln.boards b ON b.id = t.board_id WHERE b.workspace_id = $1)`,
+      [w.workspace.id, target.user_id]);
     // Somebody who was removed must not come back with a link they still have.
     await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND ($2 OR created_by = $3)", [w.workspace.id, !leaving, target.user_id]);
     await w.q("DELETE FROM tickln.members WHERE workspace_id = $1 AND user_id = $2", [w.workspace.id, target.user_id]);
@@ -126,14 +136,18 @@ export function workspaceRoutes({ db, command }) {
   }));
 
   router.post("/workspaces/:id/invites", command(inWorkspace("admin"), async (w) => {
-    const { role } = parse(w.body, { role: oneOf("Role", INVITE_ROLES) });
+    const { role, boardId = null } = parse(w.body, { role: oneOf("Role", INVITE_ROLES) }, { boardId: nullable(id("The board")) });
     if (role === "admin" && w.role !== "owner") throw new ApiError("ONLY_OWNER_INVITES_ADMINS");
+    if (boardId) {
+      const { rows } = await w.q("SELECT 1 FROM tickln.boards WHERE id = $1 AND workspace_id = $2 AND NOT archived", [boardId, w.workspace.id]);
+      if (!rows.length) throw invalid({ boardId: "BOARD_NOT_HERE" });
+    }
     await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND expires_at < now()", [w.workspace.id]);
     await checkLimit(w.q, "LIMIT_INVITES", "invites", "workspace_id", w.workspace.id, 100);
     const token = newToken();
     const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
-    const { rows } = await w.q("INSERT INTO tickln.invites (token, workspace_id, role, created_by, expires_at) VALUES ($1, $2, $3, $4, $5) RETURNING *", [
-      token, w.workspace.id, role, w.user.id, expiresAt]);
+    const { rows } = await w.q("INSERT INTO tickln.invites (token, workspace_id, role, created_by, expires_at, board_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *", [
+      token, w.workspace.id, role, w.user.id, expiresAt, boardId]);
     return { invite: { ...toInvite(rows[0]), token } };
   }));
 
@@ -153,7 +167,7 @@ export function workspaceRoutes({ db, command }) {
       if (w.user.demo) await w.q("UPDATE tickln.users SET expires_at = greatest(expires_at, $2) WHERE id = $1", [w.user.id, end]);
       w.after.push((live) => live.memberAdded(workspaceId, w.user.id), (live) => live.workspaceChanged(workspaceId));
     }
-    return { workspaceId };
+    return { workspaceId, boardId: w.invite.open_board };
   }));
 
   router.post("/workspaces/:id/labels", command(inWorkspace("member"), async (w) => {
@@ -189,20 +203,32 @@ export function workspaceRoutes({ db, command }) {
   }));
 
   router.post("/workspaces/:id/boards", command(inWorkspace("member"), async (w) => {
-    const input = parse(w.body, { name });
+    const input = parse(w.body, { name }, { lists: starterLists });
     await checkLimit(w.q, "LIMIT_BOARDS", "boards", "workspace_id", w.workspace.id, 100);
-    const { rows } = await w.q("INSERT INTO tickln.boards (workspace_id, name) VALUES ($1, $2) RETURNING *", [w.workspace.id, input.name]);
     changed(w);
-    return { board: toBoard(rows[0]) };
+    return createBoard(w.q, w.workspace.id, input.name, input.lists);
   }));
 
   return router;
 }
 
+/** A board with its first lists. Nobody can have it open yet, so there are no events: its numbers start with the first change. */
+async function createBoard(q, workspaceId, boardName, lists = []) {
+  const board = (await q("INSERT INTO tickln.boards (workspace_id, name) VALUES ($1, $2) RETURNING *", [workspaceId, boardName])).rows[0];
+  const positions = generateNKeysBetween(null, null, lists.length);
+  const { rows } = await q(
+    `INSERT INTO tickln.lists (board_id, name, position, finished)
+     SELECT $1, x.name, x.position, x.finished FROM jsonb_to_recordset($2::jsonb) AS x(name text, position text, finished boolean) RETURNING *`,
+    [board.id, JSON.stringify(lists.map((l, i) => ({ ...l, position: positions[i] })))]);
+  return { board: toBoard(board), lists: rows.map(toList).sort((a, b) => (a.position < b.position ? -1 : 1)) };
+}
+
+/** An invitation that still works. An archived board counts as none, and the person lands in the workspace. */
 async function findInvite(q, token) {
   const { rows } = await q(
-    `SELECT i.*, w.name AS workspace_name, w.expires_at AS workspace_expires_at
-     FROM tickln.invites i JOIN tickln.workspaces w ON w.id = i.workspace_id
+    `SELECT i.*, w.name AS workspace_name, w.expires_at AS workspace_expires_at, u.name AS inviter_name, b.id AS open_board, b.name AS board_name
+     FROM tickln.invites i JOIN tickln.workspaces w ON w.id = i.workspace_id JOIN tickln.users u ON u.id = i.created_by
+       LEFT JOIN tickln.boards b ON b.id = i.board_id AND NOT b.archived
      WHERE i.token = $1 AND i.expires_at > now() AND (w.expires_at IS NULL OR w.expires_at > now())`, [String(token).replaceAll("\0", "")]);
   if (!rows[0]) throw new ApiError("INVITE_INVALID");
   return rows[0];

@@ -31,7 +31,13 @@ export async function migrate(db) {
 export async function copyOldData(db) {
   await db.tx(async (q) => {
     await q("SELECT pg_advisory_xact_lock(743215)");
+    const known = await q("SELECT new_id FROM tickln.legacy_copies WHERE kind = 'board'");
     const { rows } = await q("SELECT * FROM tickln.copy_old_data()");
+    // The boards that this copy made. On older ones people may have chosen another list for finished work, or none.
+    await q(
+      `UPDATE tickln.lists SET finished = true WHERE name = 'Done' AND board_id IN (
+         SELECT new_id FROM tickln.legacy_copies WHERE kind = 'board' AND new_id NOT IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid))`,
+      [JSON.stringify(known.rows.map((r) => r.new_id))]);
     for (const { made, made_id: id } of rows) {
       const task = await getTask(q, id);
       // A list is only made for a ticket, so its first task says who owns it.

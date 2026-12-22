@@ -13,7 +13,8 @@ const LABELS = { design: "violet", copy: "teal", hardware: "orange", website: "b
 
 const DUSK = "Dusk is our first product: a small bedside lamp that dims slowly over half an hour.";
 
-// [title, { by, who, labels, priority, due (days from today), text, checks ("x " = done), comments: [who, hours ago, text], age (days) }]
+// [title, { by, who, labels, priority, due (days from today), text, checks ("x " = done), comments: [who, hours ago, text], age (days),
+//   asked: [who assigned the visitor, hours ago] }]. {maya} in a comment mentions the visitor. The last list of each board is for finished work.
 const BOARDS = [
   {
     name: "Dusk lamp launch",
@@ -27,11 +28,11 @@ const BOARDS = [
         ["Write the launch email to the waiting list", { by: "maya", who: ["priya"], labels: ["copy"], priority: "high", due: 4, text: `${DUSK}\n\nThe email goes to the 412 people on the waiting list. One picture, one paragraph, one button.`, checks: ["Agree on the subject line", "First draft", "Read it aloud with Maya", "Send a test to ourselves"], age: 8 }],
         ["Pack and label the first 60 lamps", { by: "tomas", who: ["tomas", "jonah"], labels: ["hardware"], due: 9, checks: ["Order 60 boxes", "Print care cards", "Weigh one finished parcel"], age: 7 }],
         ["Plan launch day hour by hour", { by: "maya", who: ["maya"], priority: "medium", due: 7, text: "Who answers mail, who watches orders, who posts what and when.", age: 4 }],
-        ["Answer the press questions about battery life", { by: "priya", who: ["tomas"], labels: ["press"], priority: "medium", due: 2, age: 3, comments: [["priya", 20, "They need it before the weekend. Two sentences are enough."]] }],
+        ["Answer the press questions about battery life", { by: "priya", who: ["tomas", "maya"], asked: ["priya", 19], labels: ["press"], priority: "medium", due: 2, age: 3, comments: [["priya", 20, "They need it before the weekend. Two sentences are enough."]] }],
       ],
       "In progress": [
-        ["Fix the flicker at the lowest brightness", { by: "tomas", who: ["tomas"], labels: ["hardware", "blocker"], priority: "urgent", due: 1, text: "Below 4 % some lamps flicker for a second. It happens with the older power supply only.", checks: ["x Reproduce it with three lamps", "x Compare both power supplies", "Test the new firmware overnight", "Update the lamps we already built"], age: 6, comments: [["jonah", 30, "Lamp 14 did it again last night, I have it on video."], ["tomas", 27, "Thanks, that helped. The new firmware is on lamps 14 to 16 now."], ["maya", 5, "If tonight looks good we keep the date."]] }],
-        ["Product photos in a real bedroom", { by: "jonah", who: ["jonah", "priya"], labels: ["design"], priority: "high", due: 3, text: "Evening light, no props that date the picture. We need one wide shot and four details.", checks: ["x Find a room", "x Test shots", "Shoot", "Choose five pictures"], age: 10, comments: [["priya", 46, "The test shots by the window are the ones."]] }],
+        ["Fix the flicker at the lowest brightness", { by: "tomas", who: ["tomas"], labels: ["hardware", "blocker"], priority: "urgent", due: 1, text: "Below 4 % some lamps flicker for a second. It happens with the older power supply only.", checks: ["x Reproduce it with three lamps", "x Compare both power supplies", "Test the new firmware overnight", "Update the lamps we already built"], age: 6, comments: [["jonah", 30, "Lamp 14 did it again last night, I have it on video."], ["tomas", 27, "Thanks, that helped. The new firmware is on lamps 14 to 16 now."], ["maya", 5, "If tonight looks good we keep the date."], ["tomas", 2, "Agreed. I'll look at the lamps first thing tomorrow."]] }],
+        ["Product photos in a real bedroom", { by: "jonah", who: ["jonah", "priya"], labels: ["design"], priority: "high", due: 3, text: "Evening light, no props that date the picture. We need one wide shot and four details.", checks: ["x Find a room", "x Test shots", "Shoot", "Choose five pictures"], age: 10, comments: [["priya", 46, "The test shots by the window are the ones."], ["jonah", 4, "{maya} the room is ours on Thursday evening. Can you come and hold the light?"]] }],
         ["Agree on the price for the first month", { by: "maya", who: ["maya", "tomas"], priority: "high", due: -1, text: "Parts and packing cost 31 per lamp. Options on the table: 69, 79 or 89.", age: 11, comments: [["tomas", 52, "79 leaves room for returns."]] }],
       ],
       Done: [
@@ -86,7 +87,8 @@ export async function createDemo(q, config) {
 
   const people = Object.fromEntries(PEOPLE.map((p) => [p.key, randomUUID()]));
   const labels = Object.fromEntries(Object.keys(LABELS).map((l) => [l, randomUUID()]));
-  const boards = [], lists = [], tasks = [], assignees = [], taskLabels = [], comments = [], activity = [];
+  const boards = [], lists = [], tasks = [], assignees = [], taskLabels = [], comments = [], activity = [], updates = [], mentions = [];
+  const visitor = people.maya;
 
   BOARDS.forEach((b, boardIndex) => {
     const board = { id: randomUUID(), workspace_id: workspaceId, name: b.name, last_number: 0, created_at: ago(24 * 40 - boardIndex) };
@@ -94,14 +96,14 @@ export async function createDemo(q, config) {
     const listPositions = generateNKeysBetween(null, null, Object.keys(b.lists).length);
     const all = [];
     Object.entries(b.lists).forEach(([listName, items], listIndex) => {
-      const list = { id: randomUUID(), board_id: board.id, name: listName, position: listPositions[listIndex] };
+      const list = { id: randomUUID(), board_id: board.id, name: listName, position: listPositions[listIndex], finished: listIndex === listPositions.length - 1 };
       lists.push(list);
       const positions = generateNKeysBetween(null, null, items.length);
       items.forEach(([title, t], i) => {
         const id = randomUUID();
         const said = t.comments ?? [];
-        const first = lists.find((l) => l.board_id === board.id).id;
-        const moved = first !== list.id ? ago(Math.max(t.age * 8, 1)) : null;
+        const first = lists.find((l) => l.board_id === board.id);
+        const moved = first !== list ? ago(Math.max(t.age * 8, 1)) : null;
         all.push({
           id, board_id: board.id, list_id: list.id, position: positions[i], title, description: t.text ?? "", priority: t.priority ?? "none", due: t.due,
           checklist: (t.checks ?? []).map((c) => ({ id: randomUUID(), text: c.replace(/^x /, ""), done: c.startsWith("x ") })),
@@ -109,9 +111,23 @@ export async function createDemo(q, config) {
         });
         (t.who ?? []).forEach((who, ord) => assignees.push({ task_id: id, user_id: people[who], ord }));
         (t.labels ?? []).forEach((label, ord) => taskLabels.push({ task_id: id, label_id: labels[label], ord }));
-        said.forEach(([who, hours, body]) => comments.push({ task_id: id, user_id: people[who], body, created_at: ago(hours) }));
-        activity.push({ task_id: id, user_id: people[t.by], kind: "created", data: { listId: first }, created_at: ago(t.age * 24) });
-        if (moved) activity.push({ task_id: id, user_id: people[t.who?.[0] ?? t.by], kind: "moved", data: { from: first, to: list.id }, created_at: moved });
+        // The visitor finds the updates that the app itself would have written. Older than a day counts as read.
+        const news = (by, kind, hours, comment_id = null) => updates.push({
+          user_id: visitor, actor_id: people[by], task_id: id, comment_id, kind, created_at: ago(hours), read_at: hours > 24 ? ago(hours - 1) : null });
+        said.forEach(([who, hours, words], n) => {
+          const comment = { id: randomUUID(), task_id: id, user_id: people[who], body: words.replaceAll("{maya}", `@[${visitor}]`), created_at: ago(hours) };
+          comments.push(comment);
+          const mentioned = words.includes("{maya}");
+          if (mentioned) mentions.push({ task_id: id, user_id: visitor });
+          const follows = (t.who?.includes("maya") && !(t.asked?.[1] < hours)) || said.slice(0, n).some(([earlier]) => earlier === "maya");
+          if (who !== "maya" && (mentioned || follows)) news(who, mentioned ? "mentioned" : "commented", hours, comment.id);
+        });
+        if (t.asked) {
+          news(t.asked[0], "assigned", t.asked[1]);
+          activity.push({ task_id: id, user_id: people[t.asked[0]], kind: "assignees", data: { added: [visitor], removed: [] }, created_at: ago(t.asked[1]) });
+        }
+        activity.push({ task_id: id, user_id: people[t.by], kind: "created", data: { listId: first.id, listName: first.name }, created_at: ago(t.age * 24) });
+        if (moved) activity.push({ task_id: id, user_id: people[t.who?.[0] ?? t.by], kind: "moved", data: { from: first.id, to: list.id, fromName: first.name, toName: list.name }, created_at: moved });
       });
     });
     all.sort((x, y) => (x.created_at < y.created_at ? -1 : 1)).forEach((task) => tasks.push({ ...task, number: ++board.last_number }));
@@ -129,13 +145,16 @@ export async function createDemo(q, config) {
   await insert("labels", { id: "uuid", workspace_id: "uuid", name: "text", color: "text", created_at: "timestamptz" },
     Object.entries(LABELS).map(([name, color], i) => ({ id: labels[name], workspace_id: workspaceId, name, color, created_at: ago(24 * 40 - i) })));
   await insert("boards", { id: "uuid", workspace_id: "uuid", name: "text", last_number: "integer", created_at: "timestamptz" }, boards);
-  await insert("lists", { id: "uuid", board_id: "uuid", name: "text", position: "text" }, lists);
+  await insert("lists", { id: "uuid", board_id: "uuid", name: "text", position: "text", finished: "boolean" }, lists);
   await insert("tasks", { id: "uuid", board_id: "uuid", list_id: "uuid", number: "integer", position: "text", title: "text", description: "text", priority: "text",
     due_on: "date", checklist: "jsonb", created_by: "uuid", created_at: "timestamptz", updated_at: "timestamptz" }, tasks);
   await insert("task_assignees", { task_id: "uuid", user_id: "uuid", ord: "integer" }, assignees);
   await insert("task_labels", { task_id: "uuid", label_id: "uuid", ord: "integer" }, taskLabels);
-  await insert("comments", { task_id: "uuid", user_id: "uuid", body: "text", created_at: "timestamptz" }, comments);
+  await insert("comments", { id: "uuid", task_id: "uuid", user_id: "uuid", body: "text", created_at: "timestamptz" }, comments);
   await insert("activity", { task_id: "uuid", user_id: "uuid", kind: "text", data: "jsonb", created_at: "timestamptz" }, activity);
+  await insert("mentions", { task_id: "uuid", user_id: "uuid" }, mentions);
+  await insert("updates", { user_id: "uuid", actor_id: "uuid", task_id: "uuid", comment_id: "uuid", kind: "text", created_at: "timestamptz", read_at: "timestamptz" },
+    updates.sort((a, b) => (a.created_at < b.created_at ? -1 : 1)));
 
-  return { user: users.rows.find((u) => u.id === people.maya), workspaceId, boardId: boards[0].id };
+  return { user: users.rows.find((u) => u.id === visitor), workspaceId, boardId: boards[0].id };
 }

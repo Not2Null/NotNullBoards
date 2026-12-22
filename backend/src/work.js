@@ -53,20 +53,20 @@ export function commands({ db, live }) {
       .update(JSON.stringify([req.method, req.path, secret ? null : (req.body ?? null)])).digest("hex");
 
     const work = await db.tx(async (q) => {
-      const w = { q, req, user: req.session.user, body: req.body, mutationId: id, firstSeq: new Map(), after: [] };
+      const w = { q, req, user: req.session.user, body: req.body, mutationId: id, firstSeq: new Map(), unread: new Set(), after: [] };
       const stored = async () => {
         const row = (await q("SELECT * FROM tickln.mutations WHERE user_id = $1 AND id = $2", [w.user.id, id])).rows[0];
         if (row && row.fingerprint !== fingerprint) throw new ApiError("MUTATION_REUSED");
         return row;
       };
       const before = id && (await stored());
-      if (before?.status === 204) return { answer: undefined, after: [], firstSeq: new Map() };
+      if (before?.status === 204) return { ...w, answer: undefined };
       await open(w);
       if (id) {
         const mine = await q(
           `INSERT INTO tickln.mutations (user_id, id, fingerprint) VALUES ($1, $2, $3)
            ON CONFLICT DO NOTHING RETURNING id`, [w.user.id, id, fingerprint]);
-        if (!mine.rows.length) return { answer: (await stored())?.body ?? undefined, after: [], firstSeq: new Map() };
+        if (!mine.rows.length) return { ...w, answer: (await stored())?.body ?? undefined };
       }
       w.answer = await run(w);
       if (id) {
@@ -82,6 +82,7 @@ export function commands({ db, live }) {
     try {
       for (const tell of work.after) await tell(live);
       for (const [boardId, seq] of work.firstSeq) await live.publish(boardId, seq);
+      await live.tellUnread(work.unread);
     } catch (err) {
       console.error("Live update failed, clients will catch up:", err);
     }
