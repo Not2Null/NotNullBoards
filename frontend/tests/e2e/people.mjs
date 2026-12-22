@@ -39,7 +39,7 @@ await page.getByText('No link is open.', { exact: false }).waitFor();
   await two.page.goto(a.url);
   await live(two.page);
   await two.context.setOffline(true);
-  await two.page.getByText('Offline, reconnecting…').waitFor();
+  await two.page.getByText('Offline. You can read this board', { exact: false }).waitFor();
   const { label } = await call(page, 'POST', `/workspaces/${a.ws}/labels`, { name: 'Urgentish', color: 'red' });
   await call(page, 'PATCH', `/tasks/${a.tasks[0]}`, { version: 1, labelIds: [label.id] });
   await two.context.setOffline(false);
@@ -47,7 +47,7 @@ await page.getByText('No link is open.', { exact: false }).waitFor();
   check(results, 'a label made while offline shows after reconnecting', true);
 
   await two.context.setOffline(true);
-  await two.page.getByText('Offline, reconnecting…').waitFor();
+  await two.page.getByText('Offline. You can read this board', { exact: false }).waitFor();
   const members = (await call(page, 'GET', `/workspaces/${a.ws}`)).members;
   await call(page, 'DELETE', `/workspaces/${a.ws}/members/${members.find((m) => m.role === 'member').userId}`);
   await two.context.setOffline(false);

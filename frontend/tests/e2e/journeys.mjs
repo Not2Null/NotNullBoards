@@ -85,7 +85,8 @@ try {
   await page.getByText('Write the launch note', { exact: true }).click();
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await page.waitForURL((u) => !u.pathname.includes('/t/'), { timeout: 10000 });
-  await page.getByRole('navigation', { name: 'Board views' }).getByRole('link', { name: 'Archive', exact: true }).click();
+  await page.getByRole('button', { name: 'Board options' }).click();
+  await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
   await page.waitForURL(/\/archive$/, { timeout: 10000 });
   await page.getByRole('button', { name: 'Restore' }).first().waitFor({ timeout: 10000 });
   await shot(page, 'journey-archive');
