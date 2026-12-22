@@ -12,11 +12,19 @@ type Channels = {
   /** How many of my updates are unread, sent whenever one is added, read or removed. */
   updates: (unread: number) => void;
   unauthorized: () => void;
+  /** The server answers, but WebSocket doesn't get through: a proxy or a browser extension is in the way. */
+  blocked: () => void;
 };
 
 type JoinResult = { ok: true; seq: number } | { ok: false; code: string };
 
 type AnyFn = (...args: never[]) => void;
+
+/**
+ * Gives up an attempt that hangs. The library forgets it without closing it, and a browser makes one handshake with a
+ * server at a time, so every later attempt would wait behind it.
+ */
+const dropAttempt = (s: Socket) => void s.io.engine?.transport?.close();
 
 /**
  * One socket per browser tab, same origin, cookies included. Board rooms are joined on demand; the
@@ -26,6 +34,8 @@ class Realtime {
   private socket: Socket | null = null;
   private wantBoard: string | null = null;
   private listeners: Partial<Record<keyof Channels, Set<AnyFn>>> = {};
+  /** Attempts in a row that didn't get through. */
+  private failed = 0;
   connected = false;
 
   on<K extends keyof Channels>(channel: K, fn: Channels[K]): () => void {
@@ -60,7 +70,9 @@ class Realtime {
     const s = io({
       path: '/socket.io',
       withCredentials: true,
-      transports: ['websocket', 'polling'],
+      // WebSocket only: long polling would need all requests of a tab to reach the same API process.
+      transports: ['websocket'],
+      timeout: 8000,
       reconnectionDelay: 500,
       reconnectionDelayMax: 5000,
     });
@@ -68,6 +80,7 @@ class Realtime {
 
     s.on('connect', () => {
       this.connected = true;
+      this.failed = 0;
       this.emit('connected', true);
     });
     s.on('disconnect', (reason) => {
@@ -80,8 +93,14 @@ class Realtime {
     s.on('connect_error', (err) => {
       this.connected = false;
       this.emit('connected', false);
-      if (err.message === 'UNAUTHENTICATED') this.emit('unauthorized');
-      else if (!s.active) this.retryLater(); // the server answered, but couldn't check the session
+      if (err.message === 'UNAUTHENTICATED') return this.emit('unauthorized');
+      if (err.message === 'timeout') dropAttempt(s);
+      this.failed += 1;
+      // One refusal can be a server that is starting. Silence until the time is up is how a proxy blocks.
+      if (err.message === 'timeout') this.failed = Math.max(this.failed, 2);
+      if (this.failed >= 2) void this.askWhy();
+      if (s.active) return;
+      this.retryLater(); // the server answered, but couldn't check the session
     });
     s.on('event', (e: BoardEvent) => this.emit('event', e));
     s.on('presence', (p: { boardId: string; userIds: string[] }) => this.emit('presence', p.boardId, p.userIds));
@@ -110,6 +129,12 @@ class Realtime {
     this.socket?.emit('board:leave', { boardId });
   }
 
+  /** Without a connection either the server is away, or only WebSocket is. An ordinary request tells which. */
+  private async askWhy() {
+    const answers = await fetch('/api/health', { cache: 'no-store' }).then((r) => r.ok, () => false);
+    if (answers && this.socket && !this.connected && this.failed >= 2) this.emit('blocked');
+  }
+
   private retryLater() {
     const s = this.socket;
     setTimeout(() => {
@@ -121,7 +146,8 @@ class Realtime {
   reconnect() {
     const s = this.socket;
     if (!s) return;
-    if (s.connected) s.disconnect();
+    if (!s.connected) dropAttempt(s);
+    s.disconnect();
     s.connect();
   }
 
@@ -131,6 +157,7 @@ class Realtime {
     this.socket?.disconnect();
     this.socket = null;
     this.connected = false;
+    this.failed = 0;
   }
 }
 

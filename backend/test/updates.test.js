@@ -157,13 +157,13 @@ test("updates go with access and don't come back; a deleted workspace takes them
   const other = await team(server, []);
   await say(t.owner, task, at(t.member));
   const { invite } = await other.owner.ok("POST", `/workspaces/${other.workspace.id}/invites`, { role: "member" });
-  await t.member.ok("POST", `/invites/${invite.token}`);
+  await t.member.ok("POST", "/invites/join", { token: invite.token });
   await say(other.owner, await addTask(other.owner, other.list.id, "Elsewhere"), at(t.member));
   assert.equal((await news(t.member)).length, 2);
   await t.member.ok("DELETE", `/workspaces/${t.workspace.id}/members/${t.member.user.id}`);
   assert.deepEqual((await news(t.member)).map(([, title]) => title), ["Elsewhere"], "leaving one workspace keeps the others");
   const again = (await t.owner.ok("POST", `/workspaces/${t.workspace.id}/invites`, { role: "member" })).invite;
-  await t.member.ok("POST", `/invites/${again.token}`);
+  await t.member.ok("POST", "/invites/join", { token: again.token });
   assert.equal((await news(t.member)).length, 1);
 
   const socket = await t.member.socket();

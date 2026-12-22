@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type Announcements, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type Announcements, type DragEndEvent, type DragOverEvent, type DragStartEvent } from '@dnd-kit/core';
 import { boardStore, useBoard } from '@/lib/board-store';
 import { compareTasks, listsInOrder, tasksInList } from '@/lib/board-core';
 import { dropFor, isNoop, type DropTarget } from '@/lib/drop';
 import { matches, todayKey, type Filters } from '@/lib/filters';
 import type { Label, Member, Task } from '@/lib/types';
 import { EmptyState } from '@/components/ui/States';
+import { Connections, holdOver, holdTask, letGo } from './dragging';
 import { ListColumn, AddListButton } from './ListColumn';
 import { TaskSlip } from './TaskSlip';
 import { boardCollisions, boardKeyboardCoordinates, useEdgeScroll } from './sideways';
@@ -128,6 +129,8 @@ export function Columns({ filters, filtering, canEdit, canMove, members, labels,
   const titleOf = useCallback((id: string) => boardStore.getState().tasks[id]?.title ?? t('dnd.someTask'), [t]);
   const listName = (id: string) => lists[id]?.name ?? t('dnd.someList');
 
+  // Where the task was dropped. Counted before it moves, since the announcement comes after.
+  const landed = useRef<{ listId: string; pos: number; count: number } | null>(null);
   const announcements: Announcements = {
     onDragStart({ active }) {
       const task = tasks[String(active.id)];
@@ -143,10 +146,9 @@ export function Columns({ filters, filtering, canEdit, canMove, members, labels,
     },
     onDragEnd({ active, over }) {
       if (!over) return t('dnd.cancelled', { title: titleOf(String(active.id)) });
-      const target = targetOf(over);
-      if (!target) return undefined;
-      const { pos, count } = positionIn(target.listId, String(active.id), dropFor(boardStore.getState(), String(active.id), target)?.afterId ?? null);
-      return t('dnd.dropped', { title: titleOf(String(active.id)), list: listName(target.listId), position: pos, total: count });
+      const place = landed.current;
+      if (!place) return undefined;
+      return t('dnd.dropped', { title: titleOf(String(active.id)), list: listName(place.listId), position: place.pos, total: place.count });
     },
     onDragCancel({ active }) {
       return t('dnd.cancelled', { title: titleOf(String(active.id)) });
@@ -154,17 +156,32 @@ export function Columns({ filters, filtering, canEdit, canMove, members, labels,
   };
 
   function onDragStart(e: DragStartEvent) {
-    setActiveId(String(e.active.id));
+    const id = String(e.active.id);
+    setActiveId(id);
+    holdTask(id, tasks[id]?.listId ?? '');
   }
 
-  function onDragEnd(e: DragEndEvent) {
+  function onDragOver({ over }: DragOverEvent) {
+    const target = over && targetOf(over);
+    holdOver(target?.listId ?? null, target?.kind === 'task' ? target.id : null);
+  }
+
+  function release() {
     setActiveId(null);
+    letGo();
+  }
+  useEffect(() => letGo, []); // the board can go away while something is held
+
+  function onDragEnd(e: DragEndEvent) {
+    release();
+    landed.current = null;
     const { active, over } = e;
     if (!over) return;
     const id = String(active.id);
     const state = boardStore.getState();
     const target = targetOf(over);
     const drop = target && dropFor(state, id, target);
+    if (target) landed.current = { listId: target.listId, ...positionIn(target.listId, id, drop?.afterId ?? null) };
     if (!drop || isNoop(state, id, drop)) return;
     void state.moveTask(id, drop.listId, drop.afterId);
   }
@@ -187,17 +204,8 @@ export function Columns({ filters, filtering, canEdit, canMove, members, labels,
   }
 
   return (
-    <DndContext
-      id="tickln-board"
-      sensors={sensors}
-      collisionDetection={boardCollisions}
-      autoScroll={dir === 'rtl' ? { canScroll: (element) => element !== row.current } : true}
-      accessibility={{ announcements, screenReaderInstructions: { draggable: t('dnd.instructions') } }}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      onDragCancel={() => setActiveId(null)}
-    >
-      <div ref={row} className={`${styles.columns} ${styles.paged}`} data-testid="columns">
+    <>
+      <div ref={row} className={`${styles.columns} ${styles.paged}`} data-testid="columns" data-held={activeId ? 'true' : undefined}>
         {ordered.map((l) => (
           <ListColumn
             key={l.id}
@@ -219,12 +227,26 @@ export function Columns({ filters, filtering, canEdit, canMove, members, labels,
         ))}
         {canEdit ? <AddListButton /> : null}
       </div>
-      {/* As wide as the slip that was picked up: a wider one would stick out to the left in Arabic and measure wrong. */}
-      <DragOverlay dropAnimation={null}>
-        {activeTask ? (
-          <TaskSlip task={activeTask} labels={labels} members={members} today={today} listId={activeTask.listId} finished={finished.has(activeTask.listId)} onOpen={onOpen} overlay />
-        ) : null}
-      </DragOverlay>
-    </DndContext>
+      {/* Beside the lists, not around them: dragging.tsx says why. */}
+      <DndContext
+        id="tickln-board"
+        sensors={sensors}
+        collisionDetection={boardCollisions}
+        autoScroll={dir === 'rtl' ? { canScroll: (element) => element !== row.current } : true}
+        accessibility={{ announcements, screenReaderInstructions: { draggable: t('dnd.instructions') } }}
+        onDragStart={onDragStart}
+        onDragOver={onDragOver}
+        onDragEnd={onDragEnd}
+        onDragCancel={release}
+      >
+        {dragDisabled ? null : <Connections lists={ordered} tasks={shown} />}
+        {/* As wide as the slip that was picked up: a wider one would stick out to the left in Arabic and measure wrong. */}
+        <DragOverlay dropAnimation={null}>
+          {activeTask ? (
+            <TaskSlip task={activeTask} labels={labels} members={members} today={today} listId={activeTask.listId} finished={finished.has(activeTask.listId)} onOpen={onOpen} overlay />
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+    </>
   );
 }

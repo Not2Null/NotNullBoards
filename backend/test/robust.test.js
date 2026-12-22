@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -20,10 +20,10 @@ test("input: every problem is named, nothing breaks the server", async (ctx) => 
   };
   assert.deepEqual(await fields(fresh, "POST", "/auth/register", {}), ["email", "name", "password"]);
   assert.deepEqual(await fields(fresh, "POST", "/auth/register", { name: "A", email: "nope", password: "short" }), ["email", "password"]);
-  assert.deepEqual(await fields(fresh, "POST", "/auth/register", { name: "A", email: "a@b.example", password: "ä".repeat(40) }), ["password"]);
+  assert.deepEqual(await fields(fresh, "POST", "/auth/register", { name: "A", email: "a@b.example", password: "correct horse ".repeat(10) }), ["password"]);
 
   const t = await team(server);
-  const again = await fresh.send("POST", "/auth/register", { name: "A", email: t.owner.user.email, password: "long enough" });
+  const again = await fresh.send("POST", "/auth/register", { name: "A", email: t.owner.user.email, password: "surely long enough" });
   assert.deepEqual([again.status, again.body.error.code, Object.keys(again.body.error.fields)], [409, "EMAIL_TAKEN", ["email"]]);
 
   const task = await addTask(t.member, t.list.id, "T");
@@ -54,6 +54,7 @@ test("input: every problem is named, nothing breaks the server", async (ctx) => 
   assert.equal(headers.get("x-powered-by"), null);
   assert.equal(headers.get("x-content-type-options"), "nosniff");
   assert.equal(headers.get("cache-control"), "no-store");
+  assert.equal(headers.get("keep-alive"), "timeout=75", "proxies close idle connections first, never this server");
   assert.match(headers.get("content-security-policy"), /default-src 'none'/);
 });
 
@@ -135,7 +136,7 @@ test("a failing database gives a plain answer and the server goes on", async (ct
 });
 
 test("closing lets a running request finish before the database goes", async () => {
-  const server = await testServer({ bcryptCost: 11 }); // sign-in: a query, a slow comparison, then a transaction
+  const server = await testServer({ passwordCost: 15 }); // sign-in: a query, a slow comparison, then a transaction
   const p = await person(server);
   const socket = await p.socket();
   const order = [];
@@ -250,8 +251,9 @@ test("a local database survives a restart and refuses a second process", async (
   const dir = await mkdtemp(path.join(tmpdir(), "tickln-"));
   ctx.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const options = { databaseUrl: null, pgliteDir: path.join(dir, "db") };
+  const files = (await readdir(new URL("../migrations", import.meta.url))).sort();
   let db = await openDb(options);
-  assert.equal((await migrate(db)).length, 5);
+  assert.deepEqual(await migrate(db), files);
   await db.close();
   db = await openDb(options);
   assert.deepEqual(await migrate(db), []);

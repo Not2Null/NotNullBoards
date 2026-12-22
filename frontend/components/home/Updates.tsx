@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, describeError } from '@/lib/api';
 import { newId } from '@/lib/ids';
 import { toast } from '@/lib/toast-store';
@@ -46,7 +46,9 @@ export function Updates() {
   const { t, rich, ago } = useT();
   const unread = useUnread((s) => s.unread);
   const [updates, setUpdates] = useState<Update[] | null>(null);
-  const [people, setPeople] = useState<Person[]>([]);
+  const [everybody, setPeople] = useState<Person[]>([]);
+  // Whoever deleted their account has no name left.
+  const people = useMemo(() => everybody.map((p) => ({ ...p, name: p.name || t('common.deletedAccount') })), [everybody, t]);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

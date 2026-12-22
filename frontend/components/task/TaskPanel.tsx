@@ -40,7 +40,11 @@ export function TaskPanel({ taskId, workspaceId, boardId }: Props) {
   const isAdmin = role === 'owner' || role === 'admin';
   const workspace = useWorkspaces((s) => s.byId[workspaceId]?.data ?? null);
   const members: Mentionable[] = useMemo(() => workspace?.members ?? [], [workspace]);
-  const everyone: Mentionable[] = useMemo(() => [...(workspace?.members ?? []), ...(workspace?.formerMembers ?? [])], [workspace]);
+  // Whoever deleted their account has no name left.
+  const everyone: Mentionable[] = useMemo(
+    () => [...(workspace?.members ?? []), ...(workspace?.formerMembers ?? []).map((m) => ({ ...m, name: m.name || t('common.deletedAccount') }))],
+    [workspace, t],
+  );
   const nameOf: NameOf = useCallback((id) => everyone.find((m) => m.userId === id)?.name ?? t('task.someone'), [everyone, t]);
 
   const storeTask = useBoard((s) => s.tasks[taskId]);

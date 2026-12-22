@@ -12,8 +12,11 @@
     "dev": "node --watch --env-file-if-exists=.env index.js",
     "start": "node --env-file-if-exists=.env index.js",
     "migrate": "node --env-file-if-exists=.env src/migrate.js",
+    "backup": "node --env-file-if-exists=.env src/backup.js backup",
+    "restore": "node --env-file-if-exists=.env src/backup.js restore",
     "test": "node --test --test-timeout=60000 \"test/*.test.js\"",
-    "test:postgres": "node test/with-postgres.js"
+    "test:postgres": "node test/with-postgres.js",
+    "test:load": "node test/with-postgres.js --run test/load.js"
   },
   "license": "ISC",
   "dependencies": {
@@ -23,6 +26,7 @@
     "express-rate-limit": "^8.7.6",
     "fractional-indexing": "^4.0.0",
     "helmet": "^9.0.0",
+    "nodemailer": "^11.1.0",
     "pg": "^8.23.1",
     "socket.io": "^4.8.4"
   },

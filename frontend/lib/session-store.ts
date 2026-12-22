@@ -18,6 +18,10 @@ type SessionState = {
   setSignedIn: (user: User) => Promise<void>;
   refreshWorkspaces: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** Where the app sends the person now that nobody is signed in. Null: to sign in, and back to the same page. */
+  exit: string | null;
+  /** The account is gone, so there is nothing to sign out of. */
+  forget: (exit: string) => void;
   setUser: (user: User) => void;
 };
 
@@ -42,7 +46,7 @@ export const useSession = create<SessionState>((set, get) => {
       set({ workspaces: [] });
     }
     clearTimeout(again);
-    set({ status: user ? 'authed' : 'anon', user, ...(workspaces ? { workspaces } : {}) });
+    set({ status: user ? 'authed' : 'anon', user, ...(workspaces ? { workspaces } : {}), ...(user ? { exit: null } : {}) });
     if (user) realtime.start();
   }
 
@@ -50,6 +54,7 @@ export const useSession = create<SessionState>((set, get) => {
     status: 'loading',
     user: null,
     workspaces: [],
+    exit: null,
 
     async load() {
       const asked = turn;
@@ -84,6 +89,11 @@ export const useSession = create<SessionState>((set, get) => {
 
     setUser(user) {
       set({ user });
+    },
+
+    forget(exit) {
+      set({ exit });
+      become(null);
     },
 
     async signOut() {

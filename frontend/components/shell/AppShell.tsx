@@ -33,7 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Back to the same place afterwards, with its filters.
-    if (status === 'anon') router.replace(`/sign-in?next=${encodeURIComponent(pathname + window.location.search)}`);
+    if (status === 'anon') router.replace(useSession.getState().exit ?? `/sign-in?next=${encodeURIComponent(pathname + window.location.search)}`);
   }, [status, pathname, router]);
 
   if (status === 'loading') {

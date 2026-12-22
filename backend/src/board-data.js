@@ -7,7 +7,7 @@ export const toComment = (r) => ({ id: r.id, taskId: r.task_id, userId: r.user_i
 export const toActivity = (r) => ({ id: r.id, taskId: r.task_id, userId: r.user_id, kind: r.kind, data: r.data, createdAt: r.created_at.toISOString() });
 const toTask = (r) => ({
   id: r.id, number: r.number, boardId: r.board_id, listId: r.list_id, position: r.position, version: r.version,
-  title: r.title, description: r.description, priority: r.priority, dueOn: r.due,
+  title: r.title, description: r.description, priority: r.priority, dueOn: r.due_on,
   assigneeIds: r.assignees, labelIds: r.labels, checklist: r.checklist.map(({ id, text, done }) => ({ id, text, done })), commentCount: r.comment_count, archived: r.archived,
   createdBy: r.created_by, createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(),
 });
@@ -15,7 +15,7 @@ const toTask = (r) => ({
 /** Tasks that match a condition written against `t`. */
 export async function getTasks(q, where, params) {
   const { rows } = await q(
-    `SELECT t.*, to_char(t.due_on, 'YYYY-MM-DD') AS due,
+    `SELECT t.*,
        coalesce((SELECT jsonb_agg(a.user_id ORDER BY a.ord) FROM tickln.task_assignees a WHERE a.task_id = t.id), '[]') AS assignees,
        coalesce((SELECT jsonb_agg(l.label_id ORDER BY l.ord) FROM tickln.task_labels l WHERE l.task_id = t.id), '[]') AS labels,
        (SELECT count(*)::int FROM tickln.comments c WHERE c.task_id = t.id) AS comment_count

@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, describeError } from '@/lib/api';
 import { newId } from '@/lib/ids';
+import { useLinkToken } from '@/lib/link-token';
+import { withNext } from '@/lib/safe-next';
 import { useSession } from '@/lib/session-store';
 import type { Role } from '@/lib/types';
 import { Avatar } from '@/components/ui/Avatar';
@@ -14,7 +16,7 @@ import { useT } from '@/components/i18n/LocaleProvider';
 import { AuthShell } from './AuthForm';
 import styles from './auth.module.css';
 
-/** GET /invites/:token: what somebody with the link may know before joining. */
+/** POST /invites/preview: what somebody with the link may know before joining. */
 type Preview = { inviterName: string; workspaceName: string; boardName: string | null; role: Role; expiresAt: string };
 type Joined = { workspaceId: string; boardId: string | null };
 
@@ -24,7 +26,15 @@ const localDay = (iso: string) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-export function Invite({ token }: { token: string }) {
+/** The secret stands behind # in the address, or in the path for links from before. */
+export function Invite({ fromPath }: { fromPath?: string }) {
+  const behind = useLinkToken();
+  const token = fromPath ?? behind;
+  return <Invitation key={token} token={token} />;
+}
+
+/** `token` is null until the page runs. */
+function Invitation({ token }: { token: string | null }) {
   const router = useRouter();
   const { t, rich, longDay } = useT();
   const status = useSession((s) => s.status);
@@ -37,7 +47,7 @@ export function Invite({ token }: { token: string }) {
   const [already, setAlready] = useState<Joined | null>(null);
 
   const read = useCallback(() => {
-    api<Preview>(`/invites/${encodeURIComponent(token)}`).then(setPreview, setError);
+    if (token !== null) api<Preview>('/invites/preview', { method: 'POST', body: { token }, readsOnly: true }).then(setPreview, setError);
   }, [token]);
   useEffect(read, [read]);
 
@@ -45,7 +55,7 @@ export function Invite({ token }: { token: string }) {
     if (status === 'loading') void useSession.getState().load();
   }, [status]);
 
-  const next = `/invite/${encodeURIComponent(token)}`;
+  const next = `/invite#${token}`;
   const inviter = preview?.inviterName.replace(/^Sample:\s*/, '') ?? '';
 
   async function join() {
@@ -53,7 +63,7 @@ export function Invite({ token }: { token: string }) {
     setJoinError(null);
     const mine = useSession.getState().workspaces.map((w) => w.id);
     try {
-      const joined = await api<Joined>(`/invites/${encodeURIComponent(token)}`, { method: 'POST', body: {}, mutationId: newId() });
+      const joined = await api<Joined>('/invites/join', { method: 'POST', body: { token }, mutationId: newId() });
       await useSession.getState().refreshWorkspaces();
       if (mine.includes(joined.workspaceId)) {
         setAlready(joined);
@@ -162,7 +172,7 @@ export function Invite({ token }: { token: string }) {
               variant="primary"
               onClick={async () => {
                 await changeAccount();
-                router.push(`/register?next=${encodeURIComponent(next)}`);
+                router.push(withNext('/register', next));
               }}
             >
               {t('invite.makeAccount')}
@@ -178,10 +188,10 @@ export function Invite({ token }: { token: string }) {
         </div>
       ) : status === 'anon' ? (
         <div className={styles.stack}>
-          <Button variant="primary" onClick={() => router.push(`/sign-in?next=${encodeURIComponent(next)}`)}>
+          <Button variant="primary" onClick={() => router.push(withNext('/sign-in', next))}>
             {t('invite.signInToJoin')}
           </Button>
-          <p className={styles.alt}>{rich('invite.noAccount', { link: <Link href={`/register?next=${encodeURIComponent(next)}`}>{t('invite.createOne')}</Link> })}</p>
+          <p className={styles.alt}>{rich('invite.noAccount', { link: <Link href={withNext('/register', next)}>{t('invite.createOne')}</Link> })}</p>
         </div>
       ) : status === 'offline' ? (
         <ErrorState message={t('shell.unreachable')} onRetry={() => void useSession.getState().load()} />

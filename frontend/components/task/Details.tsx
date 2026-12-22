@@ -41,7 +41,8 @@ export function Details({ task, readOnly, save, adding, setAdding, members, ever
   const { t, list } = useT();
   const dayName = useDayName();
   const today = todayKey();
-  const finished = !!lists[task.listId]?.finished;
+  // The task can be here before the lists are. Until then nothing is called late.
+  const finished = lists[task.listId]?.finished ?? true;
 
   const people = task.assigneeIds.map((id) => everyone.find((m) => m.userId === id) ?? { userId: id, name: t('task.someone'), color: 'var(--ink-3)' });
   const chosen = task.labelIds.map((id) => labels.find((l) => l.id === id)).filter((l): l is Label => !!l);

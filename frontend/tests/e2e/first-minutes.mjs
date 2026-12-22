@@ -100,7 +100,7 @@ for (const lang of ['en', 'ar']) {
   const dialog = page.getByRole('dialog', { name: w.dialog });
   await dialog.getByRole('button', { name: w.make }).click();
   const link = await dialog.getByLabel(w.link).inputValue();
-  check(results, `${lang}: an invitation is made from the next steps`, /\/invite\/.+/.test(link));
+  check(results, `${lang}: an invitation is made from the next steps`, /\/invite#.+/.test(link));
   await shot(page, `first-invite-${lang}`);
   await page.keyboard.press('Escape');
   await steps.waitFor({ state: 'detached', timeout: 5000 });

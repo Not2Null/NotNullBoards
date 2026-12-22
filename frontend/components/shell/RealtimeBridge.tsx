@@ -16,7 +16,7 @@ export function RealtimeBridge() {
 
   useEffect(() => {
     // The browser's own signal comes first; the socket notices a dead network only after its ping times out.
-    const onOffline = () => useConnection.getState().set(false);
+    const onOffline = () => useConnection.getState().offline();
     const onOnline = () => realtime.reconnect();
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
@@ -36,10 +36,11 @@ export function RealtimeBridge() {
     };
     const offs = [
       realtime.on('connected', (c) => {
-        const back = c && useConnection.getState().state === 'reconnecting';
+        const back = c && ['reconnecting', 'blocked'].includes(useConnection.getState().state);
         useConnection.getState().set(c);
         if (back) void afterPause();
       }),
+      realtime.on('blocked', () => useConnection.getState().block()),
       realtime.on('workspace', (wsId) => {
         void useWorkspaces.getState().refresh(wsId);
         void useSession.getState().refreshWorkspaces();

@@ -21,7 +21,7 @@ try {
   member.setDefaultTimeout(10000);
   await member.goto('/sign-in');
   await call(member, 'POST', '/auth/register', { name: 'أحمد الخطيب', email: `ahmed-${Date.now().toString(36)}@example.com`, password: 'correct horse 42' });
-  await call(member, 'POST', `/invites/${invite}`);
+  await call(member, 'POST', '/invites/join', { token: invite });
   const ahmed = (await call(page, 'GET', `/workspaces/${ws}`)).members.find((m) => m.name === 'أحمد الخطيب').userId;
   await call(page, 'POST', `/tasks/${id}/comments`, { body: 'First draft' });
   await call(member, 'POST', `/tasks/${id}/comments`, { body: 'Words of the member' });

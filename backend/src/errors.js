@@ -1,3 +1,5 @@
+import { log } from "./log.js";
+
 /**
  * Every error a client can get: reason -> [status, code, English text].
  * The reason never changes its meaning, so that a client can translate it. {names} in the text are sent as values.
@@ -28,6 +30,11 @@ export const REASONS = {
   INVITE_NOT_FOUND: [404, "NOT_FOUND", "This invitation doesn't exist, or you can't open it."],
   LABEL_NOT_FOUND: [404, "NOT_FOUND", "This label doesn't exist, or you can't open it."],
   ADDRESS_NOT_FOUND: [404, "NOT_FOUND", "This address doesn't exist, or you can't open it."],
+  DEMO_NO_MAIL: [403, "DEMO_ACCOUNT", "Sample accounts have no mailbox."],
+  SESSION_NOT_FOUND: [404, "NOT_FOUND", "This session has already ended."],
+  OWNS_TEAMS: [409, "LAST_OWNER", "Nobody else owns {teams}. Make somebody else owner, or delete the workspace first."],
+  ACCOUNT_STALE: [409, "ACCOUNT_STALE", "Your workspaces changed in the meantime, so nothing was deleted. Look at what would happen now."],
+  LINK_INVALID: [404, "LINK_INVALID", "This link has expired or was used already. Ask for a new one."],
   INVITE_INVALID: [404, "INVITE_INVALID", "This invitation has expired or was withdrawn. Ask for a new link."],
   TASK_STALE: [409, "TASK_STALE", "Somebody else changed this task in the meantime."],
   TASK_ARCHIVED: [409, "TASK_ARCHIVED", "This task is archived. Restore it before you move it."],
@@ -68,6 +75,8 @@ export const PROBLEMS = {
   EMAIL_TAKEN: "This email already has an account.",
   PASSWORD_SHORT: "Use at least {min} characters.",
   PASSWORD_LONG: "This password is too long. Use at most {max} characters.",
+  PASSWORD_COMMON: "This password is easy to guess. Try a few words that don't belong together.",
+  PASSWORD_PERSONAL: "Don't use your own name or email address as a password.",
   PASSWORD_MISSING: "Enter your password.",
   PASSWORD_REFUSED: "This password is too long.",
   PASSWORD_WRONG: "This isn't your current password.",
@@ -137,11 +146,11 @@ const answer = (err, status = err.status) => ({
   status, body: { error: { code: err.code, message: err.message, reason: err.reason, values: err.values, ...err.extra } } });
 
 /** Turns anything that was thrown into an answer without internals. */
-export function toAnswer(err) {
+export function toAnswer(err, id) {
   if (err instanceof ApiError) return answer(err);
   if (err?.type === "entity.too.large") return answer(new ApiError("TOO_LARGE"));
   if (err?.type === "entity.parse.failed") return answer(new ApiError("BAD_JSON"));
   if (err instanceof URIError || (err?.status >= 400 && err?.status < 500)) return answer(new ApiError("BAD_REQUEST"), err.status ?? 400);
-  console.error("Request failed:", err);
+  log.error("Request failed", err, { id });
   return answer(new ApiError(isConnectionError(err) ? "UNAVAILABLE" : "INTERNAL"));
 }

@@ -4,6 +4,7 @@ import type { Messages, Translation } from '../types';
 
 export const en = {
   'error.unknown': 'Something went wrong. Try again.',
+  'error.withId': '{message} (Error number {id})',
   'error.offline': "You're offline or the server can't be reached.",
   'error.noAnswer': "The server didn't answer, so this may or may not be saved. Try again.",
 
@@ -29,6 +30,11 @@ export const en = {
   'error.TASK_NOT_FOUND': "This task doesn't exist, or you can't open it.",
   'error.COMMENT_GONE': "This comment doesn't exist any more.",
   'error.INVITE_INVALID': 'This invitation has expired or was withdrawn.',
+  'error.SESSION_NOT_FOUND': 'This session has already ended.',
+  'error.ACCOUNT_STALE': 'Your workspaces changed in the meantime, so nothing was deleted. Look at the list again before you confirm.',
+  'error.OWNS_TEAMS': 'Nobody else owns {teams}. Make somebody else owner, or delete the workspace first.',
+  'error.LINK_INVALID': 'This link has expired or was used already.',
+  'error.DEMO_NO_MAIL': 'Sample accounts have no mailbox.',
   'error.TASK_STALE': 'Somebody else changed this task in the meantime.',
   'error.TASK_ARCHIVED': 'This task is archived. Restore it before you move it.',
   'error.LIST_ARCHIVED': 'The list is archived. Restore the list first.',
@@ -59,6 +65,8 @@ export const en = {
   'field.EMAIL_TAKEN': 'That email already has an account. Sign in instead.',
   'field.PASSWORD_SHORT': 'Use at least {min} characters.',
   'field.PASSWORD_LONG': 'This password is too long. Use at most {max} characters.',
+  'field.PASSWORD_COMMON': 'This password is easy to guess. Try a few words that don’t belong together.',
+  'field.PASSWORD_PERSONAL': 'Don’t use your own name or email address as a password.',
   'field.PASSWORD_MISSING': 'Enter your password.',
   'field.PASSWORD_REFUSED': 'This password is too long.',
   'field.PASSWORD_WRONG': "This isn't your current password.",
@@ -74,6 +82,7 @@ export const en = {
 
 export const ar: Translation<typeof en> = {
   'error.unknown': 'حدث خطأ. أعد المحاولة.',
+  'error.withId': '{message} (رقم الخطأ {id})',
   'error.offline': 'أنت غير متصل، أو تعذّر الوصول إلى الخادم.',
   'error.noAnswer': 'لم يصل رد من الخادم، وقد لا يكون التغيير محفوظًا. أعد المحاولة.',
 
@@ -99,6 +108,11 @@ export const ar: Translation<typeof en> = {
   'error.TASK_NOT_FOUND': 'المهمة غير موجودة، أو لا يمكنك فتحها.',
   'error.COMMENT_GONE': 'هذا التعليق لم يعد موجودًا.',
   'error.INVITE_INVALID': 'انتهت صلاحية هذه الدعوة أو سُحبت.',
+  'error.SESSION_NOT_FOUND': 'انتهت هذه الجلسة من قبل.',
+  'error.ACCOUNT_STALE': 'تغيّرت مساحات عملك في هذه الأثناء، فلم يُحذف شيء. راجع القائمة مرة أخرى قبل أن تؤكد.',
+  'error.OWNS_TEAMS': 'لا مالك آخر لـ {teams}. اجعل شخصًا آخر مالكًا، أو احذف مساحة العمل أولًا.',
+  'error.LINK_INVALID': 'انتهت مدة هذا الرابط أو استُخدم من قبل.',
+  'error.DEMO_NO_MAIL': 'الحسابات التجريبية بلا بريد.',
   'error.TASK_STALE': 'عدّل شخص آخر هذه المهمة في هذه الأثناء.',
   'error.TASK_ARCHIVED': 'هذه المهمة في الأرشيف. استعدها قبل نقلها.',
   'error.LIST_ARCHIVED': 'هذه القائمة في الأرشيف. استعد القائمة أولًا.',
@@ -129,6 +143,8 @@ export const ar: Translation<typeof en> = {
   'field.EMAIL_TAKEN': 'يوجد حساب بهذا البريد الإلكتروني. سجّل الدخول به.',
   'field.PASSWORD_SHORT': 'أقل عدد من الأحرف: {min}.',
   'field.PASSWORD_LONG': 'كلمة المرور طويلة. الحد الأقصى للأحرف: {max}.',
+  'field.PASSWORD_COMMON': 'من السهل تخمين كلمة المرور هذه. جرّب بضع كلمات لا رابط بينها.',
+  'field.PASSWORD_PERSONAL': 'لا تستخدم اسمك أو بريدك الإلكتروني كلمةَ مرور.',
   'field.PASSWORD_MISSING': 'أدخل كلمة المرور.',
   'field.PASSWORD_REFUSED': 'كلمة المرور طويلة جدًا.',
   'field.PASSWORD_WRONG': 'هذه ليست كلمة المرور الحالية.',

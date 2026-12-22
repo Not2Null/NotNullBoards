@@ -13,8 +13,10 @@ export class ApiError extends Error {
   /** What is wrong with each field of a refused request. */
   readonly problems: Record<string, FieldProblem> | undefined;
   readonly current: unknown;
+  /** Names this request in the log of the server. */
+  readonly requestId: string | null;
 
-  constructor(status: number, body: ApiErrorBody | null) {
+  constructor(status: number, body: ApiErrorBody | null, requestId: string | null = null) {
     const err = body?.error;
     super(err?.message ?? `Request failed (${status})`);
     this.name = 'ApiError';
@@ -24,6 +26,7 @@ export class ApiError extends Error {
     this.values = err?.values ?? {};
     this.problems = err?.problems;
     this.current = err?.current;
+    this.requestId = requestId;
   }
 }
 
@@ -47,6 +50,8 @@ export type RequestOptions = {
   mutationId?: string;
   query?: Record<string, string | number | undefined>;
   signal?: AbortSignal;
+  /** Changes nothing, although it isn't a GET: a secret goes into the body, because addresses are logged. */
+  readsOnly?: boolean;
 };
 
 /**
@@ -55,6 +60,7 @@ export type RequestOptions = {
  */
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? 'GET';
+  const change = method !== 'GET' && !opts.readsOnly;
   let url = `/api${path}`;
   if (opts.query) {
     const qs = new URLSearchParams();
@@ -76,12 +82,12 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     res = await fetch(url, init);
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
-    throw new NetworkError(method !== 'GET');
+    throw new NetworkError(change);
   }
 
   if (res.status === 204) return undefined as T;
   const text = await res.text().catch(() => {
-    throw new NetworkError(method !== 'GET');
+    throw new NetworkError(change);
   });
   let data: unknown = null;
   if (text) {
@@ -89,10 +95,10 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
       data = JSON.parse(text);
     } catch {
       // The web server or a proxy answered in the API's place, so the API itself can't be reached.
-      if (res.ok || res.status >= 500) throw new NetworkError(method !== 'GET');
+      if (res.ok || res.status >= 500) throw new NetworkError(change);
     }
   }
-  if (!res.ok) throw new ApiError(res.status, data as ApiErrorBody | null);
+  if (!res.ok) throw new ApiError(res.status, data as ApiErrorBody | null, res.headers.get('X-Request-Id'));
   return data as T;
 }
 
@@ -142,5 +148,7 @@ export function describeError(err: unknown): string {
   if (!(err instanceof ApiError)) return t('error.unknown');
   const first = err.code === 'VALIDATION' ? Object.values(err.problems ?? {})[0] : undefined;
   if (first) return sayProblem(first);
-  return translateKnown(locale, `error.${err.reason}`, err.values) ?? translateKnown(locale, `error.${err.code}`, err.values) ?? t('error.unknown');
+  const words = translateKnown(locale, `error.${err.reason}`, err.values) ?? translateKnown(locale, `error.${err.code}`, err.values) ?? t('error.unknown');
+  // When the server is at fault, whoever runs it finds the cause with this number. Otherwise it would only be noise.
+  return err.status >= 500 && err.requestId ? t('error.withId', { message: words, id: err.requestId }) : words;
 }

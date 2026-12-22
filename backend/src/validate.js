@@ -41,11 +41,7 @@ export const email = (value) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) throw new Problem("BAD_EMAIL");
   return clean;
 };
-export const newPassword = (value) => {
-  if (typeof value !== "string" || value.length < 8) throw new Problem("PASSWORD_SHORT", { min: 8 });
-  if (Buffer.byteLength(value) > 72) throw new Problem("PASSWORD_LONG", { max: 72 }); // bcrypt ignores the rest
-  return value;
-};
+/** A password somebody already has. The rule for a new one is in passwords.js. */
 export const anyPassword = (value) => {
   if (typeof value !== "string" || !value) throw new Problem("PASSWORD_MISSING");
   if (value.length > 1000) throw new Problem("PASSWORD_REFUSED");

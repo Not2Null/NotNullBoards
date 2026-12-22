@@ -12,11 +12,17 @@ export async function playwright() {
   return import('playwright-core');
 }
 
+/** What the browser refused because of the Content Security Policy, on any page of a test. No test may filter these out. */
+const violations = [];
+
 /** Launches Chrome, returns { browser, context, page, problems } where problems collects console errors and failed API calls. */
 export async function openPage(pw, { viewport = { width: 1280, height: 860 }, colorScheme = 'light', touch = false, locale = 'en-US', timezoneId, ctx } = {}) {
   const browser = ctx?.browser ?? (await pw.chromium.launch({ channel: 'chrome' }));
   // English unless a test chooses otherwise, whatever this computer is set to.
   const context = await browser.newContext({ viewport, colorScheme, baseURL: BASE, hasTouch: touch, isMobile: touch, locale, ...(timezoneId ? { timezoneId } : {}) });
+  context.on('console', (m) => {
+    if (/Content Security Policy/i.test(m.text())) violations.push(`policy: ${m.text().slice(0, 300)}`);
+  });
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => {
@@ -41,7 +47,8 @@ export function check(results, label, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${((Date.now() - began) / 1000).toFixed(1).padStart(5)}s  ${label}${detail ? `  (${detail})` : ''}`);
 }
 
-export function report(results, problems) {
+export function report(results, found) {
+  const problems = [...found, ...violations];
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
   if (problems.length) console.log(`Browser problems:\n  ${[...new Set(problems)].join('\n  ')}`);
@@ -56,7 +63,7 @@ export async function registerNew(page, name, tag = `${Date.now().toString(36)}$
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('correct horse 42');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await page.waitForURL(/\/start|\/w\/|\/invite\//, { timeout: 15000 });
+  await page.waitForURL(/\/start|\/w\/|\/invite#/, { timeout: 15000 });
   return email;
 }
 

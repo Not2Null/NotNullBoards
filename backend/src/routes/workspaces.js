@@ -2,10 +2,10 @@ import { Router } from "express";
 import { generateNKeysBetween } from "fractional-indexing";
 import { getTask, toBoard, toLabel, toList, toMember } from "../board-data.js";
 import { ApiError, invalid, Problem } from "../errors.js";
-import { newToken, requireSession } from "../session.js";
+import { hashToken, newToken, requireSession } from "../session.js";
 import { forget } from "../updates.js";
-import { id, isId, LABEL_COLORS, nullable, oneOf, parse, starterLists, text } from "../validate.js";
-import { addEvent, atLeast, checkLimit, inWorkspace, membership, uniqueName } from "../work.js";
+import { COLORS, id, isId, LABEL_COLORS, nullable, oneOf, parse, starterLists, text } from "../validate.js";
+import { addEvent, atLeast, checkLimit, inWorkspace, lockMyself, membership, uniqueName } from "../work.js";
 
 const INVITE_DAYS = 7;
 const INVITE_ROLES = ["admin", "member", "viewer"];
@@ -17,10 +17,11 @@ const MEMBER = "SELECT m.*, u.name, u.color FROM tickln.members m JOIN tickln.us
 
 export function workspaceRoutes({ db, command }) {
   const router = Router();
-  const changed = (w) => w.after.push((live) => live.workspaceChanged(w.workspace.id));
+  const changed = (w) => w.news.push({ type: "workspace", id: w.workspace.id });
 
-  router.get("/invites/:token", async (req, res) => {
-    const invite = await findInvite((sql, params) => db.query(sql, params), req.params.token);
+  // The token comes in the body, here and for joining: addresses end up in the logs of web servers and proxies.
+  router.post("/invites/preview", async (req, res) => {
+    const invite = await findInvite((sql, params) => db.query(sql, params), req.body?.token);
     // Anybody with the link sees this, so it has names and no ids.
     res.json({
       inviterName: invite.inviter_name, workspaceName: invite.workspace_name, boardName: invite.board_name, role: invite.role, expiresAt: invite.expires_at.toISOString() });
@@ -29,7 +30,7 @@ export function workspaceRoutes({ db, command }) {
   router.use(["/workspaces", "/invites"], requireSession);
 
   // With a board name it makes the workspace and its first board together, or neither.
-  router.post("/workspaces", command(async () => {}, async (w) => {
+  router.post("/workspaces", command(lockMyself, async (w) => {
     const input = parse(w.body, { name }, { boardName: text("The board name", 80), lists: starterLists });
     if (input.lists && !input.boardName) throw invalid({ boardName: new Problem("EMPTY", {}, "The board name") });
     await checkLimit(w.q, "LIMIT_WORKSPACES", "members", "user_id", w.user.id, 100);
@@ -37,7 +38,7 @@ export function workspaceRoutes({ db, command }) {
     const workspace = (await w.q("INSERT INTO tickln.workspaces (name, expires_at) VALUES ($1, $2) RETURNING *", [
       input.name, w.user.expires_at])).rows[0];
     await w.q("INSERT INTO tickln.members (workspace_id, user_id, role) VALUES ($1, $2, 'owner')", [workspace.id, w.user.id]);
-    w.after.push((live) => live.memberAdded(workspace.id, w.user.id));
+    w.news.push({ type: "joined", workspaceId: workspace.id, userId: w.user.id });
     return { workspace: toWorkspace(workspace), ...(input.boardName && (await createBoard(w.q, workspace.id, input.boardName, input.lists))) };
   }));
 
@@ -74,7 +75,7 @@ export function workspaceRoutes({ db, command }) {
   router.delete("/workspaces/:id", command(inWorkspace("owner"), async (w) => {
     const boards = await lockBoards(w);
     await w.q("DELETE FROM tickln.workspaces WHERE id = $1", [w.workspace.id]);
-    w.after.push((live) => live.workspaceDeleted(w.workspace.id, boards));
+    w.news.push({ type: "deleted", workspaceId: w.workspace.id, boardIds: boards });
   }));
 
   router.patch("/workspaces/:id/members/:userId", command(inWorkspace("admin"), async (w) => {
@@ -94,6 +95,13 @@ export function workspaceRoutes({ db, command }) {
     }
     changed(w);
     return { member: toMember({ ...target, role }) };
+  }, {
+    // The name belongs to somebody else, who may delete their account while the answer is remembered.
+    remember: ({ member: { userId, role } }) => ({ member: { userId, role } }),
+    async again(w, { member }) {
+      const { rows } = await w.q("SELECT name, color FROM tickln.users WHERE id = $1", [member.userId]);
+      return { member: toMember({ name: "", color: COLORS[0], ...rows[0], user_id: member.userId, role: member.role }) };
+    },
   }));
 
   // Everybody may leave, viewers too. Removing somebody else needs an admin.
@@ -103,20 +111,7 @@ export function workspaceRoutes({ db, command }) {
     const target = await findMember(w);
     if (!leaving && w.role !== "owner" && atLeast(target.role, "admin")) throw new ApiError("ONLY_OWNER_REMOVES_ADMINS");
     if (target.role === "owner") await keepAnOwner(w);
-
-    const boards = await lockBoards(w);
-    const { rows } = await w.q(
-      `DELETE FROM tickln.task_assignees a USING tickln.tasks t, tickln.boards b
-       WHERE a.user_id = $2 AND t.id = a.task_id AND b.id = t.board_id AND b.workspace_id = $1 RETURNING t.id`, [w.workspace.id, target.user_id]);
-    await touchTasks(w, rows.map((r) => r.id), "assigneeIds");
-    await forget(w,
-      `user_id = $2 AND task_id IN (SELECT t.id FROM tickln.tasks t JOIN tickln.boards b ON b.id = t.board_id WHERE b.workspace_id = $1)`,
-      [w.workspace.id, target.user_id]);
-    // Somebody who was removed must not come back with a link they still have.
-    await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND ($2 OR created_by = $3)", [w.workspace.id, !leaving, target.user_id]);
-    await w.q("DELETE FROM tickln.members WHERE workspace_id = $1 AND user_id = $2", [w.workspace.id, target.user_id]);
-    w.after.push((live) => live.memberRemoved(w.workspace.id, target.user_id, boards));
-    changed(w);
+    await leave(w, w.workspace.id, target.user_id, { removed: !leaving });
   }));
 
   // Without the token: an admin could pass on a link for admins, which only an owner may give out.
@@ -146,16 +141,27 @@ export function workspaceRoutes({ db, command }) {
     await checkLimit(w.q, "LIMIT_INVITES", "invites", "workspace_id", w.workspace.id, 100);
     const token = newToken();
     const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
-    const { rows } = await w.q("INSERT INTO tickln.invites (token, workspace_id, role, created_by, expires_at, board_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *", [
-      token, w.workspace.id, role, w.user.id, expiresAt, boardId]);
+    const { rows } = await w.q("INSERT INTO tickln.invites (token_hash, workspace_id, role, created_by, expires_at, board_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *", [
+      hashToken(token), w.workspace.id, role, w.user.id, expiresAt, boardId]);
     return { invite: { ...toInvite(rows[0]), token } };
+  }, {
+    // The remembered answer has no link in it. Whoever asks again didn't get the first one, so the same invitation gets a new link.
+    remember: ({ invite: { token, ...invite } }) => ({ invite }),
+    again: async (w, { invite }) => {
+      const token = newToken();
+      const { rows } = await w.q("UPDATE tickln.invites SET token_hash = $3 WHERE id = $1 AND workspace_id = $2 AND expires_at > now() RETURNING *", [
+        invite.id, w.workspace.id, hashToken(token)]);
+      if (!rows[0]) throw new ApiError("INVITE_NOT_FOUND");
+      return { invite: { ...toInvite(rows[0]), token } };
+    },
   }));
 
-  router.post("/invites/:token", command(async (w) => {
-    w.invite = await findInvite(w.q, w.req.params.token);
+  router.post("/invites/join", command(async (w) => {
+    w.invite = await findInvite(w.q, w.body?.token);
     // Lock the workspace, then look again: the link may have been withdrawn while this waited.
     await w.q("SELECT 1 FROM tickln.workspaces WHERE id = $1 FOR UPDATE", [w.invite.workspace_id]);
-    w.invite = await findInvite(w.q, w.req.params.token);
+    w.invite = await findInvite(w.q, w.body?.token);
+    await lockMyself(w);
   }, async (w) => {
     const { workspace_id: workspaceId, role, workspace_expires_at: end } = w.invite;
     if (w.user.demo && !end) throw new ApiError("DEMO_CANT_JOIN");
@@ -165,7 +171,7 @@ export function workspaceRoutes({ db, command }) {
     if (rows.length) {
       // A sample person lives at least as long as every sample workspace they are in.
       if (w.user.demo) await w.q("UPDATE tickln.users SET expires_at = greatest(expires_at, $2) WHERE id = $1", [w.user.id, end]);
-      w.after.push((live) => live.memberAdded(workspaceId, w.user.id), (live) => live.workspaceChanged(workspaceId));
+      w.news.push({ type: "joined", workspaceId, userId: w.user.id }, { type: "workspace", id: workspaceId });
     }
     return { workspaceId, boardId: w.invite.open_board };
   }));
@@ -229,7 +235,7 @@ async function findInvite(q, token) {
     `SELECT i.*, w.name AS workspace_name, w.expires_at AS workspace_expires_at, u.name AS inviter_name, b.id AS open_board, b.name AS board_name
      FROM tickln.invites i JOIN tickln.workspaces w ON w.id = i.workspace_id JOIN tickln.users u ON u.id = i.created_by
        LEFT JOIN tickln.boards b ON b.id = i.board_id AND NOT b.archived
-     WHERE i.token = $1 AND i.expires_at > now() AND (w.expires_at IS NULL OR w.expires_at > now())`, [String(token).replaceAll("\0", "")]);
+     WHERE i.token_hash = $1 AND i.expires_at > now() AND (w.expires_at IS NULL OR w.expires_at > now())`, [hashToken(String(token))]);
   if (!rows[0]) throw new ApiError("INVITE_INVALID");
   return rows[0];
 }
@@ -246,10 +252,25 @@ async function keepAnOwner(w) {
   if (n < 2) throw new ApiError("LAST_OWNER");
 }
 
-/** Locks all boards of the workspace, always in the same order, and returns their ids. */
-async function lockBoards(w) {
-  const { rows } = await w.q("SELECT id FROM tickln.boards WHERE workspace_id = $1 ORDER BY id FOR UPDATE", [w.workspace.id]);
+/** Locks all boards of a workspace, always in the same order, and returns their ids. */
+export async function lockBoards(w, workspaceId = w.workspace.id) {
+  const { rows } = await w.q("SELECT id FROM tickln.boards WHERE workspace_id = $1 ORDER BY id FOR UPDATE", [workspaceId]);
   return rows.map((r) => r.id);
+}
+
+/** Takes somebody out of a workspace that is locked: tasks, updates, links they made and the membership. What they wrote stays. */
+export async function leave(w, workspaceId, userId, { removed = false } = {}) {
+  const boardIds = await lockBoards(w, workspaceId);
+  const { rows } = await w.q(
+    `DELETE FROM tickln.task_assignees a USING tickln.tasks t, tickln.boards b
+     WHERE a.user_id = $2 AND t.id = a.task_id AND b.id = t.board_id AND b.workspace_id = $1 RETURNING t.id`, [workspaceId, userId]);
+  await touchTasks(w, rows.map((r) => r.id), "assigneeIds");
+  await forget(w,
+    `user_id = $2 AND task_id IN (SELECT t.id FROM tickln.tasks t JOIN tickln.boards b ON b.id = t.board_id WHERE b.workspace_id = $1)`, [workspaceId, userId]);
+  // Somebody who was removed must not come back with a link they still have.
+  await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND ($2 OR created_by = $3)", [workspaceId, removed, userId]);
+  await w.q("DELETE FROM tickln.members WHERE workspace_id = $1 AND user_id = $2", [workspaceId, userId]);
+  w.news.push({ type: "left", workspaceId, userId, boardIds }, { type: "workspace", id: workspaceId });
 }
 
 /** Tasks that lost a member or a label get a new version and a live event. */

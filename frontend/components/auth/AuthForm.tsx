@@ -5,14 +5,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import type { Key } from '@/lib/i18n/messages';
 import { api, ApiError, describeError, fieldErrors } from '@/lib/api';
-import { safeNext } from '@/lib/safe-next';
+import { useLinkToken } from '@/lib/link-token';
+import { safeNext, withNext } from '@/lib/safe-next';
 import { useSession } from '@/lib/session-store';
 import type { User } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
-import { PasswordField } from './PasswordField';
+import { PasswordField, tooShort } from './PasswordField';
 import styles from './auth.module.css';
 
 /**
@@ -55,11 +56,11 @@ function useFocusFirstWrong(form: RefObject<HTMLFormElement | null>, attempt: nu
 /** When the way in was opened from an invitation, say that it is kept, and for which team. */
 function useInvitedTo(next: string): string | null {
   const [team, setTeam] = useState<string | null>(null);
-  const token = next.match(/^\/invite\/([^/?#]+)$/)?.[1];
+  const token = next.match(/^\/invite[/#]([^/?#]+)$/)?.[1];
   useEffect(() => {
     if (!token) return;
     let alive = true;
-    api<{ workspaceName: string }>(`/invites/${token}`).then(
+    api<{ workspaceName: string }>('/invites/preview', { method: 'POST', body: { token }, readsOnly: true }).then(
       (p) => alive && setTeam(p.workspaceName),
       () => {},
     );
@@ -70,15 +71,21 @@ function useInvitedTo(next: string): string | null {
   return token ? team : null;
 }
 
-const onward = (next: string) => (next !== '/start' ? `?next=${encodeURIComponent(next)}` : '');
+/** Where to go when this is done. An invitation has its secret behind # (see withNext). */
+function useNext(): string {
+  const next = safeNext(useSearchParams().get('next'));
+  const secret = useLinkToken();
+  return next === '/invite' && secret ? `/invite#${secret}` : next;
+}
 
 export function SignInForm() {
   const router = useRouter();
   const sp = useSearchParams();
-  const next = safeNext(sp.get('next'));
+  const next = useNext();
   const { t, rich } = useT();
   const invitedTo = useInvitedTo(next);
-  const notice = sp.get('reason') === 'expired' ? t('auth.sessionEnded') : invitedTo ? t('auth.invitedSignIn', { name: invitedTo }) : null;
+  const reason = sp.get('reason');
+  const notice = reason === 'reset' ? t('auth.passwordReset') : reason === 'deleted' ? t('account.deleted') : reason === 'expired' ? t('auth.sessionEnded') : invitedTo ? t('auth.invitedSignIn', { name: invitedTo }) : null;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: Problem; password?: Problem }>({});
@@ -108,7 +115,7 @@ export function SignInForm() {
   }
 
   return (
-    <AuthShell title={t('auth.signIn')} footer={rich('auth.newTo', { link: <Link href={`/register${onward(next)}`}>{t('auth.createAnAccount')}</Link> })}>
+    <AuthShell title={t('auth.signIn')} footer={rich('auth.newTo', { link: <Link href={withNext('/register', next)}>{t('auth.createAnAccount')}</Link> })}>
       {notice ? <p className={styles.notice}>{notice}</p> : null}
       <form ref={form} className={styles.form} onSubmit={submit} noValidate>
         {failure ? (
@@ -121,6 +128,9 @@ export function SignInForm() {
         <Button type="submit" variant="primary" busy={busy}>
           {t('auth.signIn')}
         </Button>
+        <p className={styles.alt}>
+          <Link href="/forgot-password">{t('auth.forgot')}</Link>
+        </p>
       </form>
     </AuthShell>
   );
@@ -128,8 +138,7 @@ export function SignInForm() {
 
 export function RegisterForm() {
   const router = useRouter();
-  const sp = useSearchParams();
-  const next = safeNext(sp.get('next'));
+  const next = useNext();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -150,7 +159,7 @@ export function RegisterForm() {
     const fields: { name?: Problem; email?: Problem; password?: Problem } = {};
     if (!name.trim()) fields.name = 'auth.nameMissing';
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) fields.email = 'auth.emailInvalid';
-    if (password.length < 8) fields.password = 'auth.passwordShort';
+    if (tooShort(password)) fields.password = 'auth.passwordShort';
     setErrors(fields);
     setFailure(null);
     if (Object.keys(fields).length) return setAttempt((n) => n + 1);
@@ -170,7 +179,7 @@ export function RegisterForm() {
     <AuthShell
       title={t('auth.registerTitle')}
       lede={invitedTo ? t('auth.invitedRegister', { name: invitedTo }) : t('auth.registerLede')}
-      footer={rich('auth.haveAccount', { link: <Link href={`/sign-in${onward(next)}`}>{t('auth.signIn')}</Link> })}
+      footer={rich('auth.haveAccount', { link: <Link href={withNext('/sign-in', next)}>{t('auth.signIn')}</Link> })}
     >
       <form ref={form} className={styles.form} onSubmit={submit} noValidate>
         {failure && !refused ? (

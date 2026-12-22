@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import './fonts.css';
 import './globals.css';
@@ -31,6 +32,7 @@ const PRELOAD = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { t, locale, dir } = await getT();
+  const nonce = (await headers()).get('x-nonce') ?? undefined; // from proxy.ts
   return (
     // The theme script sets data-theme before hydration, so the html attribute is allowed to differ.
     <html lang={locale} dir={dir} suppressHydrationWarning>
@@ -38,7 +40,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {PRELOAD[locale].map((file) => (
           <link key={file} rel="preload" as="font" type="font/woff2" href={`/fonts/v1/${file}.woff2`} crossOrigin="anonymous" />
         ))}
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* The browser hides the number from scripts, so it is empty when React compares. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
         <LocaleProvider locale={locale}>

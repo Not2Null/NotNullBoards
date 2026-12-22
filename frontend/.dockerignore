@@ -1,0 +1,10 @@
+*
+!app
+!components
+!lib
+!public
+!next.config.mjs
+!proxy.ts
+!package.json
+!package-lock.json
+!tsconfig.json

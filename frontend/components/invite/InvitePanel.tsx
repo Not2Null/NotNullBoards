@@ -86,7 +86,7 @@ export function InvitePanel({ workspaceId, boardId }: { workspaceId: string; boa
       await refresh();
       firstSteps.invited(workspaceId);
       setCopied(false);
-      setMade({ id: invite.id, url: `${window.location.origin}/invite/${invite.token}`, expiresAt: invite.expiresAt, role: invite.role });
+      setMade({ id: invite.id, url: `${window.location.origin}/invite#${invite.token}`, expiresAt: invite.expiresAt, role: invite.role });
     } catch (err) {
       setError(describeError(err));
     } finally {

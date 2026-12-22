@@ -162,7 +162,7 @@ try {
   const O = other.page;
   await O.goto('/sign-in');
   await call(O, 'POST', '/auth/register', { name: 'Somebody Else', email: `else-${Date.now().toString(36)}@example.com`, password: 'correct horse 42' });
-  await call(O, 'POST', `/invites/${invite.token}`);
+  await call(O, 'POST', '/invites/join', { token: invite.token });
   const mine = page.locator(`[data-slip="${a.tasks[0]}"]`);
   const theirs = page.locator(`[data-slip="${a.tasks[2]}"]`);
   await mine.focus();

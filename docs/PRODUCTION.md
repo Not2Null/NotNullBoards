@@ -25,7 +25,7 @@ The details are in [EXPERIENCE.md](EXPERIENCE.md).
 |---|---|---|
 | More than one process | Events are already rows with a `seq`. After a commit: `NOTIFY` with the board id (delivered after commit, in commit order, below 8000 bytes). Each process reads the new rows and serves its own sockets. `LISTEN` needs its own direct connection, not one from a transaction pooler; after it reconnects it catches up by `seq`. Presence rows carry a process heartbeat and expire. Rate limits in PostgreSQL. PGlite stays the one-process mode. | Two API processes on one PostgreSQL: move on one, seen on the other; kill one, the browser moves over and catches up; cut the `LISTEN` connection |
 | Sticky sessions | Not needed when the browser uses WebSocket only (Socket.IO docs). That gives up the polling fallback, so a clear message and retry is shown where WebSocket is blocked. The upgrade through `next start` is not documented by Next, so a test guards it | Browser suite asserts the transport |
-| Email | A maintained mail package, SMTP or a provider's HTTP API (free Render services block SMTP ports). Without settings, messages go to a local folder | Tests read the message and use its link |
+| Email | A maintained mail package, SMTP or a provider's HTTP API (free Render services block SMTP ports). Without settings, messages go to a local folder; in production only if `MAIL_DIR` names one | Tests read the message and use its link |
 | Password reset, address check | Random token, stored hashed, single use, short life; same answer and timing for unknown addresses; link built from `APP_ORIGIN`; no automatic sign-in; ends every session; a notice by email (OWASP Forgot Password) | Reuse, expiry, unknown address, Host header |
 | Passwords | At least 12 characters, up to 128, common ones refused from a list shipped with the server | |
 | Invitation links | Stored hashed, listed and withdrawn in settings | |
@@ -36,6 +36,82 @@ The details are in [EXPERIENCE.md](EXPERIENCE.md).
 | Old database | A rehearsal of the copy on a restored backup, longer time limit for that step, written steps back | Needs a copy of the real data |
 | Release | Dockerfiles without root, compose file, GitHub Actions: types, lint, all suites on both databases, browser suite, audit, image build. Docker isn't on this computer, so images are proven only in CI | Green run |
 | Load | 200 people on 20 boards, p50/p95/p99 from click to the other screen | Numbers with the machine |
+
+### State
+
+| Step | State | Where it is tested |
+|---|---|---|
+| Several processes | Done | `backend/test/processes.test.js`: two real processes on one PostgreSQL. A move on one is seen on the other, tries are counted together, `LISTEN` is cut while things happen, a process is killed and its people move over through a balancer without sticky sessions. `live-repair.test.js` makes single statements fail or wait: reads that fail are repeated, a board opened while the process catches up stays live, a late heartbeat costs nobody their place, and somebody who was removed gets nothing more even when the message about it is lost |
+| WebSocket only | Done | `smoke.mjs` counts the requests: one WebSocket through `next start`, no polling. `blocked.mjs`: the message, saving while blocked, Try again. `live.test.js`: the server refuses polling and other websites |
+| Email | Done; not tried with a real provider | `mail.test.js`: SMTP and the HTTP API against local stand-ins (encryption, retry, giving up), the folder, both languages. That only the account of the server can read the files is tested only on Linux, so it first runs with the next checks on GitHub |
+| Password reset, address check | Done | `recovery.test.js`: reuse, two at once, expiry, wrong kind of link, unknown address, Host header, sessions ended, limits, no way for a stranger to block it, links ended by a new password. `account-races.test.js`: a sign-in that overlaps with a new password. `forgot.mjs`: the screens with the links from the messages, in both languages |
+| Passwords | Done, with a short list written by hand. A larger list of common passwords can be added later | `passwords.test.js`: length, common ones and patterns, own name and address at all three places, old short passwords still sign in and get a new hash |
+| Account | Done | `own-data.test.js`: sessions, the download, deleting (own workspaces go, teams go on, the only owner can't leave, two at once, old tickets, every table searched for the name). Only what the person was shown is deleted; if a team changed meanwhile, nothing is. `account-races.test.js`: nothing can be made, joined or renamed with an account that is just being deleted. `account.mjs`: the screens |
+| Logs and health | Done. The stop is tested with a signal on Linux and macOS and with a message on Windows, where processes can't answer to signals | `operations.test.js`: a line for each request without anything private, an error found by the number of its answer, both checks, a process that finishes its work before it ends |
+| Content Security Policy | Done, with a number (nonce) for each answer ([why](#content-security-policy-numbers-or-hashes)) | `security.mjs`: the policy and the other headers, and that a script, a handler, a `javascript:` link, `eval` and a call to another website don't run. Every browser test fails when the browser reports a violation |
+| Backup | Done (`npm run backup`, `npm run restore`). The round trip needs `pg_dump`, which isn't on this computer; it passed on GitHub with PostgreSQL 16, and with 18 in the images. `pg_dump` gets the server and the strictness about certificates from the same client the app uses, so both go to one database; the round trip with that rule first runs with the next push | `backup.test.js`: addresses written in every way, refusing a database that isn't empty, missing programs, browsers that were open during a restore; and in CI the whole round trip, with the old tables and a file that is cut off |
+| Old database | [Guide](OLD-DATABASE.md) done, its steps tried with made-up data. Not tried with a copy of the real one, which only the owners can make | The comparison in the guide ran on 100,000 made-up tickets; `backup.test.js`: migrations have no time limit |
+| Images and automatic checks | Done. Docker isn't on this computer; all checks passed on GitHub on 22 December 2026 (commit `abb069e`). What changed after that runs there with the next push | `.github/workflows/checks.yml`: types, lint, unit tests, audit, the API on PGlite and PostgreSQL 16 and 19 with the backup round trip, the browser suite in three parts, and both images started together with two API processes, browser tests, backup, restore and an orderly stop |
+| Load | Done ([numbers](#load)) | `npm run test:load --prefix backend` measures it again |
+| Dragging with 300 tasks | Several times faster ([numbers](#dragging-with-300-tasks)). The goal of 20 ms a frame was reached in one round only, so it isn't reliably met | `long-lists.mjs`: far down a list of 80 with the keyboard, into the middle of another, with the mouse at the edge, focus and announcements, and that slips out of view aren't touched. `drag.mjs`, `touch.mjs`, `arabic.mjs` as before |
+| Guide for running it | Done: [RUNNING.md](RUNNING.md). Its Docker steps are the ones in the workflow, and passed there | |
+| Invitation links | Done | `secrets.test.js` reads every table and finds no link and no session, also not in the remembered answers; links from before keep working. The token is in no address: `access.test.js` looks at every route, `invite.mjs` at every request of the browser, from the link through registering to joining |
+
+### Content Security Policy: numbers or hashes
+
+Both ways were built and measured on 22 December 2026 with `next start` (Next.js 16.5.3, AMD Ryzen 5 9600X, Windows 11), one run each.
+
+| | A number for each answer | Hashes (`experimental.sri`) |
+|---|---|---|
+| Scripts Chrome refused on `/sign-in` | 0 | 4, and the page didn't come to life: Next puts hashes on its files but not on the data it writes into the page |
+| Pages a second, eight at a time: `/`, `/sign-in`, `/account` | 307, 425, 459 | 334, 398, 425 |
+| 95 of 100 answers within, one at a time | 18.2, 16.8, 16.8 ms | 17.4, 17.2, 17.0 ms |
+| Size | 1.2 to 1.4 kB more | |
+
+The usual price of numbers is that no page can be made in advance. Here none is anyway, because the language comes with the request. The differences in time are no larger than between two runs.
+Style attributes stay allowed: colours of labels and the place of a dragged task are set that way, and they can't run anything.
+
+### Load
+
+200 people on 20 boards, half of each team on the other of two API processes, one PostgreSQL 19, everything on one computer (AMD Ryzen 5 9600X, 6 cores, Windows 11),
+22 December 2026. The computer was also running other work and more than 80% busy, so these are not best cases. No change failed.
+
+| | p50 | p95 | p99 |
+|---|---|---|---|
+| 40 changes a second for 20 s, until each other connection has it | 22 ms | 28 ms | 35 to 51 ms |
+| 100 changes a second for 10 s | 13 to 14 ms | 24 to 30 ms | 26 to 284 ms |
+| Meanwhile in two Chromes, from Enter in one until the task is drawn in the other (about 170 times) | 21 ms | 25 to 27 ms | 68 to 80 ms |
+
+Two runs each. Between real computers the way through the network comes on top. An API process used at most 282 MB, the web app 133 MB.
+
+### Dragging with 300 tasks
+
+Four lists of 75, Chrome with its CPU slowed four times, a drag through three lists, old and new version in turn. Time for a frame, 95 of 100:
+
+| | Before | Now |
+|---|---|---|
+| Mouse, computer more than 80% busy | 225 to 263 ms | 31 ms |
+| Mouse in Arabic, the same | 256 to 325 ms | 31 to 50 ms |
+| Finger on a phone, the same | 200 to 206 ms | 25 to 31 ms |
+| Mouse, two rounds with less other work (how much wasn't noted) | 131, 500 ms | 19, 38 ms |
+| Mouse in Arabic, the same rounds | 219, 569 ms | 25, 25 ms |
+| Finger, the same rounds | 131, 231 ms | 19, 25 ms |
+
+The best round of the old version was 81 ms with the mouse and 113 ms with a finger. The computer was never free for a measurement without other work.
+The earlier 44 to 62 ms were measured in another way, so they don't compare with these.
+
+Two causes. dnd-kit tells every part inside it about every change under the pointer, so all 300 slips were drawn again; now it sits beside the lists, and only slips near the view are connected to it.
+And the browser prepared every icon and every cut text again for each frame, also those far out of view; while something is held, far slips now draw only their title, and each list is a layer of its own.
+What is left is mostly the browser's own drawing.
+
+## Not proven
+
+- The whole API suite on PostgreSQL 18. It runs on 16 and 19; on 18 the images are started, with three browser tests, a backup and a restore.
+- A backup over an encrypted connection (`sslmode=verify-full`).
+- No message went through a real mail provider.
+- The old data was never copied from the real database, only from made-up rows.
+- Chrome only, on a computer and at phone size. Not on a phone, not in Safari or Firefox.
+- No HTTPS proxy and no host was tried with this version.
 
 ## Not done, on purpose
 

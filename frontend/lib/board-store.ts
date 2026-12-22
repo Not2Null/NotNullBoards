@@ -65,6 +65,8 @@ export type BoardStore = BoardState & {
   /** Forget everything, for the next person on this tab. */
   reset: () => void;
   reload: () => Promise<void>;
+  /** Fetches what is new and keeps the board on the screen. For when live updates can't come by themselves. */
+  refresh: () => Promise<void>;
 
   /**
    * Moves a task, and offers to undo it when it changed lists, or always with `say: 'always'`.
@@ -422,6 +424,8 @@ export const boardStore = create<BoardStore>((set, get) => {
       if (id) realtime.leave(id);
       set({ live: false, presence: [] });
     },
+
+    refresh: () => (get().status === 'ready' ? catchUp() : get().reload()),
 
     reset() {
       get().close();
