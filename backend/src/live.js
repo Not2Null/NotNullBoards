@@ -35,12 +35,17 @@ export function createLive({ httpServer, db, isAllowedOrigin }) {
   io.on("connection", (socket) => {
     const { userId, hash } = socket.data;
     socket.join([userRoom(userId), sessionRoom(hash)]);
+    // The session may have ended between the sign-in above and joining its room, where nobody could reach this socket yet.
+    const signedIn = findSession(db, socket.handshake.headers.cookie).then((session) => {
+      if (!session) throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
+    });
 
     socket.on("board:join", async (message, ack) => {
       const reply = typeof ack === "function" ? ack : () => {};
       const boardId = String(message?.boardId ?? "").toLowerCase();
       const room = boardRoom(boardId);
       try {
+        await signedIn;
         await boardAccess(q, "board", boardId, userId);
         if (!socket.connected) return;
         await socket.join(room);
@@ -67,8 +72,8 @@ export function createLive({ httpServer, db, isAllowedOrigin }) {
     socket.on("disconnecting", () => (boards = [...socket.rooms].filter((r) => r.startsWith("board:")).map((r) => r.slice(6))));
     socket.on("disconnect", () => boards.forEach(presence));
 
-    joinWorkspaces(socket).catch((err) => {
-      console.error("Joining workspaces failed:", err);
+    signedIn.then(() => joinWorkspaces(socket)).catch((err) => {
+      if (!(err instanceof ApiError)) console.error("Joining workspaces failed:", err);
       socket.disconnect(true); // the client reconnects and tries again
     });
   });

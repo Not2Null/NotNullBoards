@@ -181,6 +181,10 @@ export function boardRoutes({ db, command }) {
     if (!comment) throw new ApiError(404, "NOT_FOUND", "This comment doesn't exist any more.");
     if (comment.user_id !== w.user.id && !atLeast(w.role, "admin")) throw forbidden("You can only delete your own comments.");
     await w.q("DELETE FROM tickln.comments WHERE id = $1", [comment.id]);
+    // The event that announced it stays, because numbers may not have a hole, but without the text.
+    await w.q(
+      `UPDATE tickln.events SET payload = jsonb_set(payload, '{comment,body}', '""')
+       WHERE board_id = $1 AND payload->>'type' = 'comment' AND payload->'comment'->>'id' = $2`, [w.board.id, comment.id]);
     await addEvent(w, w.board.id, "comment-removed", {
       id: comment.id, taskId: comment.task_id, commentCount: await countComments(w.q, comment.task_id) });
   }));

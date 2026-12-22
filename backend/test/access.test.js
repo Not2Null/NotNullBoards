@@ -26,6 +26,7 @@ test("every route refuses strangers, and viewers can't write", async () => {
   const { label } = await t.owner.ok("POST", `/workspaces/${t.workspace.id}/labels`, { name: "L", color: "red" });
   const task = await addTask(t.owner, t.list.id, "Secret");
   const { comment } = await t.owner.ok("POST", `/tasks/${task.id}/comments`, { body: "Secret" });
+  const { invite } = await t.owner.ok("POST", `/workspaces/${t.workspace.id}/invites`, { role: "viewer" });
   const w = `/workspaces/${t.workspace.id}`;
   const calls = {
     "GET /workspaces/:id": [w],
@@ -33,6 +34,8 @@ test("every route refuses strangers, and viewers can't write", async () => {
     "DELETE /workspaces/:id": [w],
     "PATCH /workspaces/:id/members/:userId": [`${w}/members/${t.member.user.id}`, { role: "viewer" }],
     "DELETE /workspaces/:id/members/:userId": [`${w}/members/${t.member.user.id}`],
+    "GET /workspaces/:id/invites": [`${w}/invites`],
+    "DELETE /workspaces/:id/invites/:inviteId": [`${w}/invites/${invite.id}`],
     "POST /workspaces/:id/invites": [`${w}/invites`, { role: "viewer" }],
     "POST /workspaces/:id/labels": [`${w}/labels`, { name: "New", color: "red" }],
     "PATCH /workspaces/:id/labels/:labelId": [`${w}/labels/${label.id}`, { name: "New" }],
@@ -53,7 +56,8 @@ test("every route refuses strangers, and viewers can't write", async () => {
   assert.deepEqual(registeredRoutes(server.app.router).sort(), [...PUBLIC, ...OWN, ...Object.keys(calls)].sort(), "a new route needs a line in this test");
 
   const everything = async () => JSON.stringify([
-    await t.owner.ok("GET", w), await t.owner.ok("GET", `/boards/${t.board.id}`), await t.owner.ok("GET", `/tasks/${task.id}`)]);
+    await t.owner.ok("GET", w), await t.owner.ok("GET", `/boards/${t.board.id}`), await t.owner.ok("GET", `/tasks/${task.id}`),
+    await t.owner.ok("GET", `${w}/invites`)]);
   const before = await everything();
   const stranger = await person(server, "Stranger");
   await stranger.ok("POST", "/workspaces", { name: "Their own" });
@@ -126,6 +130,41 @@ test("invitations: preview, joining twice, withdrawal and expiry", async () => {
   await demo.ok("POST", "/demo");
   const third = (await t.owner.ok("POST", `${w}/invites`, { role: "member" })).invite;
   assert.equal((await demo.send("POST", `/invites/${third.token}`)).body.error.code, "DEMO_ACCOUNT");
+});
+
+test("a role that was taken away doesn't come back through an old link", async () => {
+  const t = await team(server, ["admin", "member"]);
+  const w = `/workspaces/${t.workspace.id}`;
+  const link = async (by, role) => (await by.ok("POST", `${w}/invites`, { role })).invite;
+  const [admin, member, viewer] = [await link(t.owner, "admin"), await link(t.owner, "member"), await link(t.owner, "viewer")];
+  const own = await link(t.admin, "viewer");
+  const open = async () => (await t.owner.ok("GET", `${w}/invites`)).invites.map((i) => i.id);
+  await t.owner.ok("PATCH", `${w}/members/${t.member.user.id}`, { role: "admin" });
+  assert.ok((await open()).includes(admin.id), "more rights withdraw nobody else's link");
+
+  await t.owner.ok("PATCH", `${w}/members/${t.admin.user.id}`, { role: "member" });
+  assert.deepEqual((await open()).filter((id) => [admin.id, member.id, viewer.id, own.id].includes(id)).sort(), [member.id, viewer.id].sort());
+  await t.owner.ok("PATCH", `${w}/members/${t.admin.user.id}`, { role: "viewer" });
+  await t.admin.ok("DELETE", `${w}/members/${t.admin.user.id}`);
+  for (const { token } of [admin, member, own]) assert.equal((await t.admin.send("POST", `/invites/${token}`)).body.error.code, "INVITE_INVALID");
+  await t.admin.ok("POST", `/invites/${viewer.token}`);
+  assert.equal((await t.owner.ok("GET", w)).members.find((m) => m.userId === t.admin.user.id).role, "viewer");
+});
+
+test("open invitations are listed without their token and can be withdrawn", async () => {
+  const t = await team(server, ["admin"]);
+  const w = `/workspaces/${t.workspace.id}`;
+  await server.sql("DELETE FROM tickln.invites WHERE workspace_id = $1", [t.workspace.id]);
+  const { token, ...invite } = (await t.owner.ok("POST", `${w}/invites`, { role: "admin" })).invite;
+  const old = (await t.owner.ok("POST", `${w}/invites`, { role: "viewer" })).invite;
+  await server.sql("UPDATE tickln.invites SET expires_at = now() WHERE id = $1", [old.id]);
+  assert.deepEqual(await t.admin.ok("GET", `${w}/invites`), { invites: [{ id: invite.id, role: "admin", createdBy: t.owner.user.id, expiresAt: invite.expiresAt }] });
+  const other = await team(server, []);
+  assert.equal((await other.owner.send("DELETE", `/workspaces/${other.workspace.id}/invites/${invite.id}`)).status, 404, "only through its own workspace");
+  await t.admin.ok("DELETE", `${w}/invites/${invite.id}`);
+  assert.equal((await new Client(server).send("GET", `/invites/${token}`)).status, 404);
+  assert.deepEqual((await t.owner.ok("GET", `${w}/invites`)).invites, []);
+  for (const id of [invite.id, "x"]) assert.equal((await t.owner.send("DELETE", `${w}/invites/${id}`)).status, 404);
 });
 
 test("a demo ends after 24 hours with everything in it", async () => {

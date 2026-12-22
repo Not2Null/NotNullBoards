@@ -11,8 +11,8 @@ export function loadConfig(env = process.env) {
     databaseUrl: env.DATABASE_URL || null,
     pgliteDir: env.PGLITE_DIR || ".data/pglite",
     origins: (env.APP_ORIGIN || "").split(",").map((o) => o.trim().replace(/\/$/, "")).filter(Boolean),
-    // Number of trusted proxies in front of the server. Without it the proxy's address counts as the visitor.
-    trustProxy: Number(env.TRUST_PROXY) || 0,
+    // Trusted proxies in front of the server: how many, or which addresses. Without it the proxy's address counts as the visitor.
+    trustProxy: /^\s*\d*\s*$/.test(env.TRUST_PROXY ?? "") ? Number(env.TRUST_PROXY ?? 0) : env.TRUST_PROXY,
     bcryptCost: 12,
     sessionMs: 30 * 24 * HOUR,
     demoMs: 24 * HOUR,

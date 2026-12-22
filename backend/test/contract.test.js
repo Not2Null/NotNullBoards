@@ -94,6 +94,10 @@ test("task: every field, comments, history, archive and restore", async () => {
   assert.equal((await t.owner.send("DELETE", `/comments/${comment.id}`)).status, 204);
   const detail = await t.viewer.ok("GET", `/tasks/${task.id}`);
   assert.deepEqual([detail.task.commentCount, detail.comments.map((c) => c.body)], [1, ["Mine"]]);
+  const { events } = await t.viewer.ok("GET", `/boards/${t.board.id}?since=0`);
+  const said = events.filter((e) => e.type.startsWith("comment")).map((e) => [e.type, e.id ?? e.comment.id, e.comment?.body]);
+  assert.deepEqual(said.filter(([, id]) => id === comment.id), [["comment", comment.id, ""], ["comment-removed", comment.id, undefined]], "the text of a deleted comment is gone");
+  assert.equal(said.filter(([, , body]) => body === "Mine").length, 1);
   assert.deepEqual([...new Set(detail.activity.map((a) => a.kind))].sort(), ["assignees", "checklist", "created", "description", "due", "labels", "priority", "title"]);
 
   task = (await member.ok("PATCH", `/tasks/${task.id}`, { version: 3, archived: true })).task;

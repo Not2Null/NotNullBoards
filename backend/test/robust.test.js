@@ -87,6 +87,26 @@ test("rate limits on sign-in, registration and demo", async (ctx) => {
   assert.equal((await c.send("POST", "/demo")).status, 429);
 });
 
+test("behind the web server and a proxy, limits count visitors and can't be dodged", async (ctx) => {
+  // The API's own proxy is the socket's address here (loopback). It adds whoever called it to the end of the list.
+  const web = "203.0.113.9";
+  const statuses = async (trustProxy, chains) => {
+    const server = await testServer({ trustProxy: loadConfig({ TRUST_PROXY: trustProxy }).trustProxy, limits: { login: 9, address: 9, register: 9, demo: 1 } });
+    ctx.after(() => server.close());
+    const got = [];
+    for (const chain of chains) got.push((await new Client(server).send("POST", "/demo", {}, { "X-Forwarded-For": chain })).status);
+    return got;
+  };
+  const visitors = [`198.51.100.1, ${web}`, `198.51.100.2, ${web}`, `198.51.100.2, ${web}`];
+  const direct = ["198.51.100.3, 192.0.2.7", "198.51.100.4, 192.0.2.7", `198.51.100.5, ${web}, 192.0.2.7`];
+  const [byAddress, byAddressDirect, byCount, byCountDirect] = await Promise.all([
+    statuses(`loopback, ${web}`, visitors), statuses(`loopback, ${web}`, direct), statuses("1", visitors), statuses("1", direct)]);
+  assert.deepEqual(byAddress, [200, 200, 429], "with the web server's address, every visitor has their own limit");
+  assert.deepEqual(byAddressDirect, [200, 429, 429], "a direct caller can't choose an address");
+  assert.deepEqual(byCount, [200, 429, 429], "with 1, all visitors share the web server's limit");
+  assert.deepEqual(byCountDirect, [200, 429, 429]);
+});
+
 test("a failing database gives a plain answer and the server goes on", async (ctx) => {
   const server = await testServer();
   ctx.after(() => server.close());
@@ -181,6 +201,25 @@ test("old people and tickets are copied once, the old tables stay as they were",
   assert.equal(titles.length, 134);
   assert.equal(titles[0], "Ticket 6");
   assert.deepEqual(titles.slice(-6), ["New here", "Ticket 8", "Ticket 9", "Ticket 10", "Late", "Later"]);
+
+  // Late tickets never land in an archived list, and open screens hear of them.
+  const late = async (title) => {
+    await server.db.query("INSERT INTO public.tickets (title, user_id) VALUES ($1, 1)", [title]);
+    const old = await dump(server.db);
+    const { seq } = await rosa.ok("GET", `/boards/${board.id}`);
+    await copyOldData(server.db);
+    assert.equal(await dump(server.db), old, "the old tables are only read");
+    const { lists, tasks } = await rosa.ok("GET", `/boards/${board.id}`);
+    const task = tasks.find((x) => x.title === title);
+    const { events } = await rosa.ok("GET", `/boards/${board.id}?since=${seq}`);
+    assert.deepEqual(events.at(-1).task, task);
+    return [lists.find((l) => l.id === task.listId).name, events.map((e) => e.type)];
+  };
+  await rosa.ok("PATCH", `/lists/${seen.lists[0].id}`, { archived: true });
+  assert.deepEqual(await late("After archiving"), ["In progress", ["task"]]);
+  for (const list of seen.lists.slice(1)) await rosa.ok("PATCH", `/lists/${list.id}`, { archived: true });
+  assert.deepEqual(await late("Nothing open"), ["To do", ["list", "task"]]);
+  await rosa.ok("POST", `/boards/${board.id}/lists`, { name: "Placed after it" });
 });
 
 test("the first old schema with first and last names is copied too", async (ctx) => {
@@ -199,7 +238,7 @@ test("a local database survives a restart and refuses a second process", async (
   ctx.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const options = { databaseUrl: null, pgliteDir: path.join(dir, "db") };
   let db = await openDb(options);
-  assert.equal((await migrate(db)).length, 2);
+  assert.equal((await migrate(db)).length, 3);
   await db.close();
   db = await openDb(options);
   assert.deepEqual(await migrate(db), []);

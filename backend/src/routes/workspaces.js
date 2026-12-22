@@ -6,7 +6,9 @@ import { isId, LABEL_COLORS, oneOf, parse, text } from "../validate.js";
 import { addEvent, atLeast, checkLimit, inWorkspace, membership, uniqueName } from "../work.js";
 
 const INVITE_DAYS = 7;
+const INVITE_ROLES = ["admin", "member", "viewer"];
 const toWorkspace = (r) => ({ id: r.id, name: r.name });
+const toInvite = (r) => ({ id: r.id, role: r.role, createdBy: r.created_by, expiresAt: r.expires_at.toISOString() });
 const name = text("Name", 80);
 const labelName = text("Name", 40);
 const MEMBER = "SELECT m.*, u.name, u.color FROM tickln.members m JOIN tickln.users u ON u.id = m.user_id";
@@ -77,7 +79,11 @@ export function workspaceRoutes({ db, command }) {
     if (target.role === "owner" && role !== "owner") await keepAnOwner(w);
     await w.q("UPDATE tickln.members SET role = $3 WHERE workspace_id = $1 AND user_id = $2", [w.workspace.id, target.user_id, role]);
     if (role !== target.role) {
-      await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND created_by = $2", [w.workspace.id, target.user_id]);
+      // Somebody with fewer rights must not get the old ones back by leaving and opening a link they still have.
+      const above = atLeast(role, target.role) ? [] : INVITE_ROLES.filter((r) => !atLeast(role, r));
+      await w.q(
+        `DELETE FROM tickln.invites WHERE workspace_id = $1 AND (created_by = $2 OR role IN (SELECT jsonb_array_elements_text($3::jsonb)))`,
+        [w.workspace.id, target.user_id, JSON.stringify(above)]);
     }
     changed(w);
     return { member: toMember({ ...target, role }) };
@@ -103,16 +109,32 @@ export function workspaceRoutes({ db, command }) {
     changed(w);
   }));
 
+  // Without the token: an admin could pass on a link for admins, which only an owner may give out.
+  router.get("/workspaces/:id/invites", async (req, res) => {
+    const invites = await db.snapshot(async (q) => {
+      const workspace = await membership(q, req.params.id, req.session.user.id);
+      if (!atLeast(workspace.role, "admin")) throw forbidden();
+      return q("SELECT * FROM tickln.invites WHERE workspace_id = $1 AND expires_at > now() ORDER BY expires_at DESC, id", [workspace.id]);
+    });
+    res.json({ invites: invites.rows.map(toInvite) });
+  });
+
+  router.delete("/workspaces/:id/invites/:inviteId", command(inWorkspace("admin"), async (w) => {
+    const { inviteId } = w.req.params;
+    const gone = isId(inviteId) && (await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND id = $2 RETURNING id", [w.workspace.id, inviteId])).rows[0];
+    if (!gone) throw notFound("This invitation");
+  }));
+
   router.post("/workspaces/:id/invites", command(inWorkspace("admin"), async (w) => {
-    const { role } = parse(w.body, { role: oneOf("Role", ["admin", "member", "viewer"]) });
+    const { role } = parse(w.body, { role: oneOf("Role", INVITE_ROLES) });
     if (role === "admin" && w.role !== "owner") throw forbidden("Only an owner can invite admins.");
     await w.q("DELETE FROM tickln.invites WHERE workspace_id = $1 AND expires_at < now()", [w.workspace.id]);
     await checkLimit(w.q, "invites", "workspace_id", w.workspace.id, 100, "open invitations");
     const token = newToken();
     const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
-    await w.q("INSERT INTO tickln.invites (token, workspace_id, role, created_by, expires_at) VALUES ($1, $2, $3, $4, $5)", [
+    const { rows } = await w.q("INSERT INTO tickln.invites (token, workspace_id, role, created_by, expires_at) VALUES ($1, $2, $3, $4, $5) RETURNING *", [
       token, w.workspace.id, role, w.user.id, expiresAt]);
-    return { invite: { token, role, expiresAt: expiresAt.toISOString() } };
+    return { invite: { ...toInvite(rows[0]), token } };
   }));
 
   router.post("/invites/:token", command(async (w) => {

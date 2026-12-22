@@ -142,6 +142,26 @@ test("workspace news reaches members, sign-out closes the socket, deletion empti
   socket.close();
 });
 
+test("a socket doesn't outlive a session that ends while it connects", async (ctx) => {
+  const p = await person(server);
+  const same = new Client(server);
+  same.cookie = p.cookie;
+  const query = server.db.query;
+  ctx.after(() => (server.db.query = query));
+  // The sign-out lands right after the socket's first look at the session, before it can be found in a room.
+  server.db.query = async (sql, params) => {
+    const found = await query(sql, params);
+    if (/FROM tickln.sessions s/.test(sql)) {
+      server.db.query = query;
+      await same.ok("POST", "/auth/logout");
+    }
+    return found;
+  };
+  const socket = await p.socket();
+  await until(() => socket.disconnected, "the socket to close");
+  socket.close();
+});
+
 test("a socket from another website is refused", async () => {
   const p = await person(server);
   const res = await fetch(`${server.url}/socket.io/?EIO=4&transport=polling`, { headers: { Cookie: p.cookie, Origin: "https://evil.example" } });
