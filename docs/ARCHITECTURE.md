@@ -45,7 +45,8 @@ A move writes one row. Keys grow when tasks are dropped again and again into the
 **Locks.** Whoever changes a workspace or its members locks the workspace first and then its boards in the order of their ids. A change on a board locks only the board.
 It must never wait for the workspace after that, or the two block each other. A foreign key to `workspaces` would do exactly that when a row is inserted,
 so `updates` finds its workspace through the task and the board. Removing a member waits for the running changes on all boards and then deletes the person's updates;
-a change that comes later doesn't find the member any more.
+a change that comes later doesn't find the member any more. The row of a person comes last, after workspaces and boards, and before the links sent to them.
+Whoever makes or joins a workspace, or changes their name or password, holds it and stops when the account was deleted meanwhile.
 
 **Roles.** They are read from the database for every request and every room join, never from the session. A stranger gets `404`, the same as for something that doesn't exist.
 
@@ -58,8 +59,14 @@ They carry ids only. Each process, also the one that made the change, does what 
 - **`LISTEN` has a connection of its own.** It can't go through a transaction pooler: set `DATABASE_URL_DIRECT` when `DATABASE_URL` does.
   Each process sends itself a message every ten seconds. If it doesn't hear it, the log says so and it connects again.
 - **After a break** what was announced is gone. The process then compares its sockets with the database: missing events by `seq`, ended sessions, lost memberships, presence and unread numbers.
+  Only rooms from before that comparison are corrected. What somebody opens meanwhile was checked when it was opened.
+- **What fails is done again**, after a quarter of a second and then more slowly up to five seconds: reading events, counting updates, catching up, presence, telling the others. Otherwise a board would look live and stay behind.
+- **A lost message shows nobody too much.** A dead connection is noticed only after up to twenty seconds, and until then a removal somewhere else may not have arrived.
+  So before events or the list of people go out to a board, the process looks up which of its sockets still have a session and a membership there: one short query.
+  The other messages have ids and a number only, no content.
 - **Presence.** Each process writes who looks at a board there (`tickln.presence`) and renews its row in `tickln.processes` every ten seconds.
-  After thirty seconds without that, the others clear its people away. A process that stops in order removes itself.
+  After thirty seconds without that, the others clear its people away; until then they are shown. With each renewal a process compares its rows with who is really there and writes them again if needed.
+  A process that stops in order removes itself.
 - **Rate limits** are counted in `tickln.rate_limits`, under a hash instead of the address or email. If the database can't be reached, signing in isn't possible anyway.
 - `NOTIFY` makes commits that announce something wait for each other for a moment. That is no limit at the size this is made for ([numbers](PRODUCTION.md)).
 
@@ -93,6 +100,8 @@ The secret stands after `#` in the link, so it reaches no server log. Links are 
 
 `009_account.sql` lets sessions be listed (browser and system by name, no address) and lets a person be deleted. If anything they wrote remains, `users` keeps a row with an id and nothing else about them.
 Not reached by deleting: the tables of the first version, which are only read, and backups.
+
+`010_answers_without_names.sql` takes the name of the person out of the remembered answer to a new role. It is looked up when the answer is needed again.
 
 **Backups** hold the whole database except sessions, links sent by mail, presence and rate limits: a session that was ended or a link that was used must not work again after a restore.
 So everybody signs in again. Restoring works only into an empty database, whole or not at all, and adds a million to the `seq` of every board:
@@ -136,6 +145,8 @@ Settings are listed in `backend/.env.example`. Without any, the server uses port
 - **Common passwords** are refused by a short list and a few patterns, both written by hand. A larger list can go into `PHRASES` in `common-passwords.js`.
 - **Invitation links** are stored as a hash since `008_hashed_invites.sql`. Links that were out keep working. Backups from before it hold links that were readable, for the seven days each one lives.
   While an update runs, a process with the old version can't open or make invitations; everything else goes on.
+  The token stands after `#` and travels in request bodies, so no log has it. Links in the old form (`/invite/<token>`) still open: the log of a proxy in front, if it writes addresses,
+  then has that address and with it a link that works until it expires or is withdrawn, at most seven days. Whoever minds withdraws the old links in the settings.
 
 ## Visitor addresses
 

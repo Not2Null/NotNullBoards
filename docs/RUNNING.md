@@ -27,6 +27,7 @@ For the API, as environment variables. [`backend/.env.example`](../backend/.env.
 | `DATABASE_URL` | `postgres://user:password@host:5432/name`, with `?sslmode=verify-full` when the database is on another computer |
 | `APP_ORIGIN` | The address people open, for example `https://tickln.example`. Requests from other pages are refused, and links in messages begin with it |
 | `MAIL_FROM` with `SMTP_URL` or `RESEND_API_KEY` | Without them nobody can get back in after forgetting a password |
+| `MAIL_DIR` | Only to try it out without mail: messages become files in this folder. The links in them work, so in production nothing is written unless you set it |
 | `DATABASE_URL_DIRECT` | Only if `DATABASE_URL` goes through a transaction pooler |
 | `TRUST_PROXY` | Which proxies to believe about a visitor's address. Read [Visitor addresses](ARCHITECTURE.md#visitor-addresses) first: too low, and all visitors share one limit; too high, and anybody can get around it |
 | `DRAIN_MS` | How long a process that is stopping still answers. A little more than the time between two checks of your proxy, when you run more than one |
@@ -97,6 +98,8 @@ mkdir -p backups
 ```
 
 Without: `npm run backup --prefix backend` writes `backups/tickln-<time>.dump`. It needs `pg_dump`, the same version as the server or newer.
+It goes to the same server as the app, however the address is written, and checks its certificate as strictly. When `pg_dump` finds no list of authorities (`sslrootcert` "system" needs version 16 or newer),
+name a file with `?sslrootcert=/path/ca.pem` in the address.
 
 - Do it every night with `cron` or your host's scheduler, and copy the file **to another place**. Nothing here does that for you, and nothing deletes old files.
 - The file holds everybody's work, names, addresses and hashed passwords. Encrypt it where it is stored, and delete it after the time you promised people: somebody who deleted their account is still in it.
