@@ -304,7 +304,7 @@ function TaskBody(p: BodyProps) {
         <div className={styles.conflict} role="alert">
           <strong>This task changed while you were editing.</strong>
           <span>
-            Someone else changed {conflict.changed.length ? conflict.changed.join(', ') : 'this task'}. Your text is still here.
+            Someone else changed {conflict.changed.length ? conflict.changed.map((f) => FIELD_WORD[f] ?? f).join(', ') : 'this task'}. Your text is still here.
           </span>
           <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
             <Button size="small" variant="primary" onClick={() => void save(conflict.patch, 'conflict')}>
