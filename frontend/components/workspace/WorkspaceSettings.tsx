@@ -339,7 +339,7 @@ function InviteSection({ workspaceId, isOwner, members }: { workspaceId: string;
             <input ref={field} readOnly value={link.url} aria-label="Invite link" className={styles.code} style={{ flex: '1 1 320px', minHeight: 36, fontSize: 'var(--fs-sm)' }} onFocus={(e) => e.currentTarget.select()} />
             <Button onClick={copy}>Copy link</Button>
           </div>
-          <p className={styles.hint}>Expires {new Date(link.expires).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. Until then, anyone who has the link can join. Copy it now: it isn&rsquo;t shown again.</p>
+          <p className={styles.hint}>Expires {formatDayLong(link.expires.slice(0, 10))}. Until then, anyone who has the link can join. Copy it now: it isn&rsquo;t shown again.</p>
         </div>
       ) : null}
       {listError ? (
