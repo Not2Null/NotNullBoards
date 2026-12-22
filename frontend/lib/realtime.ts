@@ -30,6 +30,8 @@ class Realtime {
     const set = (this.listeners[channel] ??= new Set<AnyFn>());
     const f = fn as unknown as AnyFn;
     set.add(f);
+    // A late subscriber would otherwise miss a connect that already happened. Deferred, because a store may subscribe while it is still being created.
+    if (channel === 'connected') queueMicrotask(() => (fn as Channels['connected'])(this.connected));
     return () => {
       set.delete(f);
     };
