@@ -1,0 +1,32 @@
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-round);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  flex: none;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.lg {
+  width: 32px;
+  height: 32px;
+  font-size: var(--fs-xs);
+}
+.stack {
+  display: inline-flex;
+  align-items: center;
+}
+.stack > * + * {
+  margin-left: -6px;
+}
+.more {
+  margin-left: 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}

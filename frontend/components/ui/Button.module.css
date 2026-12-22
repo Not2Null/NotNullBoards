@@ -1,0 +1,106 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--target);
+  padding: 0 var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.button:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+.button:disabled .spin {
+  opacity: 0.6;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(0.92);
+}
+.primary:disabled {
+  background: var(--sunken);
+  color: var(--ink-3);
+  border-color: var(--line);
+}
+
+.secondary {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+.secondary:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--surface);
+}
+.danger:hover:not(:disabled) {
+  background: var(--danger-tint);
+}
+
+.ghost {
+  color: var(--ink-2);
+}
+.ghost:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.small {
+  min-height: 28px;
+  padding: 0 var(--s-2);
+  font-size: var(--fs-sm);
+}
+@media (pointer: coarse) {
+  .small {
+    min-height: var(--target);
+  }
+}
+
+.iconOnly {
+  width: var(--target);
+  padding: 0;
+}
+.iconOnly.small {
+  width: 28px;
+}
+@media (pointer: coarse) {
+  .iconOnly.small {
+    width: var(--target);
+  }
+}
+
+.spin {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

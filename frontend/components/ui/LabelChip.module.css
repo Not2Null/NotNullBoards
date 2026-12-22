@@ -1,0 +1,16 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 18px;
+  padding: 1px 6px;
+  border-radius: var(--r-1);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--label-grey-bg);
+  color: var(--label-grey-fg);
+}
