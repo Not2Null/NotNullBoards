@@ -73,7 +73,7 @@ Settings are listed in `backend/.env.example`. Without any, the server uses port
 
 ## Visitor addresses
 
-In production the API allows, per address: 60 sign-in tries in 15 minutes (10 for one account), 10 new accounts an hour and 10 demos an hour.
+In production the API allows, per address: 60 sign-ins in 15 minutes (and 10 failed ones for the same account), 10 new accounts an hour and 10 demos an hour.
 It learns the address from `X-Forwarded-For`, and `TRUST_PROXY` says which part of that header to believe.
 
 The Next.js server passes the header on as it came and doesn't add the address it was called from. So the API sees:
@@ -83,8 +83,8 @@ The Next.js server passes the header on as it came and doesn't add the address i
 | visitor, host's proxy, Next.js, host's proxy, API | visitor, Next.js server |
 | caller, host's proxy, API (its public address) | anything the caller wrote, caller |
 
-- **`TRUST_PROXY=1`** believes only the last entry. Nobody can fake it, but everybody who comes through the web server counts as one address
-  and shares the limits above. This is the setting in `backend/render.yaml`: safe, but ten new accounts an hour for the whole site.
+- **`TRUST_PROXY=1`** believes only the last entry. Behind a host's proxy, which writes that entry, nobody can fake it, but everybody who comes through the web server counts as one address
+  and shares the limits above. Without any proxy in front of the API, leave `TRUST_PROXY` empty: a caller could write the entry. This is the setting in `backend/render.yaml`: safe, but ten new accounts an hour for the whole site.
 - **`TRUST_PROXY=2`** would give every visitor their own limit through the web server, but anybody who calls the API directly could invent an address
   for each try. Use it only when the API can't be reached except through the web server.
 - **`TRUST_PROXY=<addresses>`**, separated by commas, skips the listed proxies and takes the first address that isn't one of them.
