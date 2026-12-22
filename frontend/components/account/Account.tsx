@@ -10,7 +10,9 @@ import { toast } from '@/lib/toast-store';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
-import styles from '@/components/workspace/workspace.module.css';
+import { Page, Section } from '@/components/shell/Page';
+import { PasswordField } from '@/components/auth/PasswordField';
+import styles from './account.module.css';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
 import { Switch } from '@/components/ui/Switch';
@@ -87,54 +89,43 @@ export function Account() {
   };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.head}>
-        <h1 className={styles.h1}>{t('account.title')}</h1>
-        <p className={styles.sub}><bdi dir="ltr">{user.email}</bdi>{user.demo ? ` · ${t('account.demo')}` : ''}</p>
-      </div>
-
-      <section className={styles.section} aria-labelledby="profile-h">
-        <h2 id="profile-h" className={styles.h2}>
-          {t('account.profile')}
-        </h2>
-        <form onSubmit={saveName} noValidate style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <TextField label={t('account.name')} value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={80} autoComplete="name" style={{ flex: '1 1 260px' }} />
+    <Page
+      title={t('account.title')}
+      size="form"
+      sub={
+        <>
+          <bdi dir="ltr">{user.email}</bdi>
+          {user.demo ? ` · ${t('account.demo')}` : ''}
+        </>
+      }
+    >
+      <Section id="profile-h" title={t('account.profile')}>
+        <form onSubmit={saveName} noValidate className={styles.inline}>
+          <TextField className={styles.grow} label={t('account.name')} value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={80} autoComplete="name" />
           <Button type="submit" busy={savingName} disabled={name.trim() === user.name}>
             {t('account.saveName')}
           </Button>
         </form>
-        <div>
-          <p id="colour-h" className={styles.hint} style={{ marginBottom: 'var(--s-2)' }}>
-            {t('account.colourHint')}
-          </p>
-          <div role="radiogroup" aria-labelledby="colour-h" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <fieldset className={styles.colours}>
+          <legend className={styles.legend}>{t('account.colourHint')}</legend>
+          <div className={styles.swatches}>
             {PERSON_COLOURS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={user.color === c}
-                aria-label={t(`colour.${PERSON_COLOUR_NAMES[c]}`)}
-                className={styles.swatch}
-                style={{ background: c, width: 28, height: 28 }}
-                onClick={() => void saveColour(c)}
-              />
+              <label key={c} className={styles.swatch}>
+                <input type="radio" name="person-colour" checked={user.color === c} aria-label={t(`colour.${PERSON_COLOUR_NAMES[c]}`)} onChange={() => void saveColour(c)} />
+                <span className={styles.dot} style={{ background: c }} aria-hidden="true" />
+              </label>
             ))}
           </div>
-          <div style={{ marginTop: 'var(--s-3)', display: 'flex', alignItems: 'center', gap: 'var(--s-3)' }}>
-            <Avatar name={user.name} color={user.color} size="lg" />
-            <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-2)' }}>{t('account.colourPreview')}</span>
-          </div>
-        </div>
-      </section>
+        </fieldset>
+        <p className={styles.preview}>
+          <Avatar name={user.name} color={user.color} size="lg" />
+          {t('account.colourPreview')}
+        </p>
+      </Section>
 
       <PasswordSection />
 
-      <section className={styles.section} aria-labelledby="theme-h">
-        <h2 id="theme-h" className={styles.h2}>
-          {t('account.appearance')}
-        </h2>
-        <p className={styles.hint}>{t('account.appearanceHint')}</p>
+      <Section id="theme-h" title={t('account.appearance')} hint={t('account.appearanceHint')}>
         <div>
           <Switch
             label={t('account.appearance')}
@@ -147,22 +138,15 @@ export function Account() {
             ]}
           />
         </div>
-      </section>
+      </Section>
 
-      <section className={styles.section} aria-labelledby="language-h">
-        <h2 id="language-h" className={styles.h2}>
-          {t('common.language')}
-        </h2>
-        <p className={styles.hint}>{t('account.languageHint')}</p>
+      <Section id="language-h" title={t('common.language')} hint={t('account.languageHint')}>
         <div>
           <LanguageSwitch />
         </div>
-      </section>
+      </Section>
 
-      <section className={styles.section} aria-labelledby="session-h">
-        <h2 id="session-h" className={styles.h2}>
-          {t('account.session')}
-        </h2>
+      <Section id="session-h" title={t('account.session')}>
         <div>
           <Button
             onClick={async () => {
@@ -177,11 +161,10 @@ export function Account() {
             {t('account.signOut')}
           </Button>
         </div>
-      </section>
-    </div>
+      </Section>
+    </Page>
   );
 }
-
 function PasswordSection() {
   const { t } = useT();
   const [current, setCurrent] = useState('');
@@ -213,20 +196,17 @@ function PasswordSection() {
   }
 
   return (
-    <section className={styles.section} aria-labelledby="pw-h">
-      <h2 id="pw-h" className={styles.h2}>
-        {t('account.password')}
-      </h2>
-      <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-3)', maxWidth: 380 }}>
-        <TextField label={t('account.currentPassword')} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
-        <TextField label={t('account.newPassword')} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} hint={t('auth.passwordHint')} />
-        <TextField label={t('account.repeatPassword')} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
+    <Section id="pw-h" title={t('account.password')}>
+      <form onSubmit={submit} noValidate className={styles.password}>
+        <PasswordField label={t('account.currentPassword')} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
+        <PasswordField label={t('account.newPassword')} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} hint={t('auth.passwordHint')} />
+        <PasswordField label={t('account.repeatPassword')} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
         <div>
           <Button type="submit" busy={busy}>
             {t('account.changePassword')}
           </Button>
         </div>
       </form>
-    </section>
+    </Section>
   );
 }

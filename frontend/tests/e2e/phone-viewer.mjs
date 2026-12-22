@@ -83,7 +83,7 @@ try {
   await addTask(O, 'To do', 'Read me');
   const boardUrl = O.url();
   await O.getByRole('link', { name: 'Workspace settings' }).click();
-  await O.getByLabel('Role for the new person').selectOption('viewer');
+  await O.getByRole('radio', { name: /^Viewer/ }).check();
   await O.getByRole('button', { name: 'Create invite link' }).click();
   const link = await O.getByLabel('Invite link').inputValue();
   await V.goto(link.replace(/^https?:\/\/[^/]+/, BASE));

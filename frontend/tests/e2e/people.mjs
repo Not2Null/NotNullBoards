@@ -19,10 +19,10 @@ try {
 
   // Open links can be seen and withdrawn.
   await page.goto(`/w/${a.ws}/settings`);
-  const role = page.getByLabel('Role for the new person');
-  await role.waitFor();
-  check(results, 'an owner can invite admins, members and viewers', (await role.locator('option').evaluateAll((o) => o.map((x) => x.value))).sort().join() === 'admin,member,viewer');
-  await page.getByText('No link is open.', { exact: false }).waitFor();
+  const roles = page.getByRole('group', { name: 'Role for the new person' });
+await roles.waitFor();
+check(results, 'an owner can invite admins, members and viewers', (await roles.getByRole('radio').evaluateAll((o) => o.map((x) => x.value))).sort().join() === 'admin,member,viewer');
+await page.getByText('No link is open.', { exact: false }).waitFor();
   await page.getByRole('button', { name: 'Create invite link' }).click();
   const withdraw = page.getByRole('button', { name: /^Withdraw the/ });
   await withdraw.waitFor();

@@ -2,21 +2,24 @@
 
 import Link from 'next/link';
 import { useT } from '@/components/i18n/LocaleProvider';
-import { EmptyState } from '@/components/ui/States';
+import styles from '@/components/shell/crash.module.css';
 
 export default function NotFound() {
   const { t, rich } = useT();
   return (
-    <main id="main" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 'var(--s-6)' }}>
-      <EmptyState title={t('notFound.title')} center>
-        {rich('notFound.body', {
-          link: (
-            <Link href="/" style={{ textDecoration: 'underline' }}>
-              {t('notFound.link')}
-            </Link>
-          ),
-        })}
-      </EmptyState>
+    <main id="main" className={styles.wrap}>
+      <div className={styles.sheet}>
+        <h1 className={styles.title}>{t('notFound.title')}</h1>
+        <p className={styles.body}>
+          {rich('notFound.body', {
+            link: (
+              <Link href="/" style={{ textDecoration: 'underline' }}>
+                {t('notFound.link')}
+              </Link>
+            ),
+          })}
+        </p>
+      </div>
     </main>
   );
 }
