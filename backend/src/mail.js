@@ -30,20 +30,22 @@ const overHttp = (key, url = RESEND) => async ({ id, from, to, subject, text, ht
   if (!res.ok) throw res.status < 500 && res.status !== 429 ? permanent(`HTTP ${res.status}`) : new Error(`HTTP ${res.status}`);
 };
 
-/** Without settings: two files per message, the text and the page. */
+/** Without a mail account: two files per message, the text and the page. Only this account may read them, because the links in them work. */
 const toFolder = (dir) => async ({ kind, to, subject, text, html }) => {
-  await mkdir(dir, { recursive: true });
+  await mkdir(dir, { recursive: true, mode: 0o700 });
   const file = path.join(dir, `${new Date().toISOString().replaceAll(":", "-")}-${kind}-${randomUUID().slice(0, 8)}`);
-  await writeFile(`${file}.html`, html);
-  await writeFile(`${file}.txt`, `To: ${to}\nSubject: ${subject}\n\n${text}`);
+  await writeFile(`${file}.html`, html, { mode: 0o600 });
+  await writeFile(`${file}.txt`, `To: ${to}\nSubject: ${subject}\n\n${text}`, { mode: 0o600 });
 };
+
+const nowhere = async ({ id, kind }) => log.warn("There are no mail settings, so nobody gets this message", { mail: id, kind });
 
 /**
  * Sends messages in the background, so that no answer waits for a mail server or shows by its timing that a message goes out.
  * A message lives in memory only, because it carries a link that must not be stored readable. If the process dies, the person asks again.
  */
 export async function createMailer({ from, smtpUrl, resendKey, httpUrl, dir, wait = WAIT }) {
-  const deliver = smtpUrl ? await overSmtp(smtpUrl) : resendKey ? overHttp(resendKey, httpUrl) : toFolder(dir);
+  const deliver = smtpUrl ? await overSmtp(smtpUrl) : resendKey ? overHttp(resendKey, httpUrl) : dir ? toFolder(dir) : nowhere;
   const running = new Set();
   let closing = false;
 
@@ -62,7 +64,7 @@ export async function createMailer({ from, smtpUrl, resendKey, httpUrl, dir, wai
   }
 
   return {
-    way: smtpUrl ? "SMTP" : resendKey ? "Resend" : `the folder ${dir}`,
+    way: smtpUrl ? "SMTP" : resendKey ? "Resend" : dir ? `the folder ${dir}` : "nowhere",
     real: Boolean(smtpUrl || resendKey),
     send(kind, { to, locale, link }) {
       const job = run({ id: randomUUID(), kind, from, to, ...writeMail(kind, locale, link) });

@@ -35,7 +35,7 @@ export async function startServer(config) {
     live = createLive({ httpServer, db, isAllowedOrigin, heartbeatMs: config.heartbeatMs });
     const command = commands({ db, live });
     mail = await createMailer(config.mail);
-    if (config.production && !mail.real) log.warn(`No mail settings: messages go to ${mail.way}, and nobody gets them. Set SMTP_URL or RESEND_API_KEY.`);
+    if (config.production && !mail.real) log.warn(`No mail settings: messages go ${mail.way === "nowhere" ? "nowhere" : `to ${mail.way}`}, and nobody gets them. Set SMTP_URL or RESEND_API_KEY.`);
     const deps = { db, live, config, command, mail };
 
     app.disable("x-powered-by");

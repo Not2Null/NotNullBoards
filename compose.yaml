@@ -34,6 +34,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
       SMTP_URL: ${SMTP_URL:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_DIR: ${MAIL_DIR:-}
     networks: [inside, front]
     stop_grace_period: 30s
     cap_drop: [ALL]

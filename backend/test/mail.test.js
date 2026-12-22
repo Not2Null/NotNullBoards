@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { createServer as createHttp } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -42,6 +42,32 @@ test("without settings a message is a file that can be read", async (ctx) => {
   assert.deepEqual(files.map((f) => path.extname(f)).sort(), [".html", ".txt"]);
   const text = await readFile(path.join(dir, files.find((f) => f.endsWith(".txt"))), "utf8");
   assert.ok(text.startsWith("To: ana@x.example\nSubject: ") && text.includes(LINK));
+});
+
+test("only this account may read the files, because the links in them work", { skip: process.platform === "win32" && "Windows has no such modes" }, async (ctx) => {
+  const top = await mkdtemp(path.join(tmpdir(), "tickln-mail-"));
+  ctx.after(() => rm(top, { recursive: true, force: true }));
+  const dir = path.join(top, "mail");
+  const mail = await createMailer({ from: "T <t@x.example>", dir });
+  mail.send("reset", { to: "ana@x.example", locale: "en", link: LINK });
+  await mail.close();
+  const mode = async (file) => (await stat(file)).mode & 0o777;
+  assert.equal(await mode(dir), 0o700);
+  for (const file of await readdir(dir)) assert.equal(await mode(path.join(dir, file)), 0o600);
+});
+
+test("in production a message without mail settings is stored only where MAIL_DIR says", async (ctx) => {
+  const live = { NODE_ENV: "production", DATABASE_URL: "postgres://x", APP_ORIGIN: "https://tickln.example" };
+  assert.equal(loadConfig({ ...live, MAIL_DIR: "/srv/mail" }).mail.dir, "/srv/mail");
+  assert.equal(loadConfig(live).mail.dir, null);
+  const lines = [];
+  for (const method of ["log", "warn", "error"]) ctx.mock.method(console, method, (text) => lines.push(text));
+  const mail = await createMailer({ ...loadConfig(live).mail, wait: [0] });
+  assert.equal(mail.real, false);
+  mail.send("reset", { to: "ana@x.example", locale: "en", link: LINK });
+  await mail.close();
+  assert.equal(lines.length, 1);
+  assert.ok(/nobody gets this message/.test(lines[0]) && !lines[0].includes("ana@") && !lines[0].includes(LINK.split("#")[1]), lines[0]);
 });
 
 test("SMTP: the message arrives with both parts, and an address the server refuses isn't tried again", async (ctx) => {
