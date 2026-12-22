@@ -1,7 +1,7 @@
 .region {
   position: fixed;
   inset-inline-start: var(--s-4);
-  bottom: var(--s-4);
+  bottom: calc(var(--s-4) + var(--toast-lift, 0px)); /* above a bar at the foot of the screen */
   z-index: 60;
   display: grid;
   gap: var(--s-2);
