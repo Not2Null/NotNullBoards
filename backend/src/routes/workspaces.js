@@ -2,7 +2,7 @@ import { Router } from "express";
 import { generateNKeysBetween } from "fractional-indexing";
 import { getTask, toBoard, toLabel, toList, toMember } from "../board-data.js";
 import { ApiError, invalid, Problem } from "../errors.js";
-import { newToken, requireSession } from "../session.js";
+import { hashToken, newToken, requireSession } from "../session.js";
 import { forget } from "../updates.js";
 import { id, isId, LABEL_COLORS, nullable, oneOf, parse, starterLists, text } from "../validate.js";
 import { addEvent, atLeast, checkLimit, inWorkspace, membership, uniqueName } from "../work.js";
@@ -146,9 +146,19 @@ export function workspaceRoutes({ db, command }) {
     await checkLimit(w.q, "LIMIT_INVITES", "invites", "workspace_id", w.workspace.id, 100);
     const token = newToken();
     const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
-    const { rows } = await w.q("INSERT INTO tickln.invites (token, workspace_id, role, created_by, expires_at, board_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *", [
-      token, w.workspace.id, role, w.user.id, expiresAt, boardId]);
+    const { rows } = await w.q("INSERT INTO tickln.invites (token_hash, workspace_id, role, created_by, expires_at, board_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *", [
+      hashToken(token), w.workspace.id, role, w.user.id, expiresAt, boardId]);
     return { invite: { ...toInvite(rows[0]), token } };
+  }, {
+    // The remembered answer has no link in it. Whoever asks again didn't get the first one, so the same invitation gets a new link.
+    remember: ({ invite: { token, ...invite } }) => ({ invite }),
+    again: async (w, { invite }) => {
+      const token = newToken();
+      const { rows } = await w.q("UPDATE tickln.invites SET token_hash = $3 WHERE id = $1 AND workspace_id = $2 AND expires_at > now() RETURNING *", [
+        invite.id, w.workspace.id, hashToken(token)]);
+      if (!rows[0]) throw new ApiError("INVITE_NOT_FOUND");
+      return { invite: { ...toInvite(rows[0]), token } };
+    },
   }));
 
   router.post("/invites/:token", command(async (w) => {
@@ -229,7 +239,7 @@ async function findInvite(q, token) {
     `SELECT i.*, w.name AS workspace_name, w.expires_at AS workspace_expires_at, u.name AS inviter_name, b.id AS open_board, b.name AS board_name
      FROM tickln.invites i JOIN tickln.workspaces w ON w.id = i.workspace_id JOIN tickln.users u ON u.id = i.created_by
        LEFT JOIN tickln.boards b ON b.id = i.board_id AND NOT b.archived
-     WHERE i.token = $1 AND i.expires_at > now() AND (w.expires_at IS NULL OR w.expires_at > now())`, [String(token).replaceAll("\0", "")]);
+     WHERE i.token_hash = $1 AND i.expires_at > now() AND (w.expires_at IS NULL OR w.expires_at > now())`, [hashToken(String(token))]);
   if (!rows[0]) throw new ApiError("INVITE_INVALID");
   return rows[0];
 }

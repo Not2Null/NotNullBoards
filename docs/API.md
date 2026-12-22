@@ -12,7 +12,7 @@ Where the two differ, this page is newer: [new boards](#new-boards), [finished l
 - `X-Mutation-Id: <uuid>` makes a change safe to repeat. The same person, id and request get the first answer again and nothing runs twice.
   Ids are kept for two days. A change that failed is not remembered, so it can be tried again with the same id.
   When no answer comes, the change may still have been made. Repeat a request that creates something with the same id, or it may be there twice.
-  Not used by `/auth/*` and `/demo`.
+  Not used by `/auth/*` and `/demo`. Links are never remembered: repeating `POST /workspaces/:id/invites` answers with the same invitation and a new link, and the first link ends.
 - Success is `200` with a body or `204` without one.
 
 Try it with the server running (`npm start` in `backend`):

@@ -113,7 +113,8 @@ Settings are listed in `backend/.env.example`. Without any, the server uses port
 - **Visitor addresses.** See [below](#visitor-addresses).
 - **Messages** wait in memory, not in the database, because they carry a link that must not be stored readable. Three tries within 17 seconds; if the process dies before, the person asks again.
 - **Unconfirmed addresses** limit nothing. Somebody can register with an address that isn't theirs; whoever has the mailbox takes the account over with "Forgot your password?".
-- **Invitation links** are stored readable in the database, unlike session tokens.
+- **Invitation links** are stored as a hash since `008_hashed_invites.sql`. Links that were out keep working. Backups from before it hold links that were readable, for the seven days each one lives.
+  While an update runs, a process with the old version can't open or make invitations; everything else goes on.
 
 ## Visitor addresses
 

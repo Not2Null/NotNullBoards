@@ -46,7 +46,7 @@ export async function boardAccess(q, kind, id, userId, { lock = false } = {}) {
  *  - live events go out only after the commit.
  */
 export function commands({ db, live }) {
-  return (open, run, { secret = false } = {}) => async (req, res) => {
+  return (open, run, { secret = false, remember = (answer) => answer, again = (w, answer) => answer } = {}) => async (req, res) => {
     const id = req.get("x-mutation-id")?.toLowerCase() ?? null;
     if (id !== null && !isId(id)) throw new ApiError("BAD_MUTATION_ID");
     const fingerprint = createHash("sha256")
@@ -66,12 +66,15 @@ export function commands({ db, live }) {
         const mine = await q(
           `INSERT INTO tickln.mutations (user_id, id, fingerprint) VALUES ($1, $2, $3)
            ON CONFLICT DO NOTHING RETURNING id`, [w.user.id, id, fingerprint]);
-        if (!mine.rows.length) return { ...w, answer: (await stored())?.body ?? undefined };
+        if (!mine.rows.length) {
+          const { body } = (await stored()) ?? {};
+          return { ...w, answer: body ? await again(w, body) : undefined };
+        }
       }
       w.answer = await run(w);
       if (id) {
         await q("UPDATE tickln.mutations SET status = $3, body = $4 WHERE user_id = $1 AND id = $2", [
-          w.user.id, id, w.answer ? 200 : 204, w.answer ? JSON.stringify(w.answer) : null]);
+          w.user.id, id, w.answer ? 200 : 204, w.answer ? JSON.stringify(remember(w.answer)) : null]);
       }
       await live.announce(q, messagesOf(w)); // other processes hear of it with the commit
       return w;

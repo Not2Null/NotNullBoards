@@ -125,7 +125,7 @@ test("invitations: preview, joining twice, withdrawal and expiry", async () => {
   assert.deepEqual((await t.owner.ok("GET", w)).formerMembers.map((m) => m.userId), [task.createdBy]);
 
   const second = (await t.owner.ok("POST", `${w}/invites`, { role: "member" })).invite;
-  await server.sql("UPDATE tickln.invites SET expires_at = now() WHERE token = $1", [second.token]);
+  await server.sql("UPDATE tickln.invites SET expires_at = now() WHERE id = $1", [second.id]);
   assert.equal((await t.member.send("GET", `/invites/${second.token}`)).status, 404);
   assert.equal((await t.member.send("GET", "/invites/%00")).status, 404);
 

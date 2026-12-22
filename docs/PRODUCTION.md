@@ -45,6 +45,7 @@ The details are in [EXPERIENCE.md](EXPERIENCE.md).
 | WebSocket only | Done | `smoke.mjs` counts the requests: one WebSocket through `next start`, no polling. `blocked.mjs`: the message, saving while blocked, Try again. `live.test.js`: the server refuses polling and other websites |
 | Email | Done; not tried with a real provider | `mail.test.js`: SMTP and the HTTP API against local stand-ins (encryption, retry, giving up), the folder, both languages |
 | Password reset, address check | Done | `recovery.test.js`: reuse, two at once, expiry, wrong kind of link, unknown address, Host header, sessions ended, limits. `forgot.mjs`: the screens with the links from the messages, in both languages |
+| Invitation links | Done | `secrets.test.js` reads every table and finds no link and no session, also not in the remembered answers; links from before keep working |
 
 ## Not done, on purpose
 
