@@ -1,0 +1,58 @@
+.composer {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-5);
+  padding-bottom: max(var(--s-3), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+.field {
+  flex: 1;
+  min-width: 0;
+}
+.box {
+  max-height: min(160px, 28dvh);
+  padding-block: 5px;
+}
+.at {
+  flex: none;
+  width: var(--target);
+  height: var(--target);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.at:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.hint {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-3);
+}
+.error {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--danger);
+}
+/* No keyboard to press: the line about Ctrl+Enter would only take room. */
+@media (pointer: coarse) {
+  .hint {
+    display: none;
+  }
+}
+@media (max-width: 719px) {
+  .composer {
+    padding: var(--s-2) var(--s-3);
+    padding-bottom: max(var(--s-2), env(safe-area-inset-bottom));
+  }
+}

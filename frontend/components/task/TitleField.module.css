@@ -1,0 +1,40 @@
+.wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-1);
+}
+.heading {
+  margin: 0;
+  font: inherit;
+  min-width: 0;
+}
+.title,
+.input,
+.plain {
+  display: block;
+  width: 100%;
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  color: var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.title {
+  background: none;
+  cursor: text;
+}
+.title:hover {
+  background: var(--hover);
+}
+/* The same box as the heading, so that nothing moves when it becomes a field. */
+.input {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  resize: none;
+  overflow: hidden;
+}

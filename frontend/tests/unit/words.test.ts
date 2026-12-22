@@ -24,7 +24,7 @@ const TECHNICAL = new Set(
     'form height href htmlFor id inputMode key lang method name opacity pattern preload preserveAspectRatio ref rel role ' +
     'rx ry scope side size sizes src stroke strokeLinecap strokeLinejoin strokeWidth style tabIndex target tone transform ' +
     'triggerClassName type value variant viewBox width x y xmlns cx cy r points ' +
-    'aria-atomic aria-busy aria-controls aria-current aria-describedby aria-expanded aria-haspopup aria-hidden aria-invalid ' +
+    'aria-atomic aria-autocomplete aria-busy aria-keyshortcuts aria-controls aria-current aria-describedby aria-expanded aria-haspopup aria-hidden aria-invalid ' +
     'aria-labelledby aria-live aria-modal aria-orientation aria-pressed aria-selected aria-sort aria-checked'
   ).split(' '),
 );
