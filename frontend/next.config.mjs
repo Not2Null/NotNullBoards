@@ -12,6 +12,7 @@ const nextConfig = {
   devIndicators: false,
   // Stop next dev from writing AGENTS.md into the repository.
   agentRules: false,
+  experimental: { agentUpgrade: false },
   poweredByHeader: false,
   // Socket.IO requests /socket.io/?EIO=4 with a trailing slash; don't redirect it away.
   skipTrailingSlashRedirect: true,

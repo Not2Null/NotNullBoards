@@ -35,12 +35,14 @@ type Props = {
 export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, members, labels, searchRef, onNewTask, onOpenMenu, onArchiveBoard, onRenameBoard, onShortcuts }: Props) {
   const boardName = useBoard((s) => s.board?.name ?? '');
   const presence = useBoard((s) => s.presence);
+  const me = useBoard((s) => s.userId);
   const live = useBoard((s) => s.live);
   const connection = useConnection((s) => s.state);
   const sp = useLiveSearchParams();
   const filters = readFilters(sp);
 
-  const others = presence.filter((id) => members.some((m) => m.userId === id));
+  // "Here" names the other people on the board, not the viewer.
+  const others = presence.filter((id) => id !== me && members.some((m) => m.userId === id));
   const otherPeople = others.map((id) => members.find((m) => m.userId === id)!).filter(Boolean);
 
   // Filters live in the URL. Typing uses replaceState so each key doesn't add history or refetch.
