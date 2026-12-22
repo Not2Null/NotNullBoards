@@ -91,7 +91,7 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
           <span className={styles.sep} aria-hidden="true">
             /
           </span>
-          <h1 className={styles.title} dir="auto">{boardName || t('board.board')}</h1>
+          <h1 className={styles.title}><bdi className="cut">{boardName || t('board.board')}</bdi></h1>
           {canEdit ? (
             <Menu label={t('board.options')} trigger={<IconDots />} align="start">
               <MenuItem onSelect={onRenameBoard}>{t('board.rename')}</MenuItem>

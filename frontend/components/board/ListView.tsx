@@ -121,7 +121,7 @@ export function ListView({ workspaceId, boardId, filters, canEdit, selectedId, o
                     {task.title}
                   </Link>
                 </td>
-                <td className={styles.list} dir="auto">{task.listName}</td>
+                <td className={styles.list}><bdi>{task.listName}</bdi></td>
                 <td className={styles.pri}>{task.priority !== 'none' ? <PriorityMark priority={task.priority} withWord /> : <span className={styles.muted}>{t('table.none')}</span>}</td>
                 <td className={styles.due}>{task.dueOn ? <DueText dueOn={task.dueOn} today={today} /> : <span className={styles.muted}>{t('table.noDate')}</span>}</td>
                 <td className={styles.people}>

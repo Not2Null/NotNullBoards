@@ -67,8 +67,8 @@ export function Dialog({ open, onClose, title, children, footer, wide, sheet, in
       }}
     >
       <div className={styles.header}>
-        <h2 id={titleId} className={styles.title} dir="auto">
-          {title}
+        <h2 id={titleId} className={styles.title}>
+          <bdi>{title}</bdi>
         </h2>
         <Button variant="ghost" size="small" icon className={styles.close} aria-label={t('common.close')} data-close onClick={() => ref.current?.close()}>
           <IconClose />

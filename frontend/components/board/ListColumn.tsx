@@ -36,8 +36,8 @@ export function ListColumn({ list, tasks, labels, members, today, canEdit, dragD
   return (
     <section className={`${styles.column} ${isOver && !dragDisabled ? styles.columnOver : ''}`} aria-labelledby={`list-${list.id}`}>
       <header className={styles.head}>
-        <h2 id={`list-${list.id}`} className={styles.name} title={list.name} dir="auto">
-          {list.name}
+        <h2 id={`list-${list.id}`} className={styles.name} title={list.name}>
+          <bdi className="cut">{list.name}</bdi>
         </h2>
         <span className={styles.count} aria-label={t('list.taskCount', { count: tasks.length })}>
           {tasks.length}

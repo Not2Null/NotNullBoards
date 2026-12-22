@@ -215,6 +215,17 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+/* A name on one line: the box sits where the page's direction puts it, the name
+   inside reads, and is cut short, in its own. */
+bdi.cut {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
 .visually-hidden {
   position: absolute !important;
   width: 1px;

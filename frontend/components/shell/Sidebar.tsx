@@ -84,7 +84,7 @@ export function Sidebar() {
         <div className={styles.foot}>
           <Link href="/account" className={styles.account} aria-current={pathname === '/account' ? 'page' : undefined}>
             {user ? <Avatar name={user.name} color={user.color} /> : null}
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><bdi>{user?.name ?? t('nav.account')}</bdi></span>
+            <span style={{ overflow: 'hidden', whiteSpace: 'nowrap' }}><bdi className="cut">{user?.name ?? t('nav.account')}</bdi></span>
           </Link>
           <LanguageMenu />
         </div>
@@ -117,7 +117,7 @@ function WorkspaceGroup({ ws, active, pathname }: { ws: WorkspaceRef; active: bo
     <div className={styles.group}>
       <button type="button" className={styles.disclosure} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {open ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
-        <span className={styles.name}><bdi>{ws.name}</bdi></span>
+        <span className={styles.name}><bdi className="cut">{ws.name}</bdi></span>
       </button>
       {open ? (
         <div>
@@ -137,7 +137,7 @@ function WorkspaceGroup({ ws, active, pathname }: { ws: WorkspaceRef; active: bo
               return (
                 <li key={b.id}>
                   <Link href={href} className={styles.link} aria-current={current ? 'page' : undefined}>
-                    <span className={styles.linkText}><bdi>{b.name}</bdi></span>
+                    <span className={styles.linkText}><bdi className="cut">{b.name}</bdi></span>
                   </Link>
                 </li>
               );

@@ -98,7 +98,7 @@ export function ArchiveView({ workspaceId, boardId, canEdit, selectedId, onOpen 
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid' }}>
             {archivedLists.map((l) => (
               <li key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)', minHeight: 44, borderBottom: 'var(--hairline)', flexWrap: 'wrap' }}>
-                <span style={{ flex: '1 1 200px' }} dir="auto">{l.name}</span>
+                <span style={{ flex: '1 1 200px' }}><bdi>{l.name}</bdi></span>
                 {canEdit ? (
                   <Button
                     size="small"

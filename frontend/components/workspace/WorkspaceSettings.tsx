@@ -66,7 +66,7 @@ export function WorkspaceSettings({ workspaceId }: { workspaceId: string }) {
         <Link href={`/w/${workspaceId}`} style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-3)' }}>
           {t('settings.backToBoards')}
         </Link>
-        <h1 className={styles.h1} dir="auto">{data.workspace.name}</h1>
+        <h1 className={styles.h1}><bdi>{data.workspace.name}</bdi></h1>
         <p className={styles.sub}>{t('settings.sub')}</p>
       </div>
 
@@ -499,7 +499,7 @@ function ArchivedBoards({ workspaceId, boards }: { workspaceId: string; boards: 
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--s-2)' }}>
         {boards.map((b) => (
           <li key={b.id} style={{ display: 'flex', gap: 'var(--s-3)', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-            <span dir="auto">{b.name}</span>
+            <bdi>{b.name}</bdi>
             <Button
               size="small"
               onClick={async () => {
