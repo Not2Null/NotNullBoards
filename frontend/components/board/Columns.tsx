@@ -1,8 +1,7 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
-import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCorners, useSensor, useSensors, type Announcements, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type Announcements, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { boardStore, useBoard } from '@/lib/board-store';
 import { compareTasks, listsInOrder, tasksInList } from '@/lib/board-core';
 import { dropFor, isNoop, type DropTarget } from '@/lib/drop';
@@ -12,6 +11,7 @@ import type { Label, Member, Task } from '@/lib/types';
 import { EmptyState } from '@/components/ui/States';
 import { ListColumn, AddListButton } from './ListColumn';
 import { TaskSlip } from './TaskSlip';
+import { boardCollisions, boardKeyboardCoordinates, useEdgeScroll } from './sideways';
 import styles from './Columns.module.css';
 import { useT } from '@/components/i18n/LocaleProvider';
 
@@ -33,7 +33,7 @@ function positionIn(listId: string, movingId: string, afterId: string | null): {
 }
 
 export function Columns({ filters, filtering, canEdit, members, labels, selectedId, onOpen, announce }: Props) {
-  const { t } = useT();
+  const { t, dir } = useT();
   const lists = useBoard((s) => s.lists);
   const tasks = useBoard((s) => s.tasks);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -57,13 +57,15 @@ export function Columns({ filters, filtering, canEdit, members, labels, selected
   );
 
   const dragDisabled = !canEdit || filtering;
+  const row = useRef<HTMLDivElement>(null);
+  useEdgeScroll(row, dir === 'rtl' && activeId !== null);
 
   const sensors = useSensors(
     // Not the pointer sensor: it would also take touches, and lose them as soon as the browser starts to scroll.
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // Hold to pick up; a quick swipe still scrolls.
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: boardKeyboardCoordinates }),
   );
 
   // Read out by screen readers. Names in the other writing direction are isolated like everywhere else.
@@ -130,8 +132,8 @@ export function Columns({ filters, filtering, canEdit, members, labels, selected
   }
 
   return (
-    <DndContext id="tickln-board" sensors={sensors} collisionDetection={closestCorners} accessibility={{ announcements, screenReaderInstructions: { draggable: t('dnd.instructions') } }} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
-      <div className={styles.columns} data-testid="columns">
+    <DndContext id="tickln-board" sensors={sensors} collisionDetection={boardCollisions} autoScroll={dir === 'rtl' ? { canScroll: (element) => element !== row.current } : true} accessibility={{ announcements, screenReaderInstructions: { draggable: t('dnd.instructions') } }} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
+      <div ref={row} className={styles.columns} data-testid="columns">
         {ordered.map((l) => (
           <ListColumn
             key={l.id}
@@ -149,9 +151,10 @@ export function Columns({ filters, filtering, canEdit, members, labels, selected
         ))}
         {canEdit ? <AddListButton /> : null}
       </div>
+      {/* As wide as the slip that was picked up: a wider one would stick out to the left in Arabic and measure wrong. */}
       <DragOverlay dropAnimation={null}>
         {activeTask ? (
-          <div style={{ width: 'var(--column-w)', maxWidth: '80vw' }}>
+          <div>
             <TaskSlip task={activeTask} labels={labels} members={members} today={today} listId={activeTask.listId} onOpen={() => {}} overlay />
           </div>
         ) : null}
