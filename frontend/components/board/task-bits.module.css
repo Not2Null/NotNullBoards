@@ -1,0 +1,27 @@
+.priority {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-2);
+  flex: none;
+}
+.urgent {
+  color: var(--accent);
+}
+.due {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+.today {
+  color: var(--accent);
+  font-weight: 600;
+}
+.soon {
+  color: var(--ink-2);
+}

@@ -1,0 +1,218 @@
+.aside {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  border-right: var(--hairline);
+  background: var(--sunken);
+  min-width: 0;
+  overflow: hidden;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  height: var(--topbar-h);
+  padding: 0 var(--s-2) 0 var(--s-4);
+  border-bottom: var(--hairline);
+}
+.brand {
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+.scroll {
+  flex: 1;
+  overflow: auto;
+  padding: var(--s-3) var(--s-2);
+}
+.label {
+  padding: var(--s-2) var(--s-2) var(--s-1);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.group {
+  margin-bottom: var(--s-1);
+}
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  text-align: left;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  min-width: 0;
+}
+.disclosure:hover {
+  background: var(--hover);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boards {
+  list-style: none;
+  margin: 0 0 var(--s-1) var(--s-4);
+  padding: 0 0 0 var(--s-2);
+  border-left: var(--hairline);
+  display: grid;
+}
+.link {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-1);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+  text-decoration: none;
+  min-width: 0;
+}
+@media (pointer: coarse) {
+  .link {
+    min-height: var(--target);
+  }
+}
+.link:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.link[aria-current='page'] {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: inset 2px 0 0 var(--accent);
+  font-weight: 600;
+}
+.linkText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.quiet {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 30px;
+  padding: 0 var(--s-2);
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+  border-radius: var(--r-1);
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+}
+@media (pointer: coarse) {
+  .quiet {
+    min-height: var(--target);
+  }
+}
+.quiet:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+.foot {
+  border-top: var(--hairline);
+  padding: var(--s-2);
+  display: grid;
+  gap: var(--s-1);
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--target);
+  padding: 0 var(--s-2);
+  border-radius: var(--r-1);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: var(--fs-sm);
+  min-width: 0;
+}
+.account:hover {
+  background: var(--hover);
+}
+.account[aria-current='page'] {
+  background: var(--surface);
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) 0;
+}
+.railBtn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-1);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-decoration: none;
+}
+.railBtn:hover {
+  background: var(--hover);
+}
+.railBtn[aria-current='page'] {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+.mobileToggle {
+  display: none;
+}
+@media (max-width: 719px) {
+  .aside {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(300px, 86vw);
+    z-index: 50;
+    transform: translateX(-102%);
+    transition: transform var(--dur) var(--ease);
+    box-shadow: none;
+  }
+  .aside[data-open='true'] {
+    transform: none;
+    background: var(--sunken);
+  }
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: var(--scrim);
+  }
+}
+@media (min-width: 720px) {
+  .scrim {
+    display: none;
+  }
+}

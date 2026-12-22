@@ -1,0 +1,96 @@
+.wrap {
+  padding: var(--s-3) var(--s-4) var(--s-8);
+  overflow-x: auto;
+  min-width: 0;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  min-width: 720px;
+}
+.table th,
+.table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: var(--hairline);
+  vertical-align: middle;
+}
+.table thead th {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 1;
+}
+.sortBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.sortBtn:hover {
+  color: var(--ink);
+}
+.table tbody tr:hover {
+  background: var(--hover);
+}
+.table tbody tr[data-selected='true'] {
+  background: var(--accent-tint);
+}
+.num {
+  width: 56px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+}
+.title {
+  min-width: 240px;
+}
+.link {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.list {
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.pri {
+  white-space: nowrap;
+}
+.due {
+  white-space: nowrap;
+}
+.people,
+.labels {
+  white-space: nowrap;
+}
+.muted {
+  color: var(--ink-3);
+}
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--s-3) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}

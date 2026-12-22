@@ -1,0 +1,121 @@
+.columns {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4) var(--s-6);
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex: 1;
+  min-height: 0;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+}
+.column {
+  flex: 0 0 var(--column-w);
+  width: var(--column-w);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100dvh - 150px);
+  background: var(--sunken);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  scroll-snap-align: start;
+}
+.columnOver {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  padding: 0 var(--s-2) 0 var(--s-3);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.count {
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  min-width: 18px;
+  text-align: right;
+}
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--s-2);
+  padding: 0 var(--s-2) var(--s-2);
+  overflow-y: auto;
+  min-height: 60px;
+  flex: 1;
+}
+.empty {
+  padding: var(--s-3) var(--s-2);
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-1);
+  text-align: center;
+}
+.add {
+  padding: var(--s-2);
+  border-top: var(--hairline);
+}
+.addInput {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--s-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+}
+.addInput::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.addInput:focus {
+  border-color: var(--line-strong);
+}
+.addInput:disabled {
+  background: transparent;
+}
+.addError {
+  font-size: var(--fs-xs);
+  color: var(--danger);
+  padding: var(--s-1) var(--s-1) 0;
+}
+.newList {
+  flex: 0 0 var(--column-w);
+  width: var(--column-w);
+  display: flex;
+  align-items: flex-start;
+  padding: var(--s-2);
+}
+.menuBtn {
+  flex: none;
+}
+@media (max-width: 719px) {
+  .columns {
+    padding: var(--s-2) var(--s-3) var(--s-6);
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--s-3);
+  }
+  .column,
+  .newList {
+    flex-basis: calc(100vw - 24px);
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 170px);
+  }
+}
