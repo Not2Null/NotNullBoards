@@ -105,6 +105,9 @@ try {
   check(results, '“m” moves a task by keyboard to a position', down === 'Bravo,Charlie,Alpha', down);
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.endsWith(': Alpha'));
   check(results, 'focus follows the task', true);
+  // The closing dialog gives the focus back first, and the board sets it once more a moment later (60 ms). Let that happen
+  // before the focus goes elsewhere. A timer of the page, set after the board's and longer, can only run after it.
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
 
   // Somebody moves it again before Undo is pressed: it stays where they put it, and the message says why.
   await slip('Bravo').focus();
