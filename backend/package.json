@@ -12,6 +12,8 @@
     "dev": "node --watch --env-file-if-exists=.env index.js",
     "start": "node --env-file-if-exists=.env index.js",
     "migrate": "node --env-file-if-exists=.env src/migrate.js",
+    "backup": "node --env-file-if-exists=.env src/backup.js backup",
+    "restore": "node --env-file-if-exists=.env src/backup.js restore",
     "test": "node --test --test-timeout=60000 \"test/*.test.js\"",
     "test:postgres": "node test/with-postgres.js"
   },

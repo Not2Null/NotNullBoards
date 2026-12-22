@@ -21,6 +21,7 @@ browser ── /api ────────► Express ──► one transactio
 | `src/live.js` | Rooms, presence, sending events, catching up |
 | `src/bus.js` | Messages between processes: `LISTEN`, `NOTIFY` and noticing a dead line |
 | `src/rate-limits.js` | Counts tries in the database |
+| `src/backup.js` | `npm run backup` and `npm run restore` |
 | `src/demo.js`, `src/cleanup.js` | Sample workspaces, and deleting what has run out (every ten minutes) |
 
 ## How a change works
@@ -93,6 +94,11 @@ The secret stands after `#` in the link, so it reaches no server log. Links are 
 `009_account.sql` lets sessions be listed (browser and system by name, no address) and lets a person be deleted. If anything they wrote remains, `users` keeps a row with an id and nothing else about them.
 Not reached by deleting: the tables of the first version, which are only read, and backups.
 
+**Backups** hold the whole database except sessions, links sent by mail, presence and rate limits: a session that was ended or a link that was used must not work again after a restore.
+So everybody signs in again. Restoring works only into an empty database, whole or not at all, and adds a million to the `seq` of every board:
+a browser that was open during the restore knows events the backup doesn't, and with the jump it reads the board afresh.
+What happened after the backup is undone, also what people did on purpose: a deleted account is back, a withdrawn invitation works until it runs out, and a changed password is the old one.
+
 `mentions` remembers who was ever mentioned on a task, so that the name can still be shown when the person has left. `updates` has no copy of texts:
 titles, names and excerpts are read when they are shown. Rows go with their task or comment, and with the membership. Read ones are kept.
 
@@ -108,6 +114,8 @@ npm ci
 npm test                # PGlite in memory
 npm run test:postgres   # the same suite on a real PostgreSQL that npm installs, in a temporary folder
 npm run migrate         # run new migrations and copy new old data (stop the local server first when you use PGlite)
+npm run backup          # the whole PostgreSQL database into backups/, or into the file you name after --
+npm run restore -- backups/tickln-….dump   # into an empty database
 npm run dev             # restarts when a file changes
 npm start
 ```

@@ -14,7 +14,7 @@ export async function migrate(db) {
   const ran = [];
   for (const file of files) {
     const sql = await readFile(new URL(file, DIR), "utf8");
-    await db.tx(async (q) => {
+    await db.patient(async (q) => {
       await q("SELECT pg_advisory_xact_lock(743215)"); // two servers starting together take turns
       await q.exec("CREATE SCHEMA IF NOT EXISTS tickln");
       await q.exec("CREATE TABLE IF NOT EXISTS tickln.migrations (name text PRIMARY KEY, ran_at timestamptz NOT NULL DEFAULT now())");
@@ -30,7 +30,7 @@ export async function migrate(db) {
 
 /** Copies old people and tickets that were added since the last copy, with events, so that open boards catch up. */
 export async function copyOldData(db) {
-  await db.tx(async (q) => {
+  await db.patient(async (q) => {
     await q("SELECT pg_advisory_xact_lock(743215)");
     const known = await q("SELECT new_id FROM tickln.legacy_copies WHERE kind = 'board'");
     const { rows } = await q("SELECT * FROM tickln.copy_old_data()");

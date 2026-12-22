@@ -7,10 +7,11 @@ const RETRY = new Set(["40001", "40P01"]); // serialization failure, deadlock
 /**
  * One small interface over PostgreSQL and PGlite:
  *   query(sql, params) -> { rows }, exec(script), tx(async (q) => ...), snapshot(async (q) => ...), close()
+ *   patient(async (q) => ...) is a tx without a time limit, for migrations
  * Inside a transaction use only the `q` it hands you.
  */
-export async function openDb({ databaseUrl, directUrl, pgliteDir }) {
-  return databaseUrl ? openPostgres(databaseUrl, directUrl || databaseUrl) : openPglite(pgliteDir);
+export async function openDb({ databaseUrl, directUrl, pgliteDir, queryTimeout = 15_000 }) {
+  return databaseUrl ? openPostgres(databaseUrl, directUrl || databaseUrl, queryTimeout) : openPglite(pgliteDir);
 }
 
 function withRetry(run) {
@@ -27,14 +28,14 @@ function withRetry(run) {
 
 const READ_ONLY = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY";
 
-async function openPostgres(connectionString, directUrl) {
+async function openPostgres(connectionString, directUrl, queryTimeout) {
   const { default: pg } = await import("pg");
-  const pool = new pg.Pool({ connectionString, max: 10, connectionTimeoutMillis: 10_000, query_timeout: 15_000 });
+  const pool = new pg.Pool({ connectionString, max: 10, connectionTimeoutMillis: 10_000, query_timeout: queryTimeout });
   // An idle connection can drop at any time. Without a listener that ends the process.
   pool.on("error", (err) => log.error("Database connection lost", err));
 
-  const tx = withRetry(async (fn) => {
-    const client = await pool.connect();
+  const txOn = (open, release) => withRetry(async (fn) => {
+    const client = await open();
     let broken;
     const onError = (err) => (broken = err);
     client.on("error", onError);
@@ -50,14 +51,21 @@ async function openPostgres(connectionString, directUrl) {
       throw err;
     } finally {
       client.off("error", onError);
-      client.release(broken); // a broken connection is thrown away, not reused
+      await release(client, broken);
     }
   });
+  const tx = txOn(() => pool.connect(), (client, broken) => client.release(broken)); // a broken connection is thrown away, not reused
+  const patient = txOn(async () => {
+    const client = new pg.Client({ connectionString: directUrl, application_name: "tickln-migrate", keepAlive: true, connectionTimeoutMillis: 10_000 });
+    await client.connect();
+    return client;
+  }, (client) => client.end().catch(() => {}));
   return {
     kind: "postgres",
     directUrl,
     query: (sql, params) => pool.query(sql, params),
     tx,
+    patient: (fn) => patient(async (q) => (await q("SET LOCAL statement_timeout = 0"), fn(q))),
     snapshot: (fn) => tx(async (q) => (await q(READ_ONLY), fn(q))),
     close: () => pool.end(),
   };
@@ -78,6 +86,7 @@ async function openPglite(dir) {
     kind: "pglite",
     query: (sql, params) => db.query(sql, params),
     tx,
+    patient: tx,
     snapshot: (fn) => tx(async (q) => (await q(READ_ONLY), fn(q))),
     close: async () => {
       await db.close();
