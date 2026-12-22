@@ -1,0 +1,104 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import pg from "pg";
+import { io as connect } from "socket.io-client";
+import { loadConfig } from "../src/config.js";
+import { openDb } from "../src/db.js";
+import { startServer } from "../src/server.js";
+
+export const ORIGIN = "http://localhost:3000";
+
+/** PGlite in memory, or a fresh database on DATABASE_URL_TEST that is dropped afterwards. */
+export async function freshDatabase() {
+  const base = process.env.DATABASE_URL_TEST;
+  if (!base) return { config: { databaseUrl: null, pgliteDir: null }, drop: async () => {} };
+  const name = `tickln_test_${randomBytes(6).toString("hex")}`;
+  const admin = async (sql) => {
+    const client = new pg.Client({ connectionString: base });
+    await client.connect();
+    await client.query(sql).finally(() => client.end());
+  };
+  await admin(`CREATE DATABASE ${name}`);
+  const url = new URL(base);
+  url.pathname = `/${name}`;
+  return { config: { databaseUrl: url.href, pgliteDir: null }, drop: () => admin(`DROP DATABASE ${name} WITH (FORCE)`) };
+}
+
+export async function testServer({ prepare, ...overrides } = {}) {
+  const database = await freshDatabase();
+  const db = await openDb(database.config);
+  await prepare?.(db);
+  const server = await startServer({ ...loadConfig({}), db, port: 0, bcryptCost: 4, ...overrides });
+  const close = server.close;
+  let closed;
+  server.close = () => (closed ??= close().then(database.drop));
+  server.sql = async (sql, params) => (await server.db.query(sql, params)).rows;
+  return server;
+}
+
+/** One browser: keeps its cookie and answers { status, body }. */
+export class Client {
+  constructor(server) {
+    this.url = server.url;
+    this.cookie = "";
+  }
+  async send(method, path, body, headers = {}) {
+    const res = await fetch(`${this.url}/api${path}`, {
+      method,
+      headers: { ...(method !== "GET" && { "Content-Type": "application/json", Origin: ORIGIN }), Cookie: this.cookie, ...headers },
+      body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+    });
+    const set = res.headers.getSetCookie()[0];
+    if (set) this.cookie = set.split(";")[0];
+    const raw = await res.text();
+    return { status: res.status, body: raw ? JSON.parse(raw) : undefined, headers: res.headers };
+  }
+  /** Sends and expects success; returns the body. */
+  async ok(method, path, body, headers) {
+    const res = await this.send(method, path, body, headers);
+    if (res.status >= 300) throw new Error(`${method} ${path} -> ${res.status} ${JSON.stringify(res.body)}`);
+    return res.body;
+  }
+  async socket() {
+    const socket = connect(this.url, { extraHeaders: { Cookie: this.cookie, Origin: ORIGIN }, transports: ["websocket"], forceNew: true, reconnectionDelay: 50 });
+    await Promise.race([once(socket, "connect"), once(socket, "connect_error").then(([err]) => { socket.close(); throw err; })]);
+    return socket;
+  }
+}
+
+export async function person(server, name = "Person") {
+  const client = new Client(server);
+  client.user = (await client.ok("POST", "/auth/register", { name, email: `${name.toLowerCase()}.${randomUUID()}@test.example`, password: "correct horse" })).user;
+  return client;
+}
+
+/** An owner's workspace with one board, two lists, and one extra person per role. */
+export async function team(server, roles = ["member", "viewer"]) {
+  const owner = await person(server, "Owner");
+  const { workspace } = await owner.ok("POST", "/workspaces", { name: "Team" });
+  const { board } = await owner.ok("POST", `/workspaces/${workspace.id}/boards`, { name: "Board" });
+  const { list } = await owner.ok("POST", `/boards/${board.id}/lists`, { name: "To do" });
+  const { list: done } = await owner.ok("POST", `/boards/${board.id}/lists`, { name: "Done" });
+  const people = { owner };
+  for (const role of roles) people[role] = await join(server, owner, workspace.id, role);
+  return { ...people, workspace, board, list, done };
+}
+
+export async function join(server, owner, workspaceId, role) {
+  const client = await person(server, role);
+  const { invite } = await owner.ok("POST", `/workspaces/${workspaceId}/invites`, { role });
+  await client.ok("POST", `/invites/${invite.token}`);
+  return client;
+}
+
+export const addTask = async (client, listId, title) => (await client.ok("POST", `/lists/${listId}/tasks`, { title })).task;
+
+export async function until(check, what = "condition") {
+  const end = Date.now() + 8000;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 15));
+  }
+}

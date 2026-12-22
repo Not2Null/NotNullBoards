@@ -4,5 +4,17 @@ services:
     env: node
     plan: free
     region: oregon
-    buildCommand: 'yarn install'
-    startCommand: 'yarn run dev'
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_ORIGIN
+        sync: false
+      # Behind Render's proxy 1 can't be faked, but everybody who comes through the web server shares one rate limit.
+      # Before changing it, read "Visitor addresses" in docs/ARCHITECTURE.md.
+      - key: TRUST_PROXY
+        value: 1

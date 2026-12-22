@@ -1,0 +1,16 @@
+{
+  "name": "tickln",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Shared task boards for small teams",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "setup": "npm ci --prefix backend && npm ci --prefix frontend",
+    "dev": "node scripts/run.mjs dev",
+    "test": "npm test --prefix backend && npm test --prefix frontend",
+    "check": "npm run typecheck --prefix frontend && npm run lint --prefix frontend",
+    "test:browser": "node scripts/run.mjs browser"
+  }
+}

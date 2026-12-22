@@ -1,33 +1,234 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Design tokens and base styles. Every colour, size and space in the app comes from here.
+   Light is the default. Dark follows the system unless the reader picks a theme in Account,
+   which sets data-theme on <html>. See docs/DESIGN.md. */
 
-/* :root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
+:root {
+  color-scheme: light;
+
+  /* Surfaces: warm paper, one step up for slips, one step down for columns */
+  --paper: #f4f0e6;
+  --surface: #fbf9f3;
+  --sunken: #eae4d6;
+  --hover: #efe9dc;
+  --line: #d8d0be;
+  --line-strong: #857b68;
+  --scrim: rgb(30 26 20 / 0.42);
+
+  /* Ink */
+  --ink: #1e1a14;
+  --ink-2: #5a5345;
+  --ink-3: #6a6253;
+
+  /* The one accent: burnt vermilion. Used for focus, primary action, selection and urgency. */
+  --accent: #b0401a;
+  --on-accent: #ffffff;
+  --accent-tint: rgb(176 64 26 / 0.09);
+  --danger: #9a1e14;
+  --danger-tint: rgb(154 30 20 / 0.08);
+
+  /* Label colours: each pair is text on its own tint. Checked at 4.5:1 in both themes. */
+  --label-red-fg: #8e1b1b;     --label-red-bg: #f5d9d4;
+  --label-orange-fg: #8a3d0b;  --label-orange-bg: #f7e0c8;
+  --label-yellow-fg: #6b5300;  --label-yellow-bg: #f3e7b3;
+  --label-green-fg: #2d5f1b;   --label-green-bg: #dcebcb;
+  --label-teal-fg: #0f5e58;    --label-teal-bg: #cdebe6;
+  --label-blue-fg: #1f4e86;    --label-blue-bg: #d6e4f4;
+  --label-violet-fg: #5b3788;  --label-violet-bg: #e6dbf3;
+  --label-grey-fg: #4b4a46;    --label-grey-bg: #e2dfd8;
+
+  /* Type */
+  --font-ui: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+
+  /* Type scale: px size / line height. Dense by default; 14px is the reading size. */
+  --fs-2xs: 11px;  --lh-2xs: 14px;
+  --fs-xs: 12px;   --lh-xs: 16px;
+  --fs-sm: 13px;   --lh-sm: 18px;
+  --fs-base: 14px; --lh-base: 20px;
+  --fs-md: 16px;   --lh-md: 24px;
+  --fs-lg: 20px;   --lh-lg: 26px;
+  --fs-xl: 28px;   --lh-xl: 34px;
+  --fs-2xl: 40px;  --lh-2xl: 46px;
+
+  /* Space: 4px grid */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px;
+  --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+
+  /* Shape: slips are small and square-ish. Nothing is a big card. */
+  --r-1: 3px;
+  --r-2: 6px;
+  --r-round: 999px;
+  --hairline: 1px solid var(--line);
+
+  /* Layout */
+  --sidebar-w: 232px;
+  --rail-w: 52px;
+  --topbar-h: 48px;
+  --column-w: 280px;
+  --panel-w: min(560px, 46vw);
+  --target: 32px;          /* pointer targets; grows to 44px on touch */
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #161411;
+    --surface: #1e1b17;
+    --sunken: #25211c;
+    --hover: #2a261f;
+    --line: #393329;
+    --line-strong: #7d7566;
+    --scrim: rgb(0 0 0 / 0.6);
+    --ink: #ede7db;
+    --ink-2: #b5ada0;
+    --ink-3: #978f81;
+    --accent: #f2895e;
+    --on-accent: #17110c;
+    --accent-tint: rgb(242 137 94 / 0.12);
+    --danger: #ff8a80;
+    --danger-tint: rgb(255 138 128 / 0.12);
+    --label-red-fg: #ffb3a8;     --label-red-bg: #4a2320;
+    --label-orange-fg: #ffc79b;  --label-orange-bg: #4a2f18;
+    --label-yellow-fg: #f5dc88;  --label-yellow-bg: #443a12;
+    --label-green-fg: #bce3a0;   --label-green-bg: #2c3d1e;
+    --label-teal-fg: #9addd3;    --label-teal-bg: #173f3b;
+    --label-blue-fg: #b3d2f5;    --label-blue-bg: #1f3550;
+    --label-violet-fg: #d6c2f2;  --label-violet-bg: #3a2a52;
+    --label-grey-fg: #d6d2ca;    --label-grey-bg: #3a3733;
   }
 }
 
-body {
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(
-      to bottom,
-      transparent,
-      rgb(var(--background-end-rgb))
-    )
-    rgb(var(--background-start-rgb));
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #161411;
+  --surface: #1e1b17;
+  --sunken: #25211c;
+  --hover: #2a261f;
+  --line: #393329;
+  --line-strong: #7d7566;
+  --scrim: rgb(0 0 0 / 0.6);
+  --ink: #ede7db;
+  --ink-2: #b5ada0;
+  --ink-3: #978f81;
+  --accent: #f2895e;
+  --on-accent: #17110c;
+  --accent-tint: rgb(242 137 94 / 0.12);
+  --danger: #ff8a80;
+  --danger-tint: rgb(255 138 128 / 0.12);
+  --label-red-fg: #ffb3a8;     --label-red-bg: #4a2320;
+  --label-orange-fg: #ffc79b;  --label-orange-bg: #4a2f18;
+  --label-yellow-fg: #f5dc88;  --label-yellow-bg: #443a12;
+  --label-green-fg: #bce3a0;   --label-green-bg: #2c3d1e;
+  --label-teal-fg: #9addd3;    --label-teal-bg: #173f3b;
+  --label-blue-fg: #b3d2f5;    --label-blue-bg: #1f3550;
+  --label-violet-fg: #d6c2f2;  --label-violet-bg: #3a2a52;
+  --label-grey-fg: #d6d2ca;    --label-grey-bg: #3a3733;
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  } */
-/* } */
+/* Base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Touch: 44px minimum targets */
+@media (pointer: coarse) {
+  :root {
+    --target: 44px;
+  }
+}
+
+/* Reduced motion: no transitions or animations beyond instant state changes */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Skip link: appears only when focused */
+.skip-link {
+  position: fixed;
+  top: var(--s-2);
+  left: var(--s-2);
+  z-index: 100;
+  padding: var(--s-2) var(--s-3);
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: var(--r-1);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
