@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { api, ApiError, create as createNew, describeError, idForNew } from './api';
+import { tr } from './i18n/active';
 import {
   omit,
   applyEvents,
@@ -402,13 +403,13 @@ export const boardStore = create<BoardStore>((set, get) => {
         );
         // Moving inside a list is easy to put right by hand; a wrong list is easy to miss.
         if (mine === person && !isUndo && listId !== before.listId) {
-          toast(`Moved “${before.title}” to ${s.lists[listId]?.name ?? 'another list'}.`, {
+          toast(tr('toast.moved', { title: before.title, list: s.lists[listId]?.name ?? tr('toast.anotherList') }), {
             ttlMs: 6000,
-            action: { label: 'Undo', run: () => get().moveTask(taskId, before.listId, cameAfter, true) },
+            action: { label: tr('common.undo'), run: () => get().moveTask(taskId, before.listId, cameAfter, true) },
           });
         }
       } catch (err) {
-        if (mine === person) toast(`Couldn't move “${before.title}”, so it was put back. ${describeError(err)}`, { tone: 'error' });
+        if (mine === person) toast(tr('toast.moveFailed', { title: before.title, reason: describeError(err) }), { tone: 'error' });
       }
     },
 
@@ -439,7 +440,7 @@ export const boardStore = create<BoardStore>((set, get) => {
 
     async saveTask(taskId, patch, seen) {
       const before = get().tasks[taskId] ?? get().detail[taskId]?.task;
-      if (!before) return { kind: 'error', message: 'That task no longer exists.' };
+      if (!before) return { kind: 'error', message: tr('toast.taskGone') };
       const mutationId = newId();
       const now = () => base.tasks[taskId] ?? get().detail[taskId]?.task ?? before;
       try {
@@ -480,19 +481,19 @@ export const boardStore = create<BoardStore>((set, get) => {
           (r) => learn(r.task),
         );
         if (mine !== person) return;
-        toast(`Archived “${before.title}”.`, {
+        toast(tr('toast.archived', { title: before.title }), {
           ttlMs: 8000,
           action: {
-            label: 'Undo',
+            label: tr('common.undo'),
             run: async () => {
               const out = await get().restoreTask(taskId, versionOf(base, taskId));
-              if (out.ok) toast(`Restored “${before.title}”.`);
+              if (out.ok) toast(tr('toast.restored', { title: before.title }));
               else toast(out.message, { tone: 'error' });
             },
           },
         });
       } catch (err) {
-        if (mine === person) toast(`Couldn't archive “${before.title}”. ${describeError(err)}`, { tone: 'error' });
+        if (mine === person) toast(tr('toast.archiveFailed', { title: before.title, reason: describeError(err) }), { tone: 'error' });
       }
     },
 
@@ -523,7 +524,7 @@ export const boardStore = create<BoardStore>((set, get) => {
 
     async renameList(listId, name) {
       const before = get().lists[listId];
-      if (!before) return { ok: false, message: 'That list no longer exists.' };
+      if (!before) return { ok: false, message: tr('toast.listGone') };
       if (before.name === name) return { ok: true };
       return patchList(listId, { name }, withList(listId, { name }));
     },
@@ -533,7 +534,7 @@ export const boardStore = create<BoardStore>((set, get) => {
       if (!s.lists[listId]) return;
       const mine = person;
       const out = await patchList(listId, { afterId }, withList(listId, { position: listPositionAfter(s, listId, afterId) }));
-      if (!out.ok && mine === person) toast(`Couldn't move that list. ${out.message}`, { tone: 'error' });
+      if (!out.ok && mine === person) toast(tr('toast.listMoveFailed', { reason: out.message }), { tone: 'error' });
     },
 
     async archiveList(listId) {
@@ -543,13 +544,13 @@ export const boardStore = create<BoardStore>((set, get) => {
       const out = await patchList(listId, { archived: true }, (s) => ({ ...s, lists: omit(s.lists, listId) }));
       if (mine !== person) return;
       if (!out.ok) {
-        toast(`Couldn't archive “${before.name}”. ${out.message}`, { tone: 'error' });
+        toast(tr('toast.archiveFailed', { title: before.name, reason: out.message }), { tone: 'error' });
         return;
       }
-      toast(`Archived the list “${before.name}”. Its tasks are kept in the archive.`, {
+      toast(tr('toast.listArchived', { name: before.name }), {
         ttlMs: 8000,
         action: {
-          label: 'Undo',
+          label: tr('common.undo'),
           run: async () => {
             const undone = await get().restoreList(listId);
             if (!undone.ok) toast(undone.message, { tone: 'error' });
@@ -600,7 +601,7 @@ export const boardStore = create<BoardStore>((set, get) => {
     async addComment(taskId, body) {
       const s = get();
       const d = s.detail[taskId];
-      if (!d) return { ok: false, message: 'Open the task first.' };
+      if (!d) return { ok: false, message: tr('toast.openFirst') };
       const temp: Comment = { id: `tmp-${newId()}`, taskId, userId: s.userId ?? '', body, createdAt: new Date().toISOString() };
       const now = () => get().detail[taskId]?.comments ?? [];
       setComments(taskId, [...d.comments, temp]);
@@ -626,7 +627,7 @@ export const boardStore = create<BoardStore>((set, get) => {
       } catch (err) {
         if (mine !== person || (err instanceof ApiError && err.status === 404)) return; // somebody else was faster
         setComments(taskId, [...others(), removed].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)));
-        toast(`Couldn't delete that comment. ${describeError(err)}`, { tone: 'error' });
+        toast(tr('toast.commentDeleteFailed', { reason: describeError(err) }), { tone: 'error' });
       }
     },
   };
@@ -648,7 +649,7 @@ export const boardStore = create<BoardStore>((set, get) => {
 
   async function patchBoard(body: object, overlay: Pending['change'] = (s) => s): Promise<Outcome> {
     const { boardId, board } = get();
-    if (!board) return { ok: false, message: 'Board not loaded.' };
+    if (!board) return { ok: false, message: tr('board.notLoaded') };
     const news = newsOf(boardId);
     const mutationId = newId();
     try {

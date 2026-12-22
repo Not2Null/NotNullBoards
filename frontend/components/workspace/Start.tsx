@@ -8,10 +8,12 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import { Skeleton } from '@/components/ui/States';
 import styles from './workspace.module.css';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 /** Landing page after sign-in: go to your first workspace, or create one if you have none. */
 export function Start() {
   const router = useRouter();
+  const { t } = useT();
   const status = useSession((s) => s.status);
   const workspaces = useSession((s) => s.workspaces);
   const [name, setName] = useState('');
@@ -25,7 +27,7 @@ export function Start() {
   if (status !== 'authed' || workspaces.length > 0) {
     return (
       <div className={styles.page}>
-        <Skeleton rows={2} label="Opening your workspace" />
+        <Skeleton rows={2} label={t('start.opening')} />
       </div>
     );
   }
@@ -33,7 +35,7 @@ export function Start() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Give the workspace a name, such as your team or company.');
+      setError(t('start.nameMissing'));
       return;
     }
     setBusy(true);
@@ -50,18 +52,18 @@ export function Start() {
   return (
     <div className={styles.page} style={{ maxWidth: 520 }}>
       <div className={styles.head}>
-        <h1 className={styles.h1}>Create a workspace</h1>
-        <p className={styles.sub}>A workspace holds your boards and the people on them. You can invite others from its settings.</p>
+        <h1 className={styles.h1}>{t('start.title')}</h1>
+        <p className={styles.sub}>{t('start.lede')}</p>
       </div>
       <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-4)' }}>
-        <TextField label="Workspace name" value={name} onChange={(e) => setName(e.target.value)} error={error} placeholder="Northwind team" maxLength={80} autoFocus />
+        <TextField label={t('workspace.name')} value={name} onChange={(e) => setName(e.target.value)} error={error} placeholder={t('start.placeholder')} maxLength={80} autoFocus />
         <div>
           <Button type="submit" variant="primary" busy={busy}>
-            Create workspace
+            {t('workspace.create')}
           </Button>
         </div>
       </form>
-      <p className={styles.hint}>Have an invitation link instead? Open it in this browser and you&rsquo;ll join the workspace from there.</p>
+      <p className={styles.hint}>{t('start.inviteHint')}</p>
     </div>
   );
 }

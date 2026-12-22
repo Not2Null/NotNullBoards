@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/ui/States';
 import { ListColumn, AddListButton } from './ListColumn';
 import { TaskSlip } from './TaskSlip';
 import styles from './Columns.module.css';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 type Props = {
   filters: Filters;
@@ -32,6 +33,7 @@ function positionIn(listId: string, movingId: string, afterId: string | null): {
 }
 
 export function Columns({ filters, filtering, canEdit, members, labels, selectedId, onOpen, announce }: Props) {
+  const { t } = useT();
   const lists = useBoard((s) => s.lists);
   const tasks = useBoard((s) => s.tasks);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -49,7 +51,7 @@ export function Columns({ filters, filtering, canEdit, members, labels, selected
   const shown = useCallback(
     (listId: string) => {
       const all = byList[listId] ?? [];
-      return filtering ? all.filter((t) => t.id === activeId || matches(t, filters, today)) : all;
+      return filtering ? all.filter((task) => task.id === activeId || matches(task, filters, today)) : all;
     },
     [byList, filtering, filters, today, activeId],
   );
@@ -64,34 +66,35 @@ export function Columns({ filters, filtering, canEdit, members, labels, selected
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const titleOf = (id: string) => tasks[id]?.title ?? 'task';
-  const listName = (id: string) => lists[id]?.name ?? 'list';
+  // Read out by screen readers. Names in the other writing direction are isolated like everywhere else.
+  const titleOf = (id: string) => tasks[id]?.title ?? t('dnd.someTask');
+  const listName = (id: string) => lists[id]?.name ?? t('dnd.someList');
 
   const announcements: Announcements = {
     onDragStart({ active }) {
       const id = String(active.id);
-      const t = tasks[id];
-      return t ? `Picked up task ${t.number}, ${t.title}, in ${listName(t.listId)}. Use arrow keys to move. Space drops, Escape cancels.` : 'Picked up a task.';
+      const task = tasks[id];
+      return task ? t('dnd.pickedUp', { number: task.number, title: task.title, list: listName(task.listId) }) : t('dnd.pickedUpUnknown');
     },
     onDragOver({ active, over }) {
-      if (!over) return 'No longer over a list.';
+      if (!over) return t('dnd.notOver');
       const d = over.data.current as { type?: string; listId?: string } | undefined;
       if (!d?.listId) return undefined;
       const target: DropTarget = d.type === 'task' ? { kind: 'task', id: String(over.id), listId: d.listId } : { kind: 'list', listId: d.listId };
       const drop = dropFor(boardStore.getState(), String(active.id), target);
       if (!drop) return undefined;
       const { pos, count } = positionIn(d.listId, String(active.id), drop.afterId);
-      return `Over ${listName(d.listId)}, position ${pos} of ${count}.`;
+      return t('dnd.over', { list: listName(d.listId), position: pos, total: count });
     },
     onDragEnd({ active, over }) {
-      if (!over) return `Move cancelled. ${titleOf(String(active.id))} stayed where it was.`;
+      if (!over) return t('dnd.cancelled', { title: titleOf(String(active.id)) });
       const d = over.data.current as { type?: string; listId?: string } | undefined;
       if (!d?.listId) return undefined;
       const { pos, count } = positionIn(d.listId, String(active.id), dropFor(boardStore.getState(), String(active.id), d.type === 'task' ? { kind: 'task', id: String(over.id), listId: d.listId } : { kind: 'list', listId: d.listId })?.afterId ?? null);
-      return `Dropped ${titleOf(String(active.id))} in ${listName(d.listId)}, position ${pos} of ${count}.`;
+      return t('dnd.dropped', { title: titleOf(String(active.id)), list: listName(d.listId), position: pos, total: count });
     },
     onDragCancel({ active }) {
-      return `Move cancelled. ${titleOf(String(active.id))} stayed where it was.`;
+      return t('dnd.cancelled', { title: titleOf(String(active.id)) });
     },
   };
 
@@ -118,8 +121,8 @@ export function Columns({ filters, filtering, canEdit, members, labels, selected
   if (ordered.length === 0) {
     return (
       <div style={{ padding: 'var(--s-6) var(--s-4)' }}>
-        <EmptyState title="This board has no lists" center>
-          {canEdit ? 'Add a list such as “To do”, “Doing” and “Done”, then add tasks to it.' : 'Ask a board editor to add a list.'}
+        <EmptyState title={t('columns.emptyTitle')} center>
+          {t(canEdit ? 'columns.emptyBody' : 'columns.emptyViewer')}
         </EmptyState>
         {canEdit ? <div style={{ display: 'flex', justifyContent: 'center' }}><AddListButton /></div> : null}
       </div>
@@ -127,7 +130,7 @@ export function Columns({ filters, filtering, canEdit, members, labels, selected
   }
 
   return (
-    <DndContext id="tickln-board" sensors={sensors} collisionDetection={closestCorners} accessibility={{ announcements }} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
+    <DndContext id="tickln-board" sensors={sensors} collisionDetection={closestCorners} accessibility={{ announcements, screenReaderInstructions: { draggable: t('dnd.instructions') } }} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
       <div className={styles.columns} data-testid="columns">
         {ordered.map((l) => (
           <ListColumn

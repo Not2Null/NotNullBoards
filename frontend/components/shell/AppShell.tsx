@@ -8,9 +8,11 @@ import { ErrorState, Skeleton } from '@/components/ui/States';
 import { RealtimeBridge } from './RealtimeBridge';
 import { Sidebar } from './Sidebar';
 import styles from './AppShell.module.css';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 /** Authenticated frame: sidebar on the left, content on the right. Anonymous visitors go to sign-in. */
 export function AppShell({ children }: { children: ReactNode }) {
+  const { t } = useT();
   const status = useSession((s) => s.status);
   const load = useSession((s) => s.load);
   const collapsed = useUi((s) => s.collapsed);
@@ -30,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <div className={styles.center} aria-busy="true">
         <div style={{ width: 'min(320px, 80vw)' }}>
-          <Skeleton rows={3} label="Loading your workspace" />
+          <Skeleton rows={3} label={t('shell.loading')} />
         </div>
       </div>
     );
@@ -38,7 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (status === 'offline') {
     return (
       <div className={styles.center}>
-        <ErrorState title="The server can't be reached" message="Check your connection. Tickln keeps trying and opens by itself as soon as the server answers." onRetry={() => void load()} center />
+        <ErrorState title={t('shell.unreachableTitle')} message={t('shell.unreachable')} onRetry={() => void load()} center />
       </div>
     );
   }

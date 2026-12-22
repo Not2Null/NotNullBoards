@@ -58,6 +58,15 @@ export type WorkspaceDetail = {
 export type OpenInvite = { id: string; role: Role; createdBy: string; expiresAt: string };
 export type InvitePreview = { workspaceName: string; role: Role };
 
+export type FieldProblem = { code: string; values?: Record<string, unknown> };
 export type ApiErrorBody = {
-  error: { code: string; message: string; fields?: Record<string, string>; current?: unknown };
+  error: {
+    code: string;
+    message: string;
+    reason?: string;
+    values?: Record<string, unknown>;
+    fields?: Record<string, string>;
+    problems?: Record<string, FieldProblem>;
+    current?: unknown;
+  };
 };

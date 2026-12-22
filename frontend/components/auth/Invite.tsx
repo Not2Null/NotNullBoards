@@ -9,16 +9,16 @@ import type { InvitePreview } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { ErrorState, Skeleton } from '@/components/ui/States';
 import { AuthShell } from './AuthForm';
-
-const ROLE: Record<string, string> = { admin: 'an admin', member: 'a member', viewer: 'a viewer (read only)', owner: 'an owner' };
+import { useT } from '@/components/i18n/LocaleProvider';
 
 export function Invite({ token }: { token: string }) {
   const router = useRouter();
+  const { t, rich } = useT();
   const status = useSession((s) => s.status);
   const [preview, setPreview] = useState<InvitePreview | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<unknown>(null);
 
   useEffect(() => {
     if (status === 'loading') void useSession.getState().load();
@@ -28,7 +28,7 @@ export function Invite({ token }: { token: string }) {
     let alive = true;
     api<InvitePreview>(`/invites/${encodeURIComponent(token)}`)
       .then((p) => alive && setPreview(p))
-      .catch((err) => alive && setError(describeError(err)));
+      .catch((err: unknown) => alive && setError(err));
     return () => {
       alive = false;
     };
@@ -38,29 +38,29 @@ export function Invite({ token }: { token: string }) {
 
   if (error) {
     return (
-      <AuthShell title="This invitation didn't work">
-        <ErrorState title="No longer valid" message={`${error} Ask the person who sent it for a new link.`} />
+      <AuthShell title={t('invite.failedTitle')}>
+        <ErrorState title={t('invite.invalid')} message={t('invite.askAgain', { reason: describeError(error) })} />
       </AuthShell>
     );
   }
   if (!preview) {
     return (
-      <AuthShell title="Loading invitation">
-        <Skeleton rows={2} label="Loading invitation" />
+      <AuthShell title={t('invite.loading')}>
+        <Skeleton rows={2} label={t('invite.loading')} />
       </AuthShell>
     );
   }
 
   return (
     <AuthShell
-      title={`Join ${preview.workspaceName}`}
-      lede={`You've been invited to ${preview.workspaceName} as ${ROLE[preview.role] ?? preview.role}.`}
+      title={t('invite.join', { name: preview.workspaceName })}
+      lede={t(`invite.as.${preview.role}`, { name: preview.workspaceName })}
     >
       {status === 'authed' ? (
         <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
           {joinError ? (
             <p role="alert" style={{ color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>
-              {joinError}
+              {describeError(joinError)}
             </p>
           ) : null}
           <div>
@@ -75,26 +75,26 @@ export function Invite({ token }: { token: string }) {
                   await useSession.getState().refreshWorkspaces();
                   router.replace(`/w/${r.workspaceId}`);
                 } catch (err) {
-                  setJoinError(describeError(err));
+                  setJoinError(err);
                   setBusy(false);
                 }
               }}
             >
-              Join workspace
+              {t('invite.joinButton')}
             </Button>
           </div>
         </div>
       ) : status === 'anon' ? (
         <div style={{ display: 'grid', gap: 'var(--s-3)', justifyItems: 'start' }}>
           <Button variant="primary" onClick={() => router.push(`/sign-in?next=${encodeURIComponent(next)}`)}>
-            Sign in to join
+            {t('invite.signInToJoin')}
           </Button>
           <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-2)' }}>
-            No account yet? <Link href={`/register?next=${encodeURIComponent(next)}`}>Create one</Link>, then you&rsquo;ll join straight away.
+            {rich('invite.noAccount', { link: <Link href={`/register?next=${encodeURIComponent(next)}`}>{t('invite.createOne')}</Link> })}
           </p>
         </div>
       ) : (
-        <Skeleton rows={1} label="Checking your session" />
+        <Skeleton rows={1} label={t('invite.checking')} />
       )}
     </AuthShell>
   );

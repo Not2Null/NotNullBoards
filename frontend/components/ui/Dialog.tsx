@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { IconClose } from './icons';
 import { Button } from './Button';
+import { useT } from '@/components/i18n/LocaleProvider';
 import styles from './Dialog.module.css';
 
 type Props = {
@@ -24,6 +25,7 @@ export function Dialog({ open, onClose, title, children, footer, wide, initialFo
   const ref = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const { t } = useT();
 
   useEffect(() => {
     const d = ref.current;
@@ -63,10 +65,10 @@ export function Dialog({ open, onClose, title, children, footer, wide, initialFo
       }}
     >
       <div className={styles.header}>
-        <h2 id={titleId} className={styles.title}>
+        <h2 id={titleId} className={styles.title} dir="auto">
           {title}
         </h2>
-        <Button variant="ghost" size="small" icon className={styles.close} aria-label="Close" data-close onClick={() => ref.current?.close()}>
+        <Button variant="ghost" size="small" icon className={styles.close} aria-label={t('common.close')} data-close onClick={() => ref.current?.close()}>
           <IconClose />
         </Button>
       </div>

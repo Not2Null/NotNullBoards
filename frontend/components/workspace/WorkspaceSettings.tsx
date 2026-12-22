@@ -8,7 +8,6 @@ import { newId } from '@/lib/ids';
 import { useSession } from '@/lib/session-store';
 import { useWorkspaces } from '@/lib/workspace-store';
 import { toast } from '@/lib/toast-store';
-import { formatDayLong } from '@/lib/format';
 import type { BoardSummary, Label, LabelColour, Member, OpenInvite, Role } from '@/lib/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -17,13 +16,14 @@ import { SelectField, TextField } from '@/components/ui/Field';
 import { LabelChip } from '@/components/ui/LabelChip';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
 import styles from './workspace.module.css';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 const COLOURS: LabelColour[] = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'violet', 'grey'];
 const ROLES: Role[] = ['owner', 'admin', 'member', 'viewer'];
-const ROLE_TEXT: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Viewer (read only)' };
 
 export function WorkspaceSettings({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();
+  const { t } = useT();
   const role = useSession((s) => s.workspaces.find((w) => w.id === workspaceId)?.role);
   const userId = useSession((s) => s.user?.id ?? null);
   const entry = useWorkspaces((s) => s.byId[workspaceId]);
@@ -38,8 +38,8 @@ export function WorkspaceSettings({ workspaceId }: { workspaceId: string }) {
   if (sessionStatus === 'authed' && !known) {
     return (
       <div className={styles.page}>
-        <EmptyState title="Workspace not found" action={<Button onClick={() => router.push('/start')}>Go to your workspaces</Button>}>
-          You may no longer be a member of it.
+        <EmptyState title={t('workspace.notFound')} action={<Button onClick={() => router.push('/start')}>{t('workspace.go')}</Button>}>
+          {t('settings.notMember')}
         </EmptyState>
       </div>
     );
@@ -51,7 +51,7 @@ export function WorkspaceSettings({ workspaceId }: { workspaceId: string }) {
       </div>
     ) : (
       <div className={styles.page}>
-        <Skeleton rows={5} label="Loading workspace settings" />
+        <Skeleton rows={5} label={t('settings.loading')} />
       </div>
     );
   }
@@ -64,10 +64,10 @@ export function WorkspaceSettings({ workspaceId }: { workspaceId: string }) {
     <div className={styles.page}>
       <div className={styles.head}>
         <Link href={`/w/${workspaceId}`} style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-3)' }}>
-          Back to boards
+          {t('settings.backToBoards')}
         </Link>
-        <h1 className={styles.h1}>{data.workspace.name}</h1>
-        <p className={styles.sub}>Settings for everyone in this workspace.</p>
+        <h1 className={styles.h1} dir="auto">{data.workspace.name}</h1>
+        <p className={styles.sub}>{t('settings.sub')}</p>
       </div>
 
       <NameSection workspaceId={workspaceId} name={data.workspace.name} canManage={canManage} />
@@ -86,6 +86,7 @@ export function WorkspaceSettings({ workspaceId }: { workspaceId: string }) {
 }
 
 function NameSection({ workspaceId, name, canManage }: { workspaceId: string; name: string; canManage: boolean }) {
+  const { t } = useT();
   const [value, setValue] = useState(name);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,7 +99,7 @@ function NameSection({ workspaceId, name, canManage }: { workspaceId: string; na
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!value.trim()) {
-      setError('Give the workspace a name.');
+      setError(t('workspace.nameMissing'));
       return;
     }
     setBusy(true);
@@ -106,7 +107,7 @@ function NameSection({ workspaceId, name, canManage }: { workspaceId: string; na
       await api(`/workspaces/${workspaceId}`, { method: 'PATCH', body: { name: value.trim() }, mutationId: newId() });
       await useSession.getState().refreshWorkspaces();
       await useWorkspaces.getState().load(workspaceId);
-      toast('Workspace name saved.');
+      toast(t('settings.nameSaved'));
       setError(null);
     } catch (err) {
       setError(describeError(err));
@@ -118,23 +119,24 @@ function NameSection({ workspaceId, name, canManage }: { workspaceId: string; na
   return (
     <section className={styles.section} aria-labelledby="ws-name-h">
       <h2 id="ws-name-h" className={styles.h2}>
-        Name
+        {t('settings.name')}
       </h2>
       {canManage ? (
         <form onSubmit={submit} noValidate style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <TextField label="Workspace name" value={value} onChange={(e) => setValue(e.target.value)} error={error} maxLength={80} style={{ flex: '1 1 260px' }} />
+          <TextField label={t('workspace.name')} value={value} onChange={(e) => setValue(e.target.value)} error={error} maxLength={80} style={{ flex: '1 1 260px' }} />
           <Button type="submit" busy={busy} disabled={value.trim() === name}>
-            Save name
+            {t('settings.saveName')}
           </Button>
         </form>
       ) : (
-        <p className={styles.hint}>Only owners and admins can rename the workspace.</p>
+        <p className={styles.hint}>{t('settings.renameRestricted')}</p>
       )}
     </section>
   );
 }
 
 function MembersSection({ workspaceId, members, role, isOwner, userId }: { workspaceId: string; members: Member[]; role: Role | undefined; isOwner: boolean; userId: string | null }) {
+  const { t } = useT();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Member | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -158,7 +160,7 @@ function MembersSection({ workspaceId, members, role, isOwner, userId }: { works
     try {
       await api(`/workspaces/${workspaceId}/members/${m.userId}`, { method: 'DELETE', mutationId: newId() });
       await useWorkspaces.getState().load(workspaceId);
-      toast(`${m.name.replace(/^Sample:\s*/, '')} was removed from the workspace.`);
+      toast(t('members.removed', { name: m.name.replace(/^Sample:\s*/, '') }));
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -170,9 +172,9 @@ function MembersSection({ workspaceId, members, role, isOwner, userId }: { works
   return (
     <section className={styles.section} aria-labelledby="members-h">
       <h2 id="members-h" className={styles.h2}>
-        People · {members.length}
+        {t('members.title', { count: members.length })}
       </h2>
-      <p className={styles.hint}>Owners manage everything. Admins invite people and manage members. Members edit boards. Viewers read only.</p>
+      <p className={styles.hint}>{t('members.roles')}</p>
       {error ? (
         <p role="alert" style={{ color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>
           {error}
@@ -180,13 +182,13 @@ function MembersSection({ workspaceId, members, role, isOwner, userId }: { works
       ) : null}
       <div style={{ overflowX: 'auto' }}>
         <table className={styles.table}>
-          <caption className="visually-hidden">Members of this workspace</caption>
+          <caption className="visually-hidden">{t('members.caption')}</caption>
           <thead>
             <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Role</th>
+              <th scope="col">{t('members.name')}</th>
+              <th scope="col">{t('members.role')}</th>
               <th scope="col">
-                <span className="visually-hidden">Actions</span>
+                <span className="visually-hidden">{t('members.actions')}</span>
               </th>
             </tr>
           </thead>
@@ -201,8 +203,8 @@ function MembersSection({ workspaceId, members, role, isOwner, userId }: { works
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                       <Avatar name={m.name} color={m.color} size="lg" />
                       <span>
-                        {m.name.replace(/^Sample:\s*/, '')}
-                        {self ? <span style={{ color: 'var(--ink-3)' }}> (you)</span> : null}
+                        <bdi>{m.name.replace(/^Sample:\s*/, '')}</bdi>
+                        {self ? <span style={{ color: 'var(--ink-3)' }}> {t('members.you')}</span> : null}
                       </span>
                     </span>
                   </td>
@@ -210,24 +212,24 @@ function MembersSection({ workspaceId, members, role, isOwner, userId }: { works
                     {canChange ? (
                       <>
                         <label className="visually-hidden" htmlFor={`role-${m.userId}`}>
-                          Role for {m.name}
+                          {t('members.roleFor', { name: m.name })}
                         </label>
                         <select id={`role-${m.userId}`} className={styles.code} style={{ fontFamily: 'inherit', fontSize: 'var(--fs-sm)', padding: '0 8px', minHeight: 32 }} value={m.role} disabled={busyId === m.userId} onChange={(e) => void setMemberRole(m, e.target.value as Role)}>
                           {ROLES.map((r) => (
                             <option key={r} value={r}>
-                              {ROLE_TEXT[r]}
+                              {t(`role.${r}`)}
                             </option>
                           ))}
                         </select>
                       </>
                     ) : (
-                      ROLE_TEXT[m.role]
+                      t(`role.${m.role}`)
                     )}
                   </td>
                   <td style={{ textAlign: 'right' }}>
                     {canRemove ? (
                       <Button variant="ghost" size="small" onClick={() => setConfirm(m)}>
-                        Remove
+                        {t('common.remove')}
                       </Button>
                     ) : null}
                   </td>
@@ -237,13 +239,13 @@ function MembersSection({ workspaceId, members, role, isOwner, userId }: { works
           </tbody>
         </table>
       </div>
-      <Dialog open={!!confirm} onClose={() => setConfirm(null)} title={`Remove ${confirm?.name.replace(/^Sample:\s*/, '') ?? 'member'}?`}>
+      <Dialog open={!!confirm} onClose={() => setConfirm(null)} title={confirm ? t('members.removeTitle', { name: confirm.name.replace(/^Sample:\s*/, '') }) : t('members.removeUnknownTitle')}>
         <div style={{ display: 'grid', gap: 'var(--s-4)' }}>
-          <p style={{ color: 'var(--ink-2)' }}>They lose access to this workspace and its boards straight away. Their past comments stay on the tasks.</p>
+          <p style={{ color: 'var(--ink-2)' }}>{t('members.removeBody')}</p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--s-2)' }}>
-            <Button onClick={() => setConfirm(null)}>Cancel</Button>
+            <Button onClick={() => setConfirm(null)}>{t('common.cancel')}</Button>
             <Button variant="danger" busy={!!confirm && busyId === confirm.userId} onClick={() => confirm && void remove(confirm)}>
-              Remove from workspace
+              {t('members.removeConfirm')}
             </Button>
           </div>
         </div>
@@ -253,6 +255,7 @@ function MembersSection({ workspaceId, members, role, isOwner, userId }: { works
 }
 
 function InviteSection({ workspaceId, isOwner, members }: { workspaceId: string; isOwner: boolean; members: Member[] }) {
+  const { t, longDay } = useT();
   const [role, setRole] = useState<Role>('member');
   const [link, setLink] = useState<{ id: string; url: string; expires: string } | null>(null);
   const [open, setOpen] = useState<OpenInvite[] | null>(null);
@@ -278,9 +281,9 @@ function InviteSection({ workspaceId, isOwner, members }: { workspaceId: string;
   async function withdraw(invite: OpenInvite) {
     try {
       await api(`/workspaces/${workspaceId}/invites/${invite.id}`, { method: 'DELETE', mutationId: newId() });
-      toast('The link no longer works.');
+      toast(t('invites.withdrawn'));
     } catch (err) {
-      toast(`Couldn't withdraw that link. ${describeError(err)}`, { tone: 'error' });
+      toast(t('invites.withdrawFailed', { reason: describeError(err) }), { tone: 'error' });
     }
     await refresh();
   }
@@ -303,29 +306,29 @@ function InviteSection({ workspaceId, isOwner, members }: { workspaceId: string;
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link.url);
-      toast('Link copied.');
+      toast(t('invites.copied'));
     } catch {
       field.current?.select();
-      toast('Select the link and copy it.', { ttlMs: 7000 });
+      toast(t('invites.selectAndCopy'), { ttlMs: 7000 });
     }
   }
 
   return (
     <section className={styles.section} aria-labelledby="invite-h">
       <h2 id="invite-h" className={styles.h2}>
-        Invite people
+        {t('invites.title')}
       </h2>
-      <p className={styles.hint}>Anyone with the link can join with the role you choose. The link works for 7 days.</p>
+      <p className={styles.hint}>{t('invites.hint')}</p>
       <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <SelectField label="Role for the new person" value={role} onChange={(e) => setRole(e.target.value as Role)} style={{ minWidth: 200 }}>
+        <SelectField label={t('invites.role')} value={role} onChange={(e) => setRole(e.target.value as Role)} style={{ minWidth: 200 }}>
           {ROLES.filter((r) => r !== 'owner' && (r !== 'admin' || isOwner)).map((r) => (
             <option key={r} value={r}>
-              {ROLE_TEXT[r]}
+              {t(`role.${r}`)}
             </option>
           ))}
         </SelectField>
         <Button variant="primary" busy={busy} onClick={createLink}>
-          Create invite link
+          {t('invites.create')}
         </Button>
       </div>
       {error ? (
@@ -336,33 +339,33 @@ function InviteSection({ workspaceId, isOwner, members }: { workspaceId: string;
       {link && (!open || open.some((i) => i.id === link.id)) ? (
         <div style={{ display: 'grid', gap: 'var(--s-2)' }}>
           <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
-            <input ref={field} readOnly value={link.url} aria-label="Invite link" className={styles.code} style={{ flex: '1 1 320px', minHeight: 36, fontSize: 'var(--fs-sm)' }} onFocus={(e) => e.currentTarget.select()} />
-            <Button onClick={copy}>Copy link</Button>
+            <input ref={field} readOnly value={link.url} dir="ltr" aria-label={t('invites.link')} className={styles.code} style={{ flex: '1 1 320px', minHeight: 36, fontSize: 'var(--fs-sm)' }} onFocus={(e) => e.currentTarget.select()} />
+            <Button onClick={copy}>{t('invites.copy')}</Button>
           </div>
-          <p className={styles.hint}>Expires {formatDayLong(link.expires.slice(0, 10))}. Until then, anyone who has the link can join. Copy it now: it isn&rsquo;t shown again.</p>
+          <p className={styles.hint}>{t('invites.expires', { date: longDay(link.expires.slice(0, 10)) })}</p>
         </div>
       ) : null}
       {listError ? (
         <p role="alert" style={{ color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>
-          The open links didn&rsquo;t load. {listError}
+          {t('invites.loadFailed', { reason: listError })}
         </p>
       ) : null}
       {open ? (
         <div className={styles.stack}>
           <h3 id="open-links-h" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, margin: 0 }}>
-            Open links · {open.length}
+            {t('invites.open', { count: open.length })}
           </h3>
-          {open.length === 0 ? <p className={styles.hint}>No link is open. Nobody can join until you create one.</p> : null}
+          {open.length === 0 ? <p className={styles.hint}>{t('invites.none')}</p> : null}
           <ul aria-labelledby="open-links-h" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--s-2)' }}>
             {open.map((i) => {
-              const by = members.find((m) => m.userId === i.createdBy)?.name ?? 'a former member';
+              const by = members.find((m) => m.userId === i.createdBy)?.name ?? t('invites.formerMember');
               return (
                 <li key={i.id} style={{ display: 'flex', gap: 'var(--s-3)', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', fontSize: 'var(--fs-sm)' }}>
                   <span>
-                    {ROLE_TEXT[i.role]} <span style={{ color: 'var(--ink-3)' }}>· made by {by} · until {formatDayLong(i.expiresAt.slice(0, 10))}</span>
+                    {t(`role.${i.role}`)} <span style={{ color: 'var(--ink-3)' }}>{t('invites.meta', { name: by, date: longDay(i.expiresAt.slice(0, 10)) })}</span>
                   </span>
-                  <Button size="small" aria-label={`Withdraw the ${i.role} link made by ${by}`} onClick={() => void withdraw(i)}>
-                    Withdraw
+                  <Button size="small" aria-label={t('invites.withdrawLabel', { role: t(`role.word.${i.role}`), name: by })} onClick={() => void withdraw(i)}>
+                    {t('invites.withdraw')}
                   </Button>
                 </li>
               );
@@ -375,6 +378,7 @@ function InviteSection({ workspaceId, isOwner, members }: { workspaceId: string;
 }
 
 function LabelsSection({ workspaceId, labels, canManage }: { workspaceId: string; labels: Label[]; canManage: boolean }) {
+  const { t } = useT();
   const [name, setName] = useState('');
   const [colour, setColour] = useState<LabelColour>('blue');
   const [error, setError] = useState<string | null>(null);
@@ -383,7 +387,7 @@ function LabelsSection({ workspaceId, labels, canManage }: { workspaceId: string
   async function add(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Give the label a name.');
+      setError(t('labels.nameMissing'));
       return;
     }
     setBusy(true);
@@ -404,7 +408,7 @@ function LabelsSection({ workspaceId, labels, canManage }: { workspaceId: string
       await api(`/workspaces/${workspaceId}/labels/${l.id}`, { method: 'PATCH', body, mutationId: newId() });
       await useWorkspaces.getState().load(workspaceId);
     } catch (err) {
-      toast(`Couldn't change that label. ${describeError(err)}`, { tone: 'error' });
+      toast(t('labels.changeFailed', { reason: describeError(err) }), { tone: 'error' });
     }
   }
 
@@ -412,19 +416,19 @@ function LabelsSection({ workspaceId, labels, canManage }: { workspaceId: string
     try {
       await api(`/workspaces/${workspaceId}/labels/${l.id}`, { method: 'DELETE', mutationId: newId() });
       await useWorkspaces.getState().load(workspaceId);
-      toast(`Deleted the label “${l.name}”. It is removed from every task.`);
+      toast(t('labels.deleted', { name: l.name }));
     } catch (err) {
-      toast(`Couldn't delete that label. ${describeError(err)}`, { tone: 'error' });
+      toast(t('labels.deleteFailed', { reason: describeError(err) }), { tone: 'error' });
     }
   }
 
   return (
     <section className={styles.section} aria-labelledby="labels-h">
       <h2 id="labels-h" className={styles.h2}>
-        Labels · {labels.length}
+        {t('labels.title', { count: labels.length })}
       </h2>
-      <p className={styles.hint}>Labels are shared by every board in the workspace. Each one shows its name and its colour.</p>
-      {labels.length === 0 ? <p className={styles.hint}>No labels yet.</p> : null}
+      <p className={styles.hint}>{t('labels.hint')}</p>
+      {labels.length === 0 ? <p className={styles.hint}>{t('labels.none')}</p> : null}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--s-2)' }}>
         {labels.map((l) => (
           <li key={l.id} style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -432,11 +436,12 @@ function LabelsSection({ workspaceId, labels, canManage }: { workspaceId: string
             {canManage ? (
               <>
                 <label className="visually-hidden" htmlFor={`lname-${l.id}`}>
-                  Name of label {l.name}
+                  {t('labels.nameOf', { name: l.name })}
                 </label>
                 <input
                   id={`lname-${l.id}`}
                   defaultValue={l.name}
+                  dir="auto"
                   maxLength={40}
                   className={styles.code}
                   style={{ fontFamily: 'inherit', fontSize: 'var(--fs-sm)', minHeight: 32, flex: '1 1 160px' }}
@@ -447,17 +452,17 @@ function LabelsSection({ workspaceId, labels, canManage }: { workspaceId: string
                   }}
                 />
                 <label className="visually-hidden" htmlFor={`lcol-${l.id}`}>
-                  Colour of label {l.name}
+                  {t('labels.colourOf', { name: l.name })}
                 </label>
                 <select id={`lcol-${l.id}`} value={l.color} onChange={(e) => void patch(l, { color: e.target.value as LabelColour })} className={styles.code} style={{ fontFamily: 'inherit', fontSize: 'var(--fs-sm)', minHeight: 32 }}>
                   {COLOURS.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {t(`colour.${c}`)}
                     </option>
                   ))}
                 </select>
                 <Button variant="ghost" size="small" onClick={() => void remove(l)}>
-                  Delete
+                  {t('common.delete')}
                 </Button>
               </>
             ) : null}
@@ -466,16 +471,16 @@ function LabelsSection({ workspaceId, labels, canManage }: { workspaceId: string
       </ul>
       {canManage ? (
         <form onSubmit={add} noValidate style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <TextField label="New label" value={name} onChange={(e) => setName(e.target.value)} error={error} maxLength={40} placeholder="Customer, Bug, Blocked…" style={{ flex: '1 1 200px' }} />
-          <SelectField label="Colour" value={colour} onChange={(e) => setColour(e.target.value as LabelColour)} style={{ minWidth: 120 }}>
+          <TextField label={t('labels.new')} value={name} onChange={(e) => setName(e.target.value)} error={error} maxLength={40} placeholder={t('labels.placeholder')} style={{ flex: '1 1 200px' }} />
+          <SelectField label={t('labels.colour')} value={colour} onChange={(e) => setColour(e.target.value as LabelColour)} style={{ minWidth: 120 }}>
             {COLOURS.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {t(`colour.${c}`)}
               </option>
             ))}
           </SelectField>
           <Button type="submit" busy={busy}>
-            Add label
+            {t('labels.add')}
           </Button>
         </form>
       ) : null}
@@ -484,29 +489,30 @@ function LabelsSection({ workspaceId, labels, canManage }: { workspaceId: string
 }
 
 function ArchivedBoards({ workspaceId, boards }: { workspaceId: string; boards: BoardSummary[] }) {
+  const { t } = useT();
   return (
     <section className={styles.section} aria-labelledby="arch-boards-h">
       <h2 id="arch-boards-h" className={styles.h2}>
-        Archived boards · {boards.length}
+        {t('archivedBoards.title', { count: boards.length })}
       </h2>
-      {boards.length === 0 ? <p className={styles.hint}>No archived boards. Boards you archive from a board&rsquo;s menu appear here.</p> : null}
+      {boards.length === 0 ? <p className={styles.hint}>{t('archivedBoards.none')}</p> : null}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--s-2)' }}>
         {boards.map((b) => (
           <li key={b.id} style={{ display: 'flex', gap: 'var(--s-3)', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-            <span>{b.name}</span>
+            <span dir="auto">{b.name}</span>
             <Button
               size="small"
               onClick={async () => {
                 try {
                   await api(`/boards/${b.id}`, { method: 'PATCH', body: { archived: false }, mutationId: newId() });
                   await useWorkspaces.getState().load(workspaceId);
-                  toast(`Restored “${b.name}”.`);
+                  toast(t('archivedBoards.restored', { name: b.name }));
                 } catch (err) {
-                  toast(`Couldn't restore that board. ${describeError(err)}`, { tone: 'error' });
+                  toast(t('archivedBoards.restoreFailed', { reason: describeError(err) }), { tone: 'error' });
                 }
               }}
             >
-              Restore
+              {t('common.restore')}
             </Button>
           </li>
         ))}
@@ -517,18 +523,19 @@ function ArchivedBoards({ workspaceId, boards }: { workspaceId: string; boards: 
 
 function LeaveSection({ workspaceId, userId }: { workspaceId: string; userId: string | null }) {
   const router = useRouter();
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <section className={styles.section} aria-labelledby="leave-h">
       <h2 id="leave-h" className={styles.h2}>
-        Leave workspace
+        {t('leave.title')}
       </h2>
-      <p className={styles.hint}>You will lose access to its boards. An owner can add you back.</p>
+      <p className={styles.hint}>{t('leave.hint')}</p>
       <div>
         <Button variant="danger" onClick={() => setOpen(true)}>
-          Leave this workspace
+          {t('leave.button')}
         </Button>
       </div>
       {error ? (
@@ -536,11 +543,11 @@ function LeaveSection({ workspaceId, userId }: { workspaceId: string; userId: st
           {error}
         </p>
       ) : null}
-      <Dialog open={open} onClose={() => setOpen(false)} title="Leave this workspace?">
+      <Dialog open={open} onClose={() => setOpen(false)} title={t('leave.confirmTitle')}>
         <div style={{ display: 'grid', gap: 'var(--s-4)' }}>
-          <p style={{ color: 'var(--ink-2)' }}>You will lose access straight away.</p>
+          <p style={{ color: 'var(--ink-2)' }}>{t('leave.confirmBody')}</p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--s-2)' }}>
-            <Button onClick={() => setOpen(false)}>Stay</Button>
+            <Button onClick={() => setOpen(false)}>{t('leave.stay')}</Button>
             <Button
               variant="danger"
               busy={busy}
@@ -559,7 +566,7 @@ function LeaveSection({ workspaceId, userId }: { workspaceId: string; userId: st
                 }
               }}
             >
-              Leave workspace
+              {t('leave.title')}
             </Button>
           </div>
         </div>

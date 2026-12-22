@@ -14,7 +14,7 @@ import { IconArchive, IconBoard, IconFilter, IconHelp, IconList, IconPlus, IconS
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
 import { IconDots } from '@/components/ui/icons';
 import styles from './board.module.css';
-import { PRIORITY_LABEL } from './labels';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 type Props = {
   workspaceId: string;
@@ -33,6 +33,7 @@ type Props = {
 };
 
 export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, members, labels, searchRef, onNewTask, onOpenMenu, onArchiveBoard, onRenameBoard, onShortcuts }: Props) {
+  const { t, list } = useT();
   const boardName = useBoard((s) => s.board?.name ?? '');
   const presence = useBoard((s) => s.presence);
   const me = useBoard((s) => s.userId);
@@ -80,42 +81,42 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
   return (
     <header className={styles.header}>
       <div className={styles.row}>
-        <Button variant="ghost" size="small" icon className={styles.menuBtn} aria-label="Open navigation" onClick={onOpenMenu} aria-controls="sidebar">
+        <Button variant="ghost" size="small" icon className={styles.menuBtn} aria-label={t('board.openNav')} onClick={onOpenMenu} aria-controls="sidebar">
           <IconSidebar />
         </Button>
         <div className={styles.crumbs}>
           <Link href={`/w/${workspaceId}`} className={styles.crumb}>
-            Workspace
+            {t('board.workspace')}
           </Link>
           <span className={styles.sep} aria-hidden="true">
             /
           </span>
-          <h1 className={styles.title}>{boardName || 'Board'}</h1>
+          <h1 className={styles.title} dir="auto">{boardName || t('board.board')}</h1>
           {canEdit ? (
-            <Menu label="Board options" trigger={<IconDots />} align="start">
-              <MenuItem onSelect={onRenameBoard}>Rename board</MenuItem>
+            <Menu label={t('board.options')} trigger={<IconDots />} align="start">
+              <MenuItem onSelect={onRenameBoard}>{t('board.rename')}</MenuItem>
               {isAdmin ? (
                 <>
                   <MenuSeparator />
                   <MenuItem danger onSelect={onArchiveBoard}>
-                    Archive board
+                    {t('board.archive')}
                   </MenuItem>
                 </>
               ) : null}
             </Menu>
           ) : null}
         </div>
-        <nav className={styles.tabs} aria-label="Board views">
-          {tab(base, 'Board', IconBoard, view === 'board')}
-          {tab(`${base}/list`, 'List', IconList, view === 'list')}
-          {tab(`${base}/archive`, 'Archive', IconArchive, view === 'archive')}
+        <nav className={styles.tabs} aria-label={t('board.views')}>
+          {tab(base, t('board.tabBoard'), IconBoard, view === 'board')}
+          {tab(`${base}/list`, t('board.tabList'), IconList, view === 'list')}
+          {tab(`${base}/archive`, t('board.tabArchive'), IconArchive, view === 'archive')}
         </nav>
-        <Button variant="ghost" size="small" className={styles.help} onClick={onShortcuts} aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)">
+        <Button variant="ghost" size="small" className={styles.help} onClick={onShortcuts} aria-label={t('board.shortcutsButton')} title={t('board.shortcutsButton')}>
           <IconHelp size={14} />
         </Button>
         {canEdit ? (
           <Button variant="primary" size="small" onClick={onNewTask}>
-            <IconPlus size={14} /> New task
+            <IconPlus size={14} /> {t('board.newTask')}
           </Button>
         ) : null}
       </div>
@@ -127,8 +128,8 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
             ref={searchRef}
             className={styles.searchInput}
             type="search"
-            placeholder="Search tasks"
-            aria-label="Search tasks"
+            placeholder={t('board.search')}
+            aria-label={t('board.search')}
             value={q}
             onChange={(e) => onSearch(e.target.value)}
             onKeyDown={(e) => {
@@ -143,15 +144,15 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
           </span>
         </div>
         <Button className={styles.filterBtn} aria-expanded={showFilters} aria-controls="board-filters" onClick={() => setShowFilters((v) => !v)}>
-          <IconFilter size={14} /> Filter{filterCount ? ` · ${filterCount}` : ''}
+          <IconFilter size={14} /> {filterCount ? t('board.filterCount', { count: filterCount }) : t('board.filter')}
         </Button>
-        <div id="board-filters" role="group" className={`${styles.filters} ${showFilters ? styles.filtersOpen : ''}`} aria-label="Filters">
+        <div id="board-filters" role="group" className={`${styles.filters} ${showFilters ? styles.filtersOpen : ''}`} aria-label={t('board.filters')}>
           <IconFilter size={14} style={{ color: 'var(--ink-3)' }} aria-hidden="true" />
           <label className="visually-hidden" htmlFor="f-person">
-            Filter by person
+            {t('board.byPerson')}
           </label>
           <select id="f-person" className={styles.select} value={filters.person} onChange={(e) => setParams({ person: e.target.value })}>
-            <option value="">Anyone</option>
+            <option value="">{t('board.anyone')}</option>
             {members.map((m) => (
               <option key={m.userId} value={m.userId}>
                 {m.name}
@@ -159,10 +160,10 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
             ))}
           </select>
           <label className="visually-hidden" htmlFor="f-label">
-            Filter by label
+            {t('board.byLabel')}
           </label>
           <select id="f-label" className={styles.select} value={filters.label} onChange={(e) => setParams({ label: e.target.value })}>
-            <option value="">Any label</option>
+            <option value="">{t('board.anyLabel')}</option>
             {labels.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}
@@ -170,25 +171,25 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
             ))}
           </select>
           <label className="visually-hidden" htmlFor="f-priority">
-            Filter by priority
+            {t('board.byPriority')}
           </label>
           <select id="f-priority" className={styles.select} value={filters.priority} onChange={(e) => setParams({ priority: e.target.value as Priority | '' })}>
-            <option value="">Any priority</option>
+            <option value="">{t('board.anyPriority')}</option>
             {(['urgent', 'high', 'medium', 'low', 'none'] as Priority[]).map((p) => (
               <option key={p} value={p}>
-                {PRIORITY_LABEL[p]}
+                {t(`priority.${p}`)}
               </option>
             ))}
           </select>
           <label className="visually-hidden" htmlFor="f-due">
-            Filter by due date
+            {t('board.byDue')}
           </label>
           <select id="f-due" className={styles.select} value={filters.due} onChange={(e) => setParams({ due: e.target.value as Due })}>
-            <option value="any">Any date</option>
-            <option value="overdue">Overdue</option>
-            <option value="today">Due today</option>
-            <option value="week">Due in 7 days</option>
-            <option value="none">No date</option>
+            <option value="any">{t('board.due.any')}</option>
+            <option value="overdue">{t('board.due.overdue')}</option>
+            <option value="today">{t('board.due.today')}</option>
+            <option value="week">{t('board.due.week')}</option>
+            <option value="none">{t('board.due.none')}</option>
           </select>
           {filtersActive || q ? (
             <Button
@@ -199,32 +200,32 @@ export function BoardHeader({ workspaceId, boardId, view, canEdit, isAdmin, memb
                 setParams({ q: '', person: '', label: '', priority: '', due: 'any' });
               }}
             >
-              Clear
+              {t('board.clear')}
             </Button>
           ) : null}
         </div>
         <div className={styles.presence} aria-live="polite">
           {otherPeople.length > 0 ? (
             <>
-              <span className="visually-hidden">Also here:</span>
+              <span className="visually-hidden">{t('board.alsoHere')}</span>
               <span style={{ display: 'inline-flex' }} aria-hidden="true">
                 {otherPeople.slice(0, 4).map((p) => (
                   <Avatar key={p.userId} name={p.name} color={p.color} />
                 ))}
               </span>
-              <span>{otherPeople.map((p) => p.name).join(', ')} here</span>
+              <span>{t('board.here', { names: list(otherPeople.map((p) => p.name)) })}</span>
             </>
           ) : null}
         </div>
         {connection !== 'live' ? (
           <span className={styles.live} role="status">
             <span className={styles.dot} aria-hidden="true" />
-            {connection === 'connecting' ? 'Connecting…' : 'Offline, reconnecting…'}
+            {t(connection === 'connecting' ? 'board.connecting' : 'board.reconnecting')}
           </span>
         ) : live ? (
           <span className={styles.live}>
             <span className={`${styles.dot} ${styles.dotLive}`} aria-hidden="true" />
-            Live
+            {t('board.live')}
           </span>
         ) : null}
       </div>

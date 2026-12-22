@@ -3,13 +3,21 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { api, ApiError, describeError } from '@/lib/api';
+import type { Key } from '@/lib/i18n/messages';
+import { api, ApiError, describeError, fieldErrors } from '@/lib/api';
 import { safeNext } from '@/lib/safe-next';
 import { useSession } from '@/lib/session-store';
 import type { User } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import styles from './auth.module.css';
+import { useT } from '@/components/i18n/LocaleProvider';
+
+/**
+ * What is wrong with a field or with the whole form. Kept as what happened, not as a sentence, so that it is said
+ * again in the new language when somebody changes it.
+ */
+type Problem = Extract<Key, `auth.${string}Missing` | 'auth.emailInvalid' | 'auth.passwordShort'>;
 
 export function AuthShell({ title, lede, children, footer }: { title: string; lede?: string; children: React.ReactNode; footer?: React.ReactNode }) {
   return (
@@ -35,20 +43,21 @@ export function SignInForm() {
   const router = useRouter();
   const sp = useSearchParams();
   const next = safeNext(sp.get('next'));
-  const notice = sp.get('reason') === 'expired' ? 'Your session ended. Sign in again to continue.' : null;
+  const { t, rich } = useT();
+  const notice = sp.get('reason') === 'expired' ? t('auth.sessionEnded') : null;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ email?: Problem; password?: Problem }>({});
+  const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const fields: Record<string, string> = {};
-    if (!email.trim()) fields.email = 'Enter the email you registered with.';
-    if (!password) fields.password = 'Enter your password.';
+    const fields: { email?: Problem; password?: Problem } = {};
+    if (!email.trim()) fields.email = 'auth.emailMissing';
+    if (!password) fields.password = 'auth.passwordMissing';
     setErrors(fields);
-    setFormError(null);
+    setFailure(null);
     if (Object.keys(fields).length) return;
     setBusy(true);
     try {
@@ -56,8 +65,7 @@ export function SignInForm() {
       await useSession.getState().setSignedIn(r.user);
       router.replace(next);
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'INVALID_CREDENTIALS') setFormError('Email or password is wrong. Check both and try again.');
-      else setFormError(describeError(err));
+      setFailure(err);
     } finally {
       setBusy(false);
     }
@@ -65,26 +73,21 @@ export function SignInForm() {
 
   return (
     <AuthShell
-      title="Sign in"
-      footer={
-        <>
-          New to Tickln?{' '}
-          <Link href={`/register${next !== '/start' ? `?next=${encodeURIComponent(next)}` : ''}`}>Create an account</Link>
-        </>
-      }
+      title={t('auth.signIn')}
+      footer={rich('auth.newTo', { link: <Link href={`/register${next !== '/start' ? `?next=${encodeURIComponent(next)}` : ''}`}>{t('auth.createAnAccount')}</Link> })}
     >
       {notice ? <p className={styles.alt}>{notice}</p> : null}
       <form className={styles.form} onSubmit={submit} noValidate>
-        {formError ? (
+        {failure ? (
           <p className={styles.formError} role="alert">
-            {formError}
+            {describeError(failure)}
           </p>
         ) : null}
-        <TextField label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} autoFocus />
-        <TextField label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
+        <TextField label={t('auth.email')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email && t(errors.email)} autoFocus />
+        <TextField label={t('auth.password')} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password && t(errors.password)} />
         <div className={styles.row}>
           <Button type="submit" variant="primary" busy={busy}>
-            Sign in
+            {t('auth.signIn')}
           </Button>
         </div>
       </form>
@@ -99,18 +102,22 @@ export function RegisterForm() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ name?: Problem; email?: Problem; password?: Problem }>({});
+  const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const { t, rich } = useT();
+  // What the server found wrong: with single fields, or with the request as a whole.
+  const refused = fieldErrors(failure) ?? (failure instanceof ApiError && failure.code === 'EMAIL_TAKEN' ? { email: describeError(failure) } : null);
+  const fieldError = (field: 'name' | 'email' | 'password') => (errors[field] ? t(errors[field]) : refused?.[field]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const fields: Record<string, string> = {};
-    if (!name.trim()) fields.name = 'Enter the name your team will see.';
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) fields.email = 'Enter a valid email address.';
-    if (password.length < 8) fields.password = 'Use at least 8 characters.';
+    const fields: { name?: Problem; email?: Problem; password?: Problem } = {};
+    if (!name.trim()) fields.name = 'auth.nameMissing';
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) fields.email = 'auth.emailInvalid';
+    if (password.length < 8) fields.password = 'auth.passwordShort';
     setErrors(fields);
-    setFormError(null);
+    setFailure(null);
     if (Object.keys(fields).length) return;
     setBusy(true);
     try {
@@ -118,11 +125,7 @@ export function RegisterForm() {
       await useSession.getState().setSignedIn(r.user);
       router.replace(next);
     } catch (err) {
-      if (err instanceof ApiError && (err.fields || err.code === 'EMAIL_TAKEN')) {
-        setErrors({ ...(err.fields ?? {}), ...(err.code === 'EMAIL_TAKEN' && !err.fields ? { email: 'That email already has an account. Sign in instead.' } : {}) });
-      } else {
-        setFormError(describeError(err));
-      }
+      setFailure(err);
     } finally {
       setBusy(false);
     }
@@ -130,26 +133,22 @@ export function RegisterForm() {
 
   return (
     <AuthShell
-      title="Create your account"
-      lede="You'll start with no workspace. Create one, or join a team with an invitation link."
-      footer={
-        <>
-          Already have an account? <Link href={`/sign-in${next !== '/start' ? `?next=${encodeURIComponent(next)}` : ''}`}>Sign in</Link>
-        </>
-      }
+      title={t('auth.registerTitle')}
+      lede={t('auth.registerLede')}
+      footer={rich('auth.haveAccount', { link: <Link href={`/sign-in${next !== '/start' ? `?next=${encodeURIComponent(next)}` : ''}`}>{t('auth.signIn')}</Link> })}
     >
       <form className={styles.form} onSubmit={submit} noValidate>
-        {formError ? (
+        {failure && !refused ? (
           <p className={styles.formError} role="alert">
-            {formError}
+            {describeError(failure)}
           </p>
         ) : null}
-        <TextField label="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={80} autoFocus />
-        <TextField label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
-        <TextField label="Password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} hint="At least 8 characters." />
+        <TextField label={t('auth.yourName')} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={fieldError('name')} maxLength={80} autoFocus />
+        <TextField label={t('auth.email')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldError('email')} />
+        <TextField label={t('auth.password')} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={fieldError('password')} hint={t('auth.passwordHint')} />
         <div className={styles.row}>
           <Button type="submit" variant="primary" busy={busy}>
-            Create account
+            {t('auth.createAccount')}
           </Button>
         </div>
       </form>

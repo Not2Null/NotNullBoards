@@ -6,17 +6,18 @@ import { useLiveSearchParams } from '@/lib/url-filters';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { boardStore, useBoard, type Draft, type TextField } from '@/lib/board-store';
 import { listsInOrder, mergeChecklist, tasksInList } from '@/lib/board-core';
-import { formatDayLong, timeAgo } from '@/lib/format';
 import { newId } from '@/lib/ids';
 import { useSession } from '@/lib/session-store';
 import { useWorkspaces } from '@/lib/workspace-store';
 import { toast } from '@/lib/toast-store';
+import type { Translator } from '@/lib/i18n/core';
+import { useT } from '@/components/i18n/LocaleProvider';
 import type { Activity, Comment, Label, Member, Priority, Task } from '@/lib/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
 import { IconArchive, IconChevronLeft, IconClose, IconUndo } from '@/components/ui/icons';
-import { PRIORITY_LABEL, PRIORITY_ORDER } from './labels';
+import { PRIORITY_ORDER } from './labels';
 import styles from './TaskPanel.module.css';
 import { PriorityMark } from './task-bits';
 
@@ -48,6 +49,7 @@ export function TaskPanel({ taskId, workspaceId, boardId }: Props) {
   const lists = useBoard((s) => s.lists);
   const task: Task | null = storeTask ?? detail?.task ?? null;
   const listName = task ? lists[task.listId]?.name ?? '' : '';
+  const { t } = useT();
 
   // Focus moves into the panel when it opens and goes back to the control that opened it on close.
   const opener = useRef<HTMLElement | null>(null);
@@ -89,29 +91,29 @@ export function TaskPanel({ taskId, workspaceId, boardId }: Props) {
   return (
     <section className={styles.panel} aria-labelledby="task-title" data-testid="task-panel">
       <div className={styles.bar}>
-        <Link href={boardUrl} scroll={false} className={styles.back} aria-label="Back to board">
+        <Link href={boardUrl} scroll={false} className={styles.back} aria-label={t('task.back')}>
           <IconChevronLeft size={16} />
-          <span>Board</span>
+          <span>{t('task.backShort')}</span>
         </Link>
         <span className={styles.crumb}>
-          {task ? `${task.archived ? 'Archived · ' : ''}${listName ? `${listName} · ` : ''}#${task.number}` : 'Task'}
+          {task ? [task.archived ? t('task.archived') : '', listName, `#${task.number}`].filter(Boolean).join(' · ') : t('task.untitled')}
         </span>
         {task && canEdit && !task.archived ? <ArchiveButton taskId={task.id} onDone={close} /> : null}
-        <Button variant="ghost" size="small" icon aria-label="Close task" onClick={close}>
+        <Button variant="ghost" size="small" icon aria-label={t('task.close')} onClick={close}>
           <IconClose />
         </Button>
       </div>
 
       {!task && detail?.error ? (
         <div style={{ padding: 'var(--s-6)' }}>
-          <ErrorState title="This task can't be opened" message={`${detail.error} It may have been removed, or your access may have changed.`} onRetry={() => void boardStore.getState().loadDetail(taskId)} />
+          <ErrorState title={t('task.cantOpenTitle')} message={t('task.cantOpenBody', { reason: detail.error })} onRetry={() => void boardStore.getState().loadDetail(taskId)} />
           <div style={{ marginTop: 'var(--s-3)' }}>
-            <Button onClick={close}>Back to board</Button>
+            <Button onClick={close}>{t('task.back')}</Button>
           </div>
         </div>
       ) : !task ? (
         <div style={{ padding: 'var(--s-6)' }}>
-          <Skeleton rows={4} label="Loading task" />
+          <Skeleton rows={4} label={t('task.loading')} />
         </div>
       ) : (
         <div className={styles.body}>
@@ -137,6 +139,7 @@ export function TaskPanel({ taskId, workspaceId, boardId }: Props) {
 
 function ArchiveButton({ taskId, onDone }: { taskId: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   return (
     <Button
       variant="ghost"
@@ -149,7 +152,7 @@ function ArchiveButton({ taskId, onDone }: { taskId: string; onDone: () => void 
         onDone();
       }}
     >
-      <IconArchive size={14} /> Archive
+      <IconArchive size={14} /> {t('task.archiveButton')}
     </Button>
   );
 }
@@ -170,6 +173,8 @@ type BodyProps = {
 
 function TaskBody(p: BodyProps) {
   const { task, canEdit, members, labels } = p;
+  const tx = useT();
+  const { t } = tx;
   const readOnly = !canEdit || task.archived;
   const drafts: Drafts = useBoard((s) => s.drafts[task.id]) ?? NO_DRAFTS;
   const setDraft = useBoard((s) => s.setDraft);
@@ -233,13 +238,13 @@ function TaskBody(p: BodyProps) {
         return both;
       });
     } else if (texts.length && field !== 'conflict') {
-      setFailed((now) => ({ ...now, ...Object.fromEntries(texts.map((f) => [f, `${r.message} Your text is still here.`])) }));
+      setFailed((now) => ({ ...now, ...Object.fromEntries(texts.map((f) => [f, t('task.textKept', { reason: r.message })])) }));
     } else {
       setError(r.message);
     }
     if (r.kind !== 'saved' && !open.current && boardStore.getState().userId === p.currentUserId) {
-      const why = r.kind === 'conflict' ? 'Somebody else changed it at the same time.' : r.message;
-      toast(`Your change to “${task.title}” isn’t saved. ${why}${texts.length ? ' Open the task to find your text.' : ''}`, { tone: 'error', ttlMs: 9000 });
+      const why = r.kind === 'conflict' ? t('task.changedMeanwhile') : r.message;
+      toast(t(texts.length ? 'task.notSavedText' : 'task.notSaved', { title: task.title, why }), { tone: 'error', ttlMs: 9000 });
     }
     return r;
   }
@@ -262,7 +267,7 @@ function TaskBody(p: BodyProps) {
     const text = field === 'title' ? draft.text.trim() : draft.text;
     if (sending.current[field] === text) return;
     if (field === 'title' && !text) {
-      setFailed((now) => ({ ...now, title: 'A task needs a title.' }));
+      setFailed((now) => ({ ...now, title: t('task.needsTitle') }));
       return;
     }
     if (text === task[field]) return discard(field);
@@ -327,15 +332,15 @@ function TaskBody(p: BodyProps) {
       return;
     }
     input.value = task.dueOn ?? '';
-    setDueError('That date wasn’t saved. Enter a day, a month and a year from 2000 to 2099.');
+    setDueError(t('task.badDate'));
   }
 
-  const nameOf = (id: string) => members.find((m) => m.userId === id)?.name ?? 'Someone';
-  const labelOf = (id: string) => labels.find((l) => l.id === id)?.name ?? 'A deleted label';
+  const nameOf = (id: string) => members.find((m) => m.userId === id)?.name ?? t('task.someone');
+  const labelOf = (id: string) => labels.find((l) => l.id === id)?.name ?? t('task.deletedLabel');
   const unsavedNote = (field: TextField) =>
     unsaved(field) && !inConflict(field) && (failed[field] || focused !== field) ? (
       <Unsaved
-        message={readOnly ? 'This text isn’t saved, and you can’t change this task now.' : failed[field] ?? 'This text isn’t saved yet.'}
+        message={readOnly ? t('task.unsavedReadOnly') : failed[field] ?? t('task.unsaved')}
         failed={!!failed[field]}
         onSave={readOnly ? undefined : () => commit(field)}
         onDiscard={() => discard(field)}
@@ -348,19 +353,19 @@ function TaskBody(p: BodyProps) {
       <div>
         {task.archived ? (
           <div className={styles.notice} role="status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--s-2)', marginBottom: 'var(--s-3)' }}>
-            <span>This task is archived. It is hidden from the board.</span>
+            <span>{t('task.archivedNotice')}</span>
             {canEdit ? (
               <Button size="small" onClick={async () => {
                 const out = await boardStore.getState().restoreTask(task.id, task.version);
                 if (!out.ok) toast(out.message, { tone: 'error' });
-                else toast('Task restored.');
+                else toast(t('task.restored'));
               }}>
-                <IconUndo size={14} /> Restore
+                <IconUndo size={14} /> {t('common.restore')}
               </Button>
             ) : null}
           </div>
         ) : null}
-        <span className="visually-hidden">Task {task.number}</span>
+        <span className="visually-hidden">{t('task.number', { number: task.number })}</span>
         {unsaved('title') || (editingTitle && !readOnly) ? (
           <>
             <input
@@ -372,7 +377,7 @@ function TaskBody(p: BodyProps) {
               onKeyDown={onTitleKey}
               onFocus={() => setFocused('title')}
               onBlur={(e) => onBlurText('title', e.relatedTarget)}
-              aria-label="Task title"
+              aria-label={t('task.titleField')}
               aria-invalid={failed.title ? true : undefined}
               maxLength={255}
               autoFocus={editingTitle}
@@ -384,7 +389,7 @@ function TaskBody(p: BodyProps) {
             {readOnly ? (
               task.title
             ) : (
-              <button type="button" className={styles.title} onClick={() => setEditingTitle(true)} aria-label={`Title: ${task.title}. Select to edit`}>
+              <button type="button" className={styles.title} onClick={() => setEditingTitle(true)} aria-label={t('task.editTitle', { title: task.title })}>
                 {task.title}
               </button>
             )}
@@ -394,25 +399,25 @@ function TaskBody(p: BodyProps) {
 
       {conflict ? (
         <div className={styles.conflict} role="alert">
-          <strong>This task changed while you were editing.</strong>
+          <strong>{t('task.conflictTitle')}</strong>
           <span>
-            Someone else changed {Object.keys(conflict.patch).map((f) => FIELD_WORD[f] ?? f).join(' and ')}.{' '}
-            {TEXT_FIELDS.some((f) => f in conflict.patch) ? 'Your text is still here.' : 'Your change isn’t saved yet.'}
+            {t('task.conflictFields', { fields: tx.list(Object.keys(conflict.patch).map((f) => fieldWord(tx, f))) })}{' '}
+            {TEXT_FIELDS.some((f) => f in conflict.patch) ? t('task.conflictTextKept') : t('task.conflictUnsaved')}
           </span>
           {Object.entries(mySide(conflict)).map(([f, mine]) => (
             <dl key={f} className={styles.versions}>
-              <dt>{f === 'checklist' ? 'Their list' : 'Theirs'}</dt>
-              <dd tabIndex={0}>{valueText(f, task[f as keyof Task], nameOf, labelOf)}</dd>
-              <dt>{f === 'checklist' ? 'With your change' : 'Yours'}</dt>
-              <dd tabIndex={0}>{valueText(f, mine, nameOf, labelOf)}</dd>
+              <dt>{f === 'checklist' ? t('task.theirList') : t('task.theirs')}</dt>
+              <dd tabIndex={0} dir="auto">{valueText(tx, f, task[f as keyof Task], nameOf, labelOf)}</dd>
+              <dt>{f === 'checklist' ? t('task.yourList') : t('task.yours')}</dt>
+              <dd tabIndex={0} dir="auto">{valueText(tx, f, mine, nameOf, labelOf)}</dd>
             </dl>
           ))}
           <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
             <Button size="small" variant="primary" busy={saving.includes('conflict')} onClick={() => keepMine(conflict)}>
-              Keep my change
+              {t('task.keepMine')}
             </Button>
             <Button size="small" onClick={() => takeTheirs(conflict)}>
-              Use theirs
+              {t('task.useTheirs')}
             </Button>
           </div>
         </div>
@@ -425,7 +430,7 @@ function TaskBody(p: BodyProps) {
 
       <div className={styles.grid}>
         <span className={styles.k} id="k-list">
-          List
+          {t('task.list')}
         </span>
         <div className={styles.v}>
           {readOnly ? (
@@ -451,7 +456,7 @@ function TaskBody(p: BodyProps) {
         </div>
 
         <span className={styles.k} id="k-priority">
-          Priority
+          {t('task.priority')}
         </span>
         <div className={styles.v}>
           {readOnly ? (
@@ -462,7 +467,7 @@ function TaskBody(p: BodyProps) {
             <select aria-labelledby="k-priority" className={styles.select} value={task.priority} onChange={(e) => void save({ priority: e.target.value as Priority }, 'priority')}>
               {PRIORITY_ORDER.map((p) => (
                 <option key={p} value={p}>
-                  {PRIORITY_LABEL[p]}
+                  {t(`priority.${p}`)}
                 </option>
               ))}
             </select>
@@ -470,11 +475,11 @@ function TaskBody(p: BodyProps) {
         </div>
 
         <span className={styles.k} id="k-due">
-          Due
+          {t('task.due')}
         </span>
         <div className={styles.v}>
           {readOnly ? (
-            <span>{task.dueOn ? formatDayLong(task.dueOn) : 'No date'}</span>
+            <span>{task.dueOn ? tx.longDay(task.dueOn) : t('task.noDate')}</span>
           ) : (
             <>
               <input
@@ -491,7 +496,7 @@ function TaskBody(p: BodyProps) {
               />
               {task.dueOn ? (
                 <button type="button" className={styles.linkBtn} onClick={() => void save({ dueOn: null }, 'due')}>
-                  Clear date
+                  {t('task.clearDate')}
                 </button>
               ) : null}
               {dueError ? (
@@ -504,10 +509,10 @@ function TaskBody(p: BodyProps) {
         </div>
 
         <span className={styles.k} id="k-people">
-          People
+          {t('task.people')}
         </span>
         <div className={styles.v} role="group" aria-labelledby="k-people">
-          {members.length === 0 ? <span className={styles.small}>No members yet</span> : null}
+          {members.length === 0 ? <span className={styles.small}>{t('task.noMembers')}</span> : null}
           {members.map((m) => {
             const on = task.assigneeIds.includes(m.userId);
             return (
@@ -530,10 +535,10 @@ function TaskBody(p: BodyProps) {
         </div>
 
         <span className={styles.k} id="k-labels">
-          Labels
+          {t('task.labels')}
         </span>
         <div className={styles.v} role="group" aria-labelledby="k-labels">
-          {labels.length === 0 ? <span className={styles.small}>No labels. Add them in workspace settings.</span> : null}
+          {labels.length === 0 ? <span className={styles.small}>{t('task.noLabels')}</span> : null}
           {labels.map((l) => {
             const on = task.labelIds.includes(l.id);
             return (
@@ -558,7 +563,7 @@ function TaskBody(p: BodyProps) {
       </div>
 
       <section className={styles.section} aria-labelledby="desc-h">
-        <h3 id="desc-h">Description {saving.includes('description') ? <span className={styles.small}>· Saving…</span> : null}</h3>
+        <h3 id="desc-h">{t('task.description')} {saving.includes('description') ? <span className={styles.small}>· {t('common.saving')}</span> : null}</h3>
         <textarea
           className={styles.textarea}
           aria-labelledby="desc-h"
@@ -566,7 +571,7 @@ function TaskBody(p: BodyProps) {
           readOnly={readOnly}
           data-esc-closes={readOnly ? 'yes' : undefined}
           maxLength={10000}
-          placeholder={readOnly ? 'No description' : 'Add context, links or next steps'}
+          placeholder={t(readOnly ? 'task.noDescription' : 'task.descriptionPlaceholder')}
           aria-invalid={failed.description ? true : undefined}
           onFocus={() => setFocused('description')}
           onChange={(e) => type('description', e.target.value)}
@@ -577,7 +582,7 @@ function TaskBody(p: BodyProps) {
 
       <section className={styles.section} aria-labelledby="check-h">
         <h3 id="check-h">
-          Checklist{task.checklist.length > 0 ? ` · ${task.checklist.filter((c) => c.done).length} of ${task.checklist.length} done` : ''}
+          {task.checklist.length > 0 ? t('task.checklistProgress', { done: task.checklist.filter((c) => c.done).length, total: task.checklist.length }) : t('task.checklist')}
         </h3>
         {task.checklist.map((item) => (
           <div key={item.id} className={styles.check}>
@@ -585,7 +590,7 @@ function TaskBody(p: BodyProps) {
               type="checkbox"
               checked={item.done}
               disabled={readOnly}
-              aria-label={`${item.done ? 'Done' : 'Not done'}: ${item.text}`}
+              aria-label={t(item.done ? 'task.itemDone' : 'task.itemNotDone', { text: item.text })}
               onChange={() => void save({ checklist: task.checklist.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c)) }, 'checklist')}
             />
             <span className={`${styles.itemText} ${item.done ? styles.itemDone : ''}`}>{item.text}</span>
@@ -593,7 +598,7 @@ function TaskBody(p: BodyProps) {
               <Button
                 variant="ghost"
                 size="small"
-                aria-label={`Remove “${item.text}”`}
+                aria-label={t('task.removeItem', { text: item.text })}
                 onClick={() => void save({ checklist: task.checklist.filter((c) => c.id !== item.id) }, 'checklist')}
               >
                 <IconClose size={12} />
@@ -613,37 +618,37 @@ function TaskBody(p: BodyProps) {
             }}
           >
             <label className="visually-hidden" htmlFor="check-add">
-              Add a checklist item
+              {t('task.addItemLabel')}
             </label>
             <input
               id="check-add"
               value={checkDraft}
               onChange={(e) => setCheckDraft(e.target.value)}
-              placeholder="Add an item"
+              placeholder={t('task.addItemPlaceholder')}
               maxLength={200}
               className={styles.select}
               style={{ flex: 1, minWidth: 0, minHeight: 32 }}
             />
             <Button type="submit" size="small" disabled={!checkDraft.trim()}>
-              Add
+              {t('common.add')}
             </Button>
           </form>
         ) : null}
       </section>
 
       <section className={styles.section} aria-labelledby="comments-h">
-        <h3 id="comments-h">Comments{p.comments.length ? ` · ${p.comments.length}` : ''}</h3>
-        {!p.detailLoaded ? <Skeleton rows={2} label="Loading comments" /> : null}
-        {p.detailLoaded && p.comments.length === 0 ? <p className={styles.small}>No comments yet.</p> : null}
+        <h3 id="comments-h">{p.comments.length ? t('task.commentsCount', { count: p.comments.length }) : t('task.comments')}</h3>
+        {!p.detailLoaded ? <Skeleton rows={2} label={t('task.loadingComments')} /> : null}
+        {p.detailLoaded && p.comments.length === 0 ? <p className={styles.small}>{t('task.noComments')}</p> : null}
         {p.comments.map((c) => (
           <div key={c.id} className={styles.item}>
             <div className={styles.meta}>
-              {nameOf(c.userId)} · {timeAgo(c.createdAt)}
+              <bdi>{nameOf(c.userId)}</bdi> · {tx.ago(c.createdAt)}
               {c.userId === p.currentUserId || p.isAdmin ? (
                 <>
                   {' · '}
                   <button type="button" className={styles.linkBtn} style={{ minHeight: 0, display: 'inline' }} onClick={() => void boardStore.getState().deleteComment(task.id, c.id)}>
-                    Delete
+                    {t('common.delete')}
                   </button>
                 </>
               ) : null}
@@ -665,12 +670,12 @@ function TaskBody(p: BodyProps) {
               setPostingComment(false);
               if (!out.ok) {
                 setCommentDraft(body);
-                setCommentError(`${out.message} Your comment is still in the box.`);
+                setCommentError(t('task.commentKept', { reason: out.message }));
               }
             }}
           >
             <label className="visually-hidden" htmlFor="comment-body">
-              Write a comment
+              {t('task.writeComment')}
             </label>
             <textarea
               id="comment-body"
@@ -684,7 +689,7 @@ function TaskBody(p: BodyProps) {
                   (e.currentTarget.form as HTMLFormElement).requestSubmit();
                 }
               }}
-              placeholder="Write a comment. Ctrl+Enter posts."
+              placeholder={t('task.commentPlaceholder')}
               maxLength={4000}
               aria-invalid={commentError ? true : undefined}
             />
@@ -695,7 +700,7 @@ function TaskBody(p: BodyProps) {
             ) : null}
             <div>
               <Button type="submit" size="small" variant="primary" busy={postingComment} disabled={!commentDraft.trim()}>
-                Post comment
+                {t('task.post')}
               </Button>
             </div>
           </form>
@@ -703,21 +708,21 @@ function TaskBody(p: BodyProps) {
       </section>
 
       <section className={styles.section} aria-labelledby="act-h">
-        <h3 id="act-h">Activity</h3>
-        {!p.detailLoaded ? <Skeleton rows={2} label="Loading activity" /> : null}
-        {p.detailLoaded && p.activity.length === 0 ? <EmptyState title="No activity yet">Changes to this task will appear here.</EmptyState> : null}
+        <h3 id="act-h">{t('task.activity')}</h3>
+        {!p.detailLoaded ? <Skeleton rows={2} label={t('task.loadingActivity')} /> : null}
+        {p.detailLoaded && p.activity.length === 0 ? <EmptyState title={t('task.noActivity')}>{t('task.noActivityBody')}</EmptyState> : null}
         <ul className={styles.activity}>
           {[...p.activity].reverse().map((a) => (
             <li key={a.id}>
-              <span>{describeActivity(a, nameOf, p.lists)}</span>{' '}
-              <span className={styles.small}>{timeAgo(a.createdAt)}</span>
+              <span>{describeActivity(tx, a, nameOf, p.lists)}</span>{' '}
+              <span className={styles.small}>{tx.ago(a.createdAt)}</span>
             </li>
           ))}
         </ul>
       </section>
       <hr className={styles.divider} />
       <p className={styles.small}>
-        Created by {nameOf(task.createdBy)} on {formatDayLong(task.createdAt.slice(0, 10))}.
+        {t('task.createdBy', { name: nameOf(task.createdBy), date: tx.longDay(task.createdAt.slice(0, 10)) })}
       </p>
     </>
   );
@@ -725,6 +730,7 @@ function TaskBody(p: BodyProps) {
 
 /** Text that is typed but not saved, and what to do with it. */
 function Unsaved({ message, failed, onSave, onDiscard }: { message: string; failed: boolean; onSave?: () => void; onDiscard: () => void }) {
+  const { t } = useT();
   return (
     // Pressing a button here must not count as leaving the field, which would save the text first.
     <div className={styles.unsaved} data-unsaved onMouseDown={(e) => e.preventDefault()}>
@@ -733,76 +739,65 @@ function Unsaved({ message, failed, onSave, onDiscard }: { message: string; fail
       </p>
       {onSave ? (
         <Button size="small" onClick={onSave}>
-          Save again
+          {t('task.saveAgain')}
         </Button>
       ) : null}
       <Button size="small" variant="ghost" onClick={onDiscard}>
-        Discard my text
+        {t('task.discard')}
       </Button>
     </div>
   );
 }
 
 /** One side of a conflict, as people read it. */
-function valueText(field: string, value: unknown, nameOf: (id: string) => string, labelOf: (id: string) => string): string {
-  if (field === 'priority') return PRIORITY_LABEL[value as Priority];
-  if (field === 'dueOn') return value ? formatDayLong(value as string) : 'No date';
-  if (field === 'assigneeIds') return (value as string[]).map(nameOf).join(', ') || 'Nobody';
-  if (field === 'labelIds') return (value as string[]).map(labelOf).join(', ') || 'No labels';
-  if (field === 'checklist') return (value as Task['checklist']).map((c) => `${c.done ? '☑' : '☐'} ${c.text}`).join('\n') || 'No items';
-  return (value as string) || 'Empty';
+function valueText(tx: Translator, field: string, value: unknown, nameOf: (id: string) => string, labelOf: (id: string) => string): string {
+  if (field === 'priority') return tx.t(`priority.${value as Priority}`);
+  if (field === 'dueOn') return value ? tx.longDay(value as string) : tx.t('task.noDate');
+  if (field === 'assigneeIds') return tx.list((value as string[]).map(nameOf)) || tx.t('task.nobody');
+  if (field === 'labelIds') return tx.list((value as string[]).map(labelOf)) || tx.t('task.noneLabels');
+  if (field === 'checklist') return (value as Task['checklist']).map((c) => `${c.done ? '☑' : '☐'} ${c.text}`).join('\n') || tx.t('task.noItems');
+  return (value as string) || tx.t('task.emptyValue');
 }
 
-function describeActivity(a: Activity, nameOf: (id: string) => string, lists: BodyProps['lists']): string {
-  const who = nameOf(a.userId);
+const FIELDS = ['title', 'description', 'priority', 'dueOn', 'assigneeIds', 'labelIds', 'checklist'] as const;
+const isField = (field: string): field is (typeof FIELDS)[number] => (FIELDS as readonly string[]).includes(field);
+/** A field of a task inside a sentence: “the due date”. */
+const fieldWord = (tx: Translator, field: string) => (isField(field) ? tx.t(`taskField.${field}`) : field);
+
+function describeActivity(tx: Translator, a: Activity, nameOf: (id: string) => string, lists: BodyProps['lists']): string {
+  const name = nameOf(a.userId);
   switch (a.kind) {
     case 'created':
-      return `${who} created the task`;
+      return tx.t('activity.created', { name });
     case 'moved': {
       const to = typeof a.data['to'] === 'string' ? lists[a.data['to'] as string]?.name : undefined;
-      return to ? `${who} moved it to ${to}` : `${who} moved the task`;
+      return to ? tx.t('activity.movedTo', { name, list: to }) : tx.t('activity.moved', { name });
     }
     case 'archived':
-      return `${who} archived the task`;
+      return tx.t('activity.archived', { name });
     case 'restored':
-      return `${who} restored the task`;
+      return tx.t('activity.restored', { name });
     case 'commented':
-      return `${who} commented`;
+      return tx.t('activity.commented', { name });
     case 'edited': {
       const fields = Array.isArray(a.data['fields']) ? (a.data['fields'] as string[]) : [];
-      const names = fields.map((f) => FIELD_WORD[f] ?? f).filter(Boolean);
-      return names.length ? `${who} changed ${names.join(', ')}` : `${who} edited the task`;
+      const names = fields.filter(isField).map((f) => fieldWord(tx, f));
+      return names.length ? tx.t('activity.changedFields', { name, fields: tx.list(names) }) : tx.t('activity.edited', { name });
     }
     // The kinds the server writes (docs/API.md, "Activity").
     case 'title':
-      return `${who} changed the title`;
     case 'priority':
-      return `${who} changed the priority`;
     case 'due':
-      return `${who} changed the due date`;
     case 'assignees':
-      return `${who} changed the people`;
     case 'labels':
-      return `${who} changed the labels`;
     case 'description':
-      return `${who} changed the description`;
+      return tx.t(`activity.${a.kind as 'title'}`, { name });
     case 'checklist': {
       const done = typeof a.data['done'] === 'number' ? a.data['done'] : null;
       const total = typeof a.data['total'] === 'number' ? a.data['total'] : null;
-      return done !== null && total !== null ? `${who} checked off ${done} of ${total} checklist items` : `${who} changed the checklist`;
+      return done !== null && total !== null ? tx.t('activity.checked', { name, done, total }) : tx.t('activity.checklist', { name });
     }
     default:
-      return `${who} made a change`;
+      return tx.t('activity.other', { name });
   }
 }
-
-const FIELD_WORD: Record<string, string> = {
-  title: 'the title',
-  description: 'the description',
-  priority: 'the priority',
-  dueOn: 'the due date',
-  assigneeIds: 'the people',
-  labelIds: 'the labels',
-  checklist: 'the checklist',
-};
-

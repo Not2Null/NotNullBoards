@@ -1,11 +1,17 @@
 import { newId } from './ids';
-import type { ApiErrorBody } from './types';
+import { activeTranslator } from './i18n/active';
+import { translateKnown } from './i18n/core';
+import type { ApiErrorBody, FieldProblem } from './types';
 
 /** The server answered with an error. `code` is from the contract, e.g. TASK_STALE. */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
-  readonly fields: Record<string, string> | undefined;
+  /** The exact case (docs/API.md), with what its sentence needs. */
+  readonly reason: string;
+  readonly values: Record<string, unknown>;
+  /** What is wrong with each field of a refused request. */
+  readonly problems: Record<string, FieldProblem> | undefined;
   readonly current: unknown;
 
   constructor(status: number, body: ApiErrorBody | null) {
@@ -14,7 +20,9 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.status = status;
     this.code = err?.code ?? (status === 401 ? 'UNAUTHENTICATED' : status === 404 ? 'NOT_FOUND' : 'ERROR');
-    this.fields = err?.fields;
+    this.reason = err?.reason ?? this.code;
+    this.values = err?.values ?? {};
+    this.problems = err?.problems;
     this.current = err?.current;
   }
 }
@@ -113,26 +121,26 @@ export async function create<T>(path: string, body: unknown, mutationId = idForN
   }
 }
 
-/** Plain-language message for any error an action can produce. */
+const sayProblem = (problem: FieldProblem): string => {
+  const { locale, t } = activeTranslator();
+  return translateKnown(locale, `field.${problem.code}`, problem.values) ?? t('field.invalid');
+};
+
+/** The wrong fields of a refused request, each in the reader's words. Null when the server named none. */
+export function fieldErrors(err: unknown): Record<string, string> | null {
+  if (!(err instanceof ApiError) || !err.problems) return null;
+  return Object.fromEntries(Object.entries(err.problems).map(([field, problem]) => [field, sayProblem(problem)]));
+}
+
+/**
+ * Plain words for any error an action can produce, in the reader's language. The server's own English is never shown.
+ * For the browser only: it uses the language of this tab.
+ */
 export function describeError(err: unknown): string {
-  if (err instanceof NetworkError) {
-    return err.change ? "The server didn't answer, so this may or may not be saved. Try again." : "You're offline or the server can't be reached.";
-  }
-  if (err instanceof ApiError) {
-    switch (err.code) {
-      case 'UNAUTHENTICATED':
-        return 'Your session has ended. Sign in again to continue.';
-      case 'FORBIDDEN':
-        return "Your role doesn't allow that change.";
-      case 'NOT_FOUND':
-        return 'That item no longer exists. It may have been removed.';
-      case 'VALIDATION':
-        return 'Check the highlighted fields and try again.';
-      case 'RATE_LIMITED':
-        return 'Too many attempts. Wait a minute and try again.';
-      default:
-        return err.message || 'Something went wrong. Try again.';
-    }
-  }
-  return 'Something went wrong. Try again.';
+  const { locale, t } = activeTranslator();
+  if (err instanceof NetworkError) return err.change ? t('error.noAnswer') : t('error.offline');
+  if (!(err instanceof ApiError)) return t('error.unknown');
+  const first = err.code === 'VALIDATION' ? Object.values(err.problems ?? {})[0] : undefined;
+  if (first) return sayProblem(first);
+  return translateKnown(locale, `error.${err.reason}`, err.values) ?? translateKnown(locale, `error.${err.code}`, err.values) ?? t('error.unknown');
 }

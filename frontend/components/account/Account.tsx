@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { api, describeError } from '@/lib/api';
+import { api, describeError, fieldErrors } from '@/lib/api';
 import { newId } from '@/lib/ids';
 import { PERSON_COLOURS } from '@/lib/person-colours';
 import { useSession } from '@/lib/session-store';
@@ -11,6 +11,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import styles from '@/components/workspace/workspace.module.css';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 type Theme = 'system' | 'light' | 'dark';
 const THEME_KEY = 'tickln-theme';
@@ -26,6 +27,7 @@ function readTheme(): Theme {
 
 export function Account() {
   const router = useRouter();
+  const { t } = useT();
   const user = useSession((s) => s.user);
   const signOut = useSession((s) => s.signOut);
   const setUser = useSession((s) => s.setUser);
@@ -39,16 +41,16 @@ export function Account() {
   const [savingName, setSavingName] = useState(false);
   const [theme, setThemeState] = useState<Theme>(readTheme);
 
-  function setTheme(t: Theme) {
-    setThemeState(t);
+  function setTheme(next: Theme) {
+    setThemeState(next);
     try {
-      if (t === 'system') localStorage.removeItem(THEME_KEY);
-      else localStorage.setItem(THEME_KEY, t);
+      if (next === 'system') localStorage.removeItem(THEME_KEY);
+      else localStorage.setItem(THEME_KEY, next);
     } catch {
       /* private mode: the choice holds for this visit */
     }
-    if (t === 'system') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', t);
+    if (next === 'system') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', next);
   }
 
   if (!user) return null;
@@ -56,7 +58,7 @@ export function Account() {
   const saveName = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setNameError('Enter a name.');
+      setNameError(t('account.nameMissing'));
       return;
     }
     setSavingName(true);
@@ -64,7 +66,7 @@ export function Account() {
       const r = await api<{ user: typeof user }>('/me', { method: 'PATCH', body: { name: name.trim() }, mutationId: newId() });
       setUser(r.user);
       setNameError(null);
-      toast('Name saved.');
+      toast(t('account.nameSaved'));
     } catch (err) {
       setNameError(describeError(err));
     } finally {
@@ -76,32 +78,32 @@ export function Account() {
     try {
       const r = await api<{ user: typeof user }>('/me', { method: 'PATCH', body: { color: c }, mutationId: newId() });
       setUser(r.user);
-      toast('Colour saved.');
+      toast(t('account.colourSaved'));
     } catch (err) {
-      toast(`Couldn't save the colour. ${describeError(err)}`, { tone: 'error' });
+      toast(t('account.colourFailed', { reason: describeError(err) }), { tone: 'error' });
     }
   };
 
   return (
     <div className={styles.page}>
       <div className={styles.head}>
-        <h1 className={styles.h1}>Account</h1>
-        <p className={styles.sub}>{user.email}{user.demo ? ' · Demo account, deleted after 24 hours.' : ''}</p>
+        <h1 className={styles.h1}>{t('account.title')}</h1>
+        <p className={styles.sub}><bdi dir="ltr">{user.email}</bdi>{user.demo ? ` · ${t('account.demo')}` : ''}</p>
       </div>
 
       <section className={styles.section} aria-labelledby="profile-h">
         <h2 id="profile-h" className={styles.h2}>
-          Profile
+          {t('account.profile')}
         </h2>
         <form onSubmit={saveName} noValidate style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={80} autoComplete="name" style={{ flex: '1 1 260px' }} />
+          <TextField label={t('account.name')} value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={80} autoComplete="name" style={{ flex: '1 1 260px' }} />
           <Button type="submit" busy={savingName} disabled={name.trim() === user.name}>
-            Save name
+            {t('account.saveName')}
           </Button>
         </form>
         <div>
           <p id="colour-h" className={styles.hint} style={{ marginBottom: 'var(--s-2)' }}>
-            Colour, shown behind your initials
+            {t('account.colourHint')}
           </p>
           <div role="radiogroup" aria-labelledby="colour-h" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {PERSON_COLOURS.map((c) => (
@@ -110,7 +112,7 @@ export function Account() {
                 type="button"
                 role="radio"
                 aria-checked={user.color === c}
-                aria-label={`Colour ${c}`}
+                aria-label={t('account.colourOption', { colour: c })}
                 className={styles.swatch}
                 style={{ background: c, width: 28, height: 28 }}
                 onClick={() => void saveColour(c)}
@@ -119,7 +121,7 @@ export function Account() {
           </div>
           <div style={{ marginTop: 'var(--s-3)', display: 'flex', alignItems: 'center', gap: 'var(--s-3)' }}>
             <Avatar name={user.name} color={user.color} size="lg" />
-            <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-2)' }}>How your initials look on tasks and in presence.</span>
+            <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-2)' }}>{t('account.colourPreview')}</span>
           </div>
         </div>
       </section>
@@ -128,13 +130,13 @@ export function Account() {
 
       <section className={styles.section} aria-labelledby="theme-h">
         <h2 id="theme-h" className={styles.h2}>
-          Appearance
+          {t('account.appearance')}
         </h2>
-        <p className={styles.hint}>Follows your system unless you choose here. Saved on this device only.</p>
+        <p className={styles.hint}>{t('account.appearanceHint')}</p>
         <div className={styles.theme} role="radiogroup" aria-labelledby="theme-h">
-          {(['system', 'light', 'dark'] as Theme[]).map((t) => (
-            <button key={t} type="button" role="radio" aria-checked={theme === t} onClick={() => setTheme(t)}>
-              {t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}
+          {(['system', 'light', 'dark'] as const).map((option) => (
+            <button key={option} type="button" role="radio" aria-checked={theme === option} onClick={() => setTheme(option)}>
+              {t(option === 'system' ? 'account.themeSystem' : option === 'light' ? 'account.themeLight' : 'account.themeDark')}
             </button>
           ))}
         </div>
@@ -142,7 +144,7 @@ export function Account() {
 
       <section className={styles.section} aria-labelledby="session-h">
         <h2 id="session-h" className={styles.h2}>
-          Session
+          {t('account.session')}
         </h2>
         <div>
           <Button
@@ -151,11 +153,11 @@ export function Account() {
                 await signOut();
                 router.replace('/');
               } catch (err) {
-                toast(`You're still signed in. ${describeError(err)}`, { tone: 'error' });
+                toast(t('account.stillSignedIn', { reason: describeError(err) }), { tone: 'error' });
               }
             }}
           >
-            Sign out
+            {t('account.signOut')}
           </Button>
         </div>
       </section>
@@ -164,6 +166,7 @@ export function Account() {
 }
 
 function PasswordSection() {
+  const { t } = useT();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -173,9 +176,9 @@ function PasswordSection() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const f: Record<string, string> = {};
-    if (!current) f.current = 'Enter your current password.';
-    if (next.length < 8) f.next = 'Use at least 8 characters.';
-    if (confirm !== next) f.confirm = 'The two new passwords do not match.';
+    if (!current) f.current = t('account.currentMissing');
+    if (next.length < 8) f.next = t('auth.passwordShort');
+    if (confirm !== next) f.confirm = t('account.mismatch');
     setErrors(f);
     if (Object.keys(f).length) return;
     setBusy(true);
@@ -184,10 +187,9 @@ function PasswordSection() {
       setCurrent('');
       setNext('');
       setConfirm('');
-      toast('Password changed.');
+      toast(t('account.passwordChanged'));
     } catch (err) {
-      const fields = (err as { fields?: Record<string, string> }).fields;
-      setErrors(fields ?? { current: describeError(err) });
+      setErrors(fieldErrors(err) ?? { current: describeError(err) });
     } finally {
       setBusy(false);
     }
@@ -196,15 +198,15 @@ function PasswordSection() {
   return (
     <section className={styles.section} aria-labelledby="pw-h">
       <h2 id="pw-h" className={styles.h2}>
-        Password
+        {t('account.password')}
       </h2>
       <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-3)', maxWidth: 380 }}>
-        <TextField label="Current password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
-        <TextField label="New password" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} hint="At least 8 characters." />
-        <TextField label="Repeat new password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
+        <TextField label={t('account.currentPassword')} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
+        <TextField label={t('account.newPassword')} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} hint={t('auth.passwordHint')} />
+        <TextField label={t('account.repeatPassword')} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
         <div>
           <Button type="submit" busy={busy}>
-            Change password
+            {t('account.changePassword')}
           </Button>
         </div>
       </form>

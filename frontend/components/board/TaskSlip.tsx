@@ -6,6 +6,7 @@ import { AvatarStack } from '@/components/ui/Avatar';
 import { LabelChip } from '@/components/ui/LabelChip';
 import type { Label, Member, Task } from '@/lib/types';
 import { DueText, PriorityMark } from './task-bits';
+import { useT } from '@/components/i18n/LocaleProvider';
 import styles from './TaskSlip.module.css';
 
 type Props = {
@@ -31,6 +32,7 @@ export function TaskSlip({ task, labels, members, today, listId, selected, dragD
     disabled: overlay || dragDisabled || temp,
   });
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = sortable;
+  const { t, number } = useT();
 
   // A drag ends with a click on the slip. Don't open the panel for it.
   const justDragged = useRef(false);
@@ -63,7 +65,7 @@ export function TaskSlip({ task, labels, members, today, listId, selected, dragD
     }
   }
 
-  const label = `Task ${temp ? '' : `${task.number}: `}${task.title}`;
+  const label = temp ? t('slip.labelNew', { title: task.title }) : t('slip.label', { number: task.number, title: task.title });
 
   return (
     <article
@@ -74,7 +76,7 @@ export function TaskSlip({ task, labels, members, today, listId, selected, dragD
       tabIndex={temp ? -1 : 0}
       aria-label={label}
       aria-describedby={position ? `pos-${task.id}` : undefined}
-      aria-roledescription={dragDisabled || temp ? 'task' : 'draggable task'}
+      aria-roledescription={t(dragDisabled || temp ? 'slip.role' : 'slip.roleDraggable')}
       data-selected={selected ? 'true' : undefined}
       data-saving={temp ? 'true' : undefined}
       data-dragging={isDragging ? 'true' : undefined}
@@ -93,12 +95,12 @@ export function TaskSlip({ task, labels, members, today, listId, selected, dragD
       }}
     >
       <div className={styles.top}>
-        <span className={styles.num}>{temp ? 'Adding…' : `#${task.number}`}</span>
+        <span className={styles.num}>{temp ? t('slip.adding') : `#${task.number}`}</span>
         {task.priority !== 'none' ? <PriorityMark priority={task.priority} /> : null}
         <span className={styles.spacer} />
         <DueText dueOn={task.dueOn} today={today} />
       </div>
-      <h3 className={styles.title}>{task.title}</h3>
+      <h3 className={styles.title} dir="auto">{task.title}</h3>
       {labelObjs.length > 0 ? (
         <div className={styles.labels}>
           {labelObjs.map((l) => (
@@ -112,10 +114,10 @@ export function TaskSlip({ task, labels, members, today, listId, selected, dragD
           <span className={styles.grow} />
           {task.checklist.length > 0 ? (
             <span className={styles.count}>
-              {done}/{task.checklist.length} done
+              {t('slip.checked', { done: number(done), total: number(task.checklist.length) })}
             </span>
           ) : null}
-          {task.commentCount > 0 ? <span className={styles.count}>{task.commentCount} {task.commentCount === 1 ? 'comment' : 'comments'}</span> : null}
+          {task.commentCount > 0 ? <span className={styles.count}>{t('slip.comments', { count: task.commentCount })}</span> : null}
         </div>
       ) : null}
       {position ? (

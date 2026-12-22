@@ -13,6 +13,7 @@ import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
 import { IconDots } from '@/components/ui/icons';
 import { TaskSlip } from './TaskSlip';
 import styles from './Columns.module.css';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 type Props = {
   list: List;
@@ -30,33 +31,34 @@ type Props = {
 export function ListColumn({ list, tasks, labels, members, today, canEdit, dragDisabled, selectedId, onOpen, announce }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: `list:${list.id}`, data: { type: 'list', listId: list.id }, disabled: dragDisabled });
   const [renaming, setRenaming] = useState(false);
+  const { t } = useT();
 
   return (
     <section className={`${styles.column} ${isOver && !dragDisabled ? styles.columnOver : ''}`} aria-labelledby={`list-${list.id}`}>
       <header className={styles.head}>
-        <h2 id={`list-${list.id}`} className={styles.name} title={list.name}>
+        <h2 id={`list-${list.id}`} className={styles.name} title={list.name} dir="auto">
           {list.name}
         </h2>
-        <span className={styles.count} aria-label={`${tasks.length} tasks`}>
+        <span className={styles.count} aria-label={t('list.taskCount', { count: tasks.length })}>
           {tasks.length}
         </span>
         {canEdit ? <ListMenu list={list} onRename={() => setRenaming(true)} /> : null}
       </header>
       <div ref={setNodeRef} className={styles.body}>
-        <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-          {tasks.length === 0 ? <div className={styles.empty}>{canEdit ? 'Drop a task here, or add one below.' : 'No tasks in this list.'}</div> : null}
-          {tasks.map((t, i) => (
+        <SortableContext items={tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
+          {tasks.length === 0 ? <div className={styles.empty}>{t(canEdit ? 'list.empty' : 'list.emptyViewer')}</div> : null}
+          {tasks.map((task, i) => (
             <TaskSlip
-              key={t.id}
-              task={t}
+              key={task.id}
+              task={task}
               labels={labels}
               members={members}
               today={today}
               listId={list.id}
-              selected={selectedId === t.id}
+              selected={selectedId === task.id}
               dragDisabled={dragDisabled}
               onOpen={onOpen}
-              position={`${list.name}, position ${i + 1} of ${tasks.length}`}
+              position={t('list.position', { name: list.name, position: i + 1, total: tasks.length })}
             />
           ))}
         </SortableContext>
@@ -68,6 +70,7 @@ export function ListColumn({ list, tasks, labels, members, today, canEdit, dragD
 }
 
 function ListMenu({ list, onRename }: { list: List; onRename: () => void }) {
+  const { t } = useT();
   const move = (delta: -1 | 1) => {
     const ord = listsInOrder(boardStore.getState());
     const idx = ord.findIndex((l) => l.id === list.id);
@@ -79,13 +82,13 @@ function ListMenu({ list, onRename }: { list: List; onRename: () => void }) {
   };
 
   return (
-    <Menu label={`Options for list ${list.name}`} trigger={<IconDots />} triggerClassName={styles.menuBtn}>
-      <MenuItem onSelect={onRename}>Rename list</MenuItem>
-      <MenuItem onSelect={() => move(-1)}>Move left</MenuItem>
-      <MenuItem onSelect={() => move(1)}>Move right</MenuItem>
+    <Menu label={t('list.options', { name: list.name })} trigger={<IconDots />} triggerClassName={styles.menuBtn}>
+      <MenuItem onSelect={onRename}>{t('list.rename')}</MenuItem>
+      <MenuItem onSelect={() => move(-1)}>{t('list.moveLeft')}</MenuItem>
+      <MenuItem onSelect={() => move(1)}>{t('list.moveRight')}</MenuItem>
       <MenuSeparator />
       <MenuItem danger onSelect={() => void boardStore.getState().archiveList(list.id)}>
-        Archive list
+        {t('list.archive')}
       </MenuItem>
     </Menu>
   );
@@ -94,6 +97,7 @@ function ListMenu({ list, onRename }: { list: List; onRename: () => void }) {
 function QuickAdd({ listId, listName, announce }: { listId: string; listName: string; announce: (m: string) => void }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const { t } = useT();
 
   // Each add is independent (optimistic, with its own mutation id), so the next title can be typed and sent while one is in flight.
   async function add() {
@@ -103,11 +107,11 @@ function QuickAdd({ listId, listName, announce }: { listId: string; listName: st
     setValue('');
     const out = await boardStore.getState().createTask(listId, title);
     if (out.ok) {
-      announce(`Added “${title}” to ${listName}.`);
+      announce(t('list.added', { title, name: listName }));
     } else {
       // Give the title back unless the reader has already started the next one.
       setValue((current) => current || title);
-      setError(`“${title}” wasn’t added. ${out.message}`);
+      setError(t('list.notAdded', { title, reason: out.message }));
     }
   }
 
@@ -125,12 +129,12 @@ function QuickAdd({ listId, listName, announce }: { listId: string; listName: st
   return (
     <div className={styles.add}>
       <label className="visually-hidden" htmlFor={`add-${listId}`}>
-        Add a task to {listName}
+        {t('list.addTo', { name: listName })}
       </label>
       <input
         id={`add-${listId}`}
         className={styles.addInput}
-        placeholder="+ Add a task"
+        placeholder={t('list.addPlaceholder')}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={onKey}
@@ -149,6 +153,7 @@ function QuickAdd({ listId, listName, announce }: { listId: string; listName: st
 }
 
 function RenameListDialog({ open, onClose, list }: { open: boolean; onClose: () => void; list: List }) {
+  const { t } = useT();
   const [name, setName] = useState(list.name);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -156,7 +161,7 @@ function RenameListDialog({ open, onClose, list }: { open: boolean; onClose: () 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Give the list a name.');
+      setError(t('list.nameMissing'));
       return;
     }
     setBusy(true);
@@ -167,13 +172,13 @@ function RenameListDialog({ open, onClose, list }: { open: boolean; onClose: () 
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title="Rename list">
+    <Dialog open={open} onClose={onClose} title={t('list.rename')}>
       <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-4)' }}>
-        <TextField label="List name" value={name} onChange={(e) => setName(e.target.value)} error={error} maxLength={60} autoFocus />
+        <TextField label={t('list.name')} value={name} onChange={(e) => setName(e.target.value)} error={error} maxLength={60} autoFocus />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--s-2)' }}>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" variant="primary" busy={busy}>
-            Save
+            {t('common.save')}
           </Button>
         </div>
       </form>
@@ -182,6 +187,7 @@ function RenameListDialog({ open, onClose, list }: { open: boolean; onClose: () 
 }
 
 export function AddListButton() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -190,7 +196,7 @@ export function AddListButton() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Give the list a name.');
+      setError(t('list.nameMissing'));
       return;
     }
     setBusy(true);
@@ -208,15 +214,15 @@ export function AddListButton() {
   return (
     <div className={styles.newList}>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        Add list
+        {t('list.add')}
       </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="New list">
+      <Dialog open={open} onClose={() => setOpen(false)} title={t('list.new')}>
         <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-4)' }}>
-          <TextField label="List name" value={name} onChange={(e) => setName(e.target.value)} error={error} placeholder="Backlog, In progress, Done…" maxLength={60} autoFocus />
+          <TextField label={t('list.name')} value={name} onChange={(e) => setName(e.target.value)} error={error} placeholder={t('list.placeholder')} maxLength={60} autoFocus />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--s-2)' }}>
-            <Button onClick={() => setOpen(false)}>Cancel</Button>
+            <Button onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
             <Button type="submit" variant="primary" busy={busy}>
-              Add list
+              {t('list.add')}
             </Button>
           </div>
         </form>

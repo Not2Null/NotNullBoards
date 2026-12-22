@@ -15,7 +15,8 @@ export async function playwright() {
 /** Launches Chrome, returns { browser, context, page, problems } where problems collects console errors and failed API calls. */
 export async function openPage(pw, { viewport = { width: 1280, height: 860 }, colorScheme = 'light', touch = false, ctx } = {}) {
   const browser = ctx?.browser ?? (await pw.chromium.launch({ channel: 'chrome' }));
-  const context = await browser.newContext({ viewport, colorScheme, baseURL: BASE, hasTouch: touch, isMobile: touch });
+  // English unless a test chooses otherwise, whatever this computer is set to.
+  const context = await browser.newContext({ viewport, colorScheme, baseURL: BASE, hasTouch: touch, isMobile: touch, locale: 'en-US' });
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => {

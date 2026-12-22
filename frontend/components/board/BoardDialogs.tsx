@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { SelectField, TextField } from '@/components/ui/Field';
 import styles from './board.module.css';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 export function NewTaskDialog({ open, onClose, initialListId }: { open: boolean; onClose: () => void; initialListId?: string | null }) {
+  const { t } = useT();
   const lists = useBoard((s) => s.lists);
   const ordered = listsInOrder({ ...boardStore.getState(), lists });
   const [title, setTitle] = useState('');
@@ -20,17 +22,17 @@ export function NewTaskDialog({ open, onClose, initialListId }: { open: boolean;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const t = title.trim();
-    if (!t) {
-      setError('Give the task a title.');
+    const name = title.trim();
+    if (!name) {
+      setError(t('newTask.titleMissing'));
       return;
     }
     if (!chosen) {
-      setError('Add a list to the board first.');
+      setError(t('newTask.noList'));
       return;
     }
     setBusy(true);
-    const out = await boardStore.getState().createTask(chosen, t);
+    const out = await boardStore.getState().createTask(chosen, name);
     setBusy(false);
     if (out.ok) {
       setTitle('');
@@ -42,10 +44,10 @@ export function NewTaskDialog({ open, onClose, initialListId }: { open: boolean;
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title="New task">
+    <Dialog open={open} onClose={onClose} title={t('newTask.title')}>
       <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-4)' }}>
-        <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} error={error} maxLength={255} autoFocus placeholder="What needs doing?" />
-        <SelectField label="List" value={chosen} onChange={(e) => setListId(e.target.value)}>
+        <TextField label={t('newTask.name')} value={title} onChange={(e) => setTitle(e.target.value)} error={error} maxLength={255} autoFocus placeholder={t('newTask.placeholder')} />
+        <SelectField label={t('newTask.list')} value={chosen} onChange={(e) => setListId(e.target.value)}>
           {ordered.map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}
@@ -53,9 +55,9 @@ export function NewTaskDialog({ open, onClose, initialListId }: { open: boolean;
           ))}
         </SelectField>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--s-2)' }}>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" variant="primary" busy={busy}>
-            Add task
+            {t('newTask.add')}
           </Button>
         </div>
       </form>
@@ -64,6 +66,7 @@ export function NewTaskDialog({ open, onClose, initialListId }: { open: boolean;
 }
 
 export function RenameBoardDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useT();
   const current = useBoard((s) => s.board?.name ?? '');
   const [name, setName] = useState(current);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +75,7 @@ export function RenameBoardDialog({ open, onClose }: { open: boolean; onClose: (
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Give the board a name.');
+      setError(t('board.nameMissing'));
       return;
     }
     setBusy(true);
@@ -83,13 +86,13 @@ export function RenameBoardDialog({ open, onClose }: { open: boolean; onClose: (
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title="Rename board">
+    <Dialog open={open} onClose={onClose} title={t('board.rename')}>
       <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-4)' }}>
-        <TextField label="Board name" value={name} onChange={(e) => setName(e.target.value)} error={error} maxLength={80} autoFocus />
+        <TextField label={t('board.name')} value={name} onChange={(e) => setName(e.target.value)} error={error} maxLength={80} autoFocus />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--s-2)' }}>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" variant="primary" busy={busy}>
-            Save
+            {t('common.save')}
           </Button>
         </div>
       </form>
@@ -99,16 +102,17 @@ export function RenameBoardDialog({ open, onClose }: { open: boolean; onClose: (
 
 export function ArchiveBoardDialog({ open, onClose, workspaceId }: { open: boolean; onClose: () => void; workspaceId: string }) {
   const router = useRouter();
-  const name = useBoard((s) => s.board?.name ?? 'this board');
+  const { t } = useT();
+  const name = useBoard((s) => s.board?.name);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onClose={onClose} title={`Archive “${name}”?`}>
+    <Dialog open={open} onClose={onClose} title={name ? t('archiveBoard.title', { name }) : t('archiveBoard.titleUnnamed')}>
       <div style={{ display: 'grid', gap: 'var(--s-4)' }}>
-        <p style={{ color: 'var(--ink-2)' }}>The board disappears from the sidebar. Everyone in the workspace keeps its tasks, and an admin can restore it from workspace settings.</p>
+        <p style={{ color: 'var(--ink-2)' }}>{t('archiveBoard.body')}</p>
         {error ? <p role="alert" style={{ color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>{error}</p> : null}
         <div className={styles.row} style={{ justifyContent: 'flex-end' }}>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button
             variant="danger"
             busy={busy}
@@ -122,7 +126,7 @@ export function ArchiveBoardDialog({ open, onClose, workspaceId }: { open: boole
               } else setError(out.message);
             }}
           >
-            Archive board
+            {t('board.archive')}
           </Button>
         </div>
       </div>
@@ -130,26 +134,28 @@ export function ArchiveBoardDialog({ open, onClose, workspaceId }: { open: boole
   );
 }
 
-const SHORTCUTS: [string, string][] = [
-  ['/', 'Search tasks'],
-  ['n', 'New task'],
-  ['?', 'Show this list'],
-  ['Esc', 'Close a panel or dialog; clear search'],
-  ['Space', 'Pick up a focused task, then arrows to move, Space to drop, Esc to cancel'],
-  ['Enter', 'Open a focused task'],
-  ['Ctrl+Enter', 'Post a comment'],
-];
+// The keys as printed on a keyboard, and what each one does.
+const SHORTCUTS = [
+  ['/', 'shortcuts.search'],
+  ['n', 'shortcuts.newTask'],
+  ['?', 'shortcuts.help'],
+  ['Esc', 'shortcuts.escape'],
+  ['Space', 'shortcuts.space'],
+  ['Enter', 'shortcuts.open'],
+  ['Ctrl+Enter', 'shortcuts.comment'],
+] as const;
 
 export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useT();
   return (
-    <Dialog open={open} onClose={onClose} title="Keyboard shortcuts">
+    <Dialog open={open} onClose={onClose} title={t('shortcuts.title')}>
       <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: 'var(--s-2) var(--s-4)', margin: 0 }}>
         {SHORTCUTS.map(([k, v]) => (
           <div key={k} style={{ display: 'contents' }}>
             <dt>
-              <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', border: '1px solid var(--line-strong)', borderRadius: 3, padding: '1px 6px' }}>{k}</kbd>
+              <kbd dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', border: '1px solid var(--line-strong)', borderRadius: 3, padding: '1px 6px' }}>{k}</kbd>
             </dt>
-            <dd style={{ margin: 0, color: 'var(--ink-2)' }}>{v}</dd>
+            <dd style={{ margin: 0, color: 'var(--ink-2)' }}>{t(v)}</dd>
           </div>
         ))}
       </dl>

@@ -16,6 +16,7 @@ import { ListView } from './ListView';
 import { ArchiveView } from './ArchiveView';
 import { ArchiveBoardDialog, HelpDialog, NewTaskDialog, RenameBoardDialog } from './BoardDialogs';
 import styles from './board.module.css';
+import { useT } from '@/components/i18n/LocaleProvider';
 import { isFiltering } from '@/lib/filters';
 
 type Props = { workspaceId: string; boardId: string; children: ReactNode };
@@ -37,6 +38,7 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
   const filters = readFilters(sp);
   const filtering = isFiltering(filters);
 
+  const { t, rich } = useT();
   const userId = useSession((s) => s.user?.id ?? null);
   const role = useSession((s) => s.workspaces.find((w) => w.id === workspaceId)?.role);
   const canEdit = role === 'owner' || role === 'admin' || role === 'member';
@@ -139,13 +141,19 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
           </div>
         ) : status === 'missing' ? (
           <div style={{ padding: 'var(--s-6) var(--s-4)' }}>
-            <EmptyState title="That board isn't in this workspace">
-              It may have been removed, or you may no longer have access. <a href={`/w/${workspaceId}`} style={{ textDecoration: 'underline' }}>Go to the workspace</a>.
+            <EmptyState title={t('board.missingTitle')}>
+              {rich('board.missingBody', {
+                link: (
+                  <a href={`/w/${workspaceId}`} style={{ textDecoration: 'underline' }}>
+                    {t('board.missingLink')}
+                  </a>
+                ),
+              })}
             </EmptyState>
           </div>
         ) : status === 'error' ? (
           <div style={{ padding: 'var(--s-6) var(--s-4)' }}>
-            <ErrorState message={loadError ?? 'The board did not load.'} onRetry={() => void boardStore.getState().reload()} />
+            <ErrorState message={loadError ?? t('board.loadFailed')} onRetry={() => void boardStore.getState().reload()} />
           </div>
         ) : view === 'list' ? (
           <ListView workspaceId={workspaceId} boardId={boardId} filters={filters} canEdit={canEdit} onOpen={openPanel} selectedId={selectedId} onNewTask={() => setNewTaskOpen(true)} />
@@ -171,10 +179,10 @@ function BoardShellInner({ workspaceId, boardId, children }: Props) {
       <ArchiveBoardDialog open={archiveOpen} onClose={() => setArchiveOpen(false)} workspaceId={workspaceId} />
       {board?.archived ? (
         <div className={styles.notice} role="status">
-          This board is archived.
+          {t('board.archivedNotice')}
           {isAdmin ? (
             <Button size="small" onClick={() => void boardStore.getState().setBoardArchived(false)}>
-              Restore board
+              {t('board.restore')}
             </Button>
           ) : null}
         </div>

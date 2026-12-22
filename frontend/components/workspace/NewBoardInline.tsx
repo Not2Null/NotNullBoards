@@ -7,9 +7,11 @@ import { useWorkspaces } from '@/lib/workspace-store';
 import type { BoardSummary } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 export function NewBoardInline({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();
+  const { t } = useT();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -17,7 +19,7 @@ export function NewBoardInline({ workspaceId }: { workspaceId: string }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Give the board a name.');
+      setError(t('workspace.boardNameMissing'));
       return;
     }
     setBusy(true);
@@ -33,10 +35,10 @@ export function NewBoardInline({ workspaceId }: { workspaceId: string }) {
 
   return (
     <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--s-3)', width: '100%', maxWidth: 360 }}>
-      <TextField label="Board name" value={name} onChange={(e) => setName(e.target.value)} error={error} placeholder="Sprint 14" maxLength={80} autoFocus />
+      <TextField label={t('workspace.boardName')} value={name} onChange={(e) => setName(e.target.value)} error={error} placeholder={t('workspace.boardPlaceholder')} maxLength={80} autoFocus />
       <div>
         <Button type="submit" variant="primary" busy={busy}>
-          Create board
+          {t('workspace.createBoard')}
         </Button>
       </div>
     </form>
