@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 export const BASE = process.env.TICKLN_WEB ?? 'http://localhost:3000';
-export const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'screenshots');
+export const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), process.env.TICKLN_SHOTS ?? 'screenshots');
 mkdirSync(SHOTS, { recursive: true });
 
 export async function playwright() {
