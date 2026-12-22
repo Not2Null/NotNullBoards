@@ -49,8 +49,11 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
   const sent = new Map(); // board id -> last seq that went out
   const queue = new Map(); // board id -> the send that is running
   const written = new Map(); // board id -> the people of this process that the database knows of, as JSON
+  const others = new Map(); // board id -> the people last seen on it in other processes
   const toTell = new Set(); // people whose number of unread updates may have changed
+  const owed = new Map(); // what failed, by name -> the work to do again
   let telling = Promise.resolve();
+  let repairing = null, pause = 0;
   let breaks = 0; // how often messages of other processes may have been missed
   let beating, closing = false;
   const q = (sql, params) => db.query(sql, params);
@@ -60,7 +63,38 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
 
   function onBack() {
     breaks += 1;
-    catchUp().catch((err) => log.error("Catching up failed", err));
+    return surely("catching up", catchUp);
+  }
+
+  /**
+   * Does live work that needs the database. What fails is done again until it works, because nothing else would ask for it:
+   * a board that missed something looks connected and stays behind. Never throws.
+   */
+  async function surely(name, job) {
+    try {
+      await job();
+    } catch (err) {
+      owe(name, job, err);
+    }
+  }
+
+  function owe(name, job, err) {
+    log.error(`Live updates: ${name} failed, trying again`, err);
+    if (!owed.has(name)) owed.set(name, job); // the first one asked for the most
+    repairSoon();
+  }
+
+  function repairSoon() {
+    if (repairing || closing) return;
+    pause = Math.min(5000, pause * 2 || 250);
+    repairing = setTimeout(async () => {
+      const jobs = [...owed];
+      owed.clear();
+      await Promise.all(jobs.map(([name, job]) => surely(name, job))); // none of them starts another timer while this one is set
+      repairing = null;
+      if (owed.size) repairSoon();
+      else pause = 0;
+    }, pause);
   }
 
   io.use(async (socket, next) => {
@@ -99,7 +133,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
         if (!sent.has(boardId)) sent.set(boardId, board.seq);
         reply({ ok: true, seq: board.seq });
         showPresence(boardId);
-        if (breaks !== before) await catchUp(); // it ran before this board was known
+        if (breaks !== before) await surely("catching up", catchUp); // it ran before this board was known
       } catch (err) {
         socket.leave(room);
         if (!(err instanceof ApiError)) log.error("Joining a board failed", err);
@@ -118,14 +152,16 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
     socket.on("disconnecting", () => (boards = idsIn(socket.rooms, "board")));
     socket.on("disconnect", () => boards.forEach(showPresence));
 
-    signedIn.then(() => joinWorkspaces(socket)).then(() => breaks !== breaksBefore && catchUp()).catch((err) => {
+    signedIn.then(() => joinWorkspaces(socket)).then(() => breaks !== breaksBefore && surely("catching up", catchUp)).catch((err) => {
       if (!(err instanceof ApiError)) log.error("Joining workspaces failed", err);
       socket.disconnect(true); // the client reconnects and tries again
     });
   });
 
   io.of("/").adapter.on("delete-room", (room) => {
-    if (room.startsWith("board:")) sent.delete(room.slice(6));
+    if (!room.startsWith("board:")) return;
+    sent.delete(room.slice(6));
+    others.delete(room.slice(6));
   });
 
   async function joinWorkspaces(socket) {
@@ -138,16 +174,32 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
     first.filter((room) => !now.has(room)).forEach((room) => socket.leave(room));
   }
 
-  const peopleHere = (boardId) =>
-    [...new Set([...(rooms.get(boardRoom(boardId)) ?? [])].map((id) => sockets.get(id)?.data.userId).filter(Boolean))].sort();
+  const socketsOn = (boardId) => [...(rooms.get(boardRoom(boardId)) ?? [])].map((id) => sockets.get(id)).filter(Boolean);
+  const peopleHere = (boardId) => [...new Set(socketsOn(boardId).map((s) => s.data.userId))].sort();
+
+  /**
+   * Takes everybody off a board who may not see it any more. The message about that comes from the process where it happened, and
+   * may be lost: while LISTEN is away, or on a dead connection that nobody has noticed yet. So it is looked up before anything is sent.
+   */
+  async function clearRoom(boardId) {
+    if (!bus) return; // one process tells itself
+    const here = socketsOn(boardId);
+    if (!here.length) return;
+    const { rows } = await q(
+      `SELECT s.token_hash FROM tickln.boards b JOIN tickln.members m ON m.workspace_id = b.workspace_id
+         JOIN tickln.sessions s ON s.user_id = m.user_id AND s.expires_at > now()
+       WHERE b.id = $1 AND s.token_hash IN (SELECT jsonb_array_elements_text($2::jsonb))`, [boardId, JSON.stringify([...new Set(here.map((s) => s.data.hash))])]);
+    const may = new Set(rows.map((r) => r.token_hash));
+    for (const socket of here) if (!may.has(socket.data.hash)) socket.leave(boardRoom(boardId));
+  }
 
   /** Tells the database who looks at a board here, if that has changed, and shows everybody here who looks at it anywhere. */
   const showPresence = inTurn(async (boardId) => {
     if (closing) return;
-    const here = peopleHere(boardId);
-    let elsewhere = [];
     if (bus) {
       try {
+        await clearRoom(boardId);
+        const here = peopleHere(boardId);
         const now = JSON.stringify(here);
         if (now !== (written.get(boardId) ?? "[]")) {
           await db.tx(async (tx) => {
@@ -161,44 +213,48 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
           else written.delete(boardId);
         }
         if (here.length) {
-          const { rows } = await q(
-            `SELECT p.user_ids FROM tickln.presence p JOIN tickln.processes s ON s.id = p.process_id AND s.seen_at > now() - $3::int * interval '1 millisecond'
-             WHERE p.board_id = $1 AND p.process_id <> $2`, [boardId, me, 3 * heartbeatMs]);
-          elsewhere = rows.flatMap((r) => r.user_ids);
+          // A row counts until it is cleared away. A process that is only late still has its people.
+          const { rows } = await q("SELECT p.user_ids FROM tickln.presence p WHERE p.board_id = $1 AND p.process_id <> $2", [boardId, me]);
+          if (rooms.has(boardRoom(boardId))) others.set(boardId, rows.flatMap((r) => r.user_ids));
         }
       } catch (err) {
-        log.error("Presence of other processes is unknown for now", err); // the next heartbeat tries again
+        owe(`presence on ${boardId}`, () => showPresence(boardId), err); // until then the people last known are shown
       }
     }
     if (rooms.has(boardRoom(boardId))) {
-      io.to(boardRoom(boardId)).emit("presence", { boardId, userIds: [...new Set([...peopleHere(boardId), ...elsewhere])].sort() });
+      io.to(boardRoom(boardId)).emit("presence", { boardId, userIds: [...new Set([...peopleHere(boardId), ...(others.get(boardId) ?? [])])].sort() });
     }
   });
 
   /** Says that this process is alive, clears away those that aren't, and repeats what couldn't be written. */
   async function heartbeat() {
     const { rows } = await q("UPDATE tickln.processes SET seen_at = now() WHERE id = $1 RETURNING id", [me]);
-    if (!rows.length) {
-      await q("INSERT INTO tickln.processes (id) VALUES ($1) ON CONFLICT DO NOTHING", [me]);
-      written.clear(); // the others took this process for dead, for example after the computer slept
-    }
+    // Not there: the others took this process for dead, for example after the computer slept.
+    if (!rows.length) await q("INSERT INTO tickln.processes (id) VALUES ($1) ON CONFLICT DO NOTHING", [me]);
     const boards = await db.tx(async (tx) => {
-      const alive = "seen_at >= now() - $1::int * interval '1 millisecond'";
-      const gone = await tx(
-        `DELETE FROM tickln.presence p WHERE NOT EXISTS (SELECT 1 FROM tickln.processes s WHERE s.id = p.process_id AND s.${alive}) RETURNING board_id`, [3 * heartbeatMs]);
-      await tx(`DELETE FROM tickln.processes WHERE NOT (${alive})`, [3 * heartbeatMs]);
+      // Who is dead is decided once, here. A process that renews its row at the same moment is waited for, and stays with all its people.
+      await tx("DELETE FROM tickln.processes WHERE seen_at < now() - $1::int * interval '1 millisecond'", [3 * heartbeatMs]);
+      const gone = await tx("DELETE FROM tickln.presence p WHERE NOT EXISTS (SELECT 1 FROM tickln.processes s WHERE s.id = p.process_id) RETURNING board_id");
       const ids = [...new Set(gone.rows.map((r) => r.board_id))];
       await announce(db, tx, me, ids.map((id) => ({ type: "presence", id })));
       return ids;
     });
-    const behind = [...new Set([...written.keys(), ...idsIn(rooms.keys(), "board")])].filter((id) => JSON.stringify(peopleHere(id)) !== (written.get(id) ?? "[]"));
+    // What this process wrote may have been cleared away by others, so the database says what is there, not `written`.
+    const { rows: mine } = await q("SELECT board_id, user_ids FROM tickln.presence WHERE process_id = $1", [me]);
+    const there = new Map(mine.map((r) => [r.board_id, JSON.stringify(r.user_ids)]));
+    const behind = [...new Set([...there.keys(), ...written.keys(), ...idsIn(rooms.keys(), "board")])].filter((id) => JSON.stringify(peopleHere(id)) !== (there.get(id) ?? "[]"));
+    for (const id of behind) written.set(id, "unknown"); // so that it is written again
     await Promise.all([...new Set([...boards, ...behind])].map(showPresence));
   }
 
   async function send(boardId, firstSeq) {
     if (!rooms.has(boardRoom(boardId))) return;
     const from = sent.get(boardId) ?? firstSeq - 1;
+    if (from < 0) return; // everybody who was here has gone. Whoever has come since reads the board as it is now
     const { rows } = await q("SELECT seq, payload FROM tickln.events WHERE board_id = $1 AND seq > $2 ORDER BY seq", [boardId, from]);
+    if (!rows.length) return;
+    await clearRoom(boardId); // after reading: whoever was removed before one of these events is out by now
+    if (!rooms.has(boardRoom(boardId))) return;
     for (const { seq, payload } of rows) {
       io.to(boardRoom(boardId)).emit("event", payload);
       sent.set(boardId, seq);
@@ -220,16 +276,19 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
       const ids = [...toTell];
       toTell.clear();
       if (!ids.length) return;
-      const unread = await countUnread(q, ids);
+      const unread = await countUnread(q, ids).catch((err) => {
+        ids.forEach((id) => toTell.add(id));
+        throw err;
+      });
       for (const id of ids) io.to(userRoom(id)).emit("updates", { unread: unread.get(id) ?? 0 });
     }));
   }
 
   /** What each message does to the sockets of this process. */
   const on = {
-    board: ({ id, seq }) => publish(id, seq),
+    board: ({ id, seq }) => surely(`events of ${id}`, () => publish(id, seq)),
     presence: ({ id }) => rooms.has(boardRoom(id)) && showPresence(id),
-    unread: ({ userIds }) => tellUnread(userIds),
+    unread: ({ userIds }) => surely("the number of updates", () => tellUnread(userIds)),
     workspace: ({ id }) => io.to(workspaceRoom(id)).emit("workspace", { workspaceId: id }),
     joined: ({ workspaceId, userId }) => io.in(userRoom(userId)).socketsJoin(workspaceRoom(workspaceId)),
     left({ workspaceId, userId, boardIds }) {
@@ -242,25 +301,27 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
       io.to(workspaceRoom(workspaceId)).emit("removed", { workspaceId });
       io.in(workspaceRoom(workspaceId)).socketsLeave(boardIds.map(boardRoom));
       io.in(workspaceRoom(workspaceId)).socketsLeave(workspaceRoom(workspaceId));
-      return tellUnread(people);
+      return on.unread({ userIds: people });
     },
     sessions: ({ hashes }) => hashes.length && io.in(hashes.map(sessionRoom)).disconnectSockets(true),
   };
 
-  /** Does here what the messages say. The change is saved already, so a problem is logged and clients catch up. */
+  /** Does here what the messages say. The change is saved already, so a problem is only logged. */
   async function deliver(messages) {
     for (const message of messages) {
       try {
         await on[message.type]?.(message);
       } catch (err) {
-        log.error("Live update failed, clients will catch up", err);
+        log.error("Live update failed", err);
       }
     }
   }
 
   /** Messages of other processes were missed. The database knows what is true now, so everything here is compared with it. */
   async function catchUp() {
-    const all = [...sockets.values()];
+    // Only what the sockets are in now is compared. Whatever they join from here on was checked after the break.
+    const seen = new Map([...sockets.values()].map((s) => [s, { boards: idsIn(s.rooms, "board"), workspaces: idsIn(s.rooms, "workspace") }]));
+    const all = [...seen.keys()];
     if (closing || !all.length) return;
     const list = (values) => [JSON.stringify([...new Set(values)])];
     const boardIds = idsIn(rooms.keys(), "board");
@@ -272,24 +333,27 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
     const valid = new Set(sessions.rows.map((r) => r.token_hash));
     const workspaceOf = new Map(boards.rows.map((r) => [r.id, r.workspace_id]));
     const mine = Map.groupBy(members.rows, (r) => r.user_id);
-    for (const socket of all) {
+    const changed = [];
+    for (const [socket, was] of seen) {
       if (!valid.has(socket.data.hash)) {
         socket.disconnect(true);
         continue;
       }
       const now = new Set((mine.get(socket.data.userId) ?? []).map((r) => r.workspace_id));
-      for (const id of idsIn(socket.rooms, "workspace").filter((id) => !now.has(id))) {
+      const gone = was.workspaces.filter((id) => !now.has(id));
+      for (const id of gone) {
         socket.leave(workspaceRoom(id));
         socket.emit("removed", { workspaceId: id });
       }
-      idsIn(socket.rooms, "board").filter((id) => !now.has(workspaceOf.get(id))).forEach((id) => socket.leave(boardRoom(id)));
-      socket.join([...now].map(workspaceRoom));
+      was.boards.filter((id) => !now.has(workspaceOf.get(id))).forEach((id) => socket.leave(boardRoom(id)));
+      if (gone.length || now.size > was.workspaces.length) changed.push(socket);
     }
+    await Promise.all(changed.map(joinWorkspaces)); // reads again, because the answer above may be old by now
     for (const id of idsIn(rooms.keys(), "workspace")) on.workspace({ id });
     await Promise.all([
-      ...boardIds.filter((id) => sent.has(id)).map((id) => publish(id, 0)),
+      ...boardIds.map((id) => on.board({ id, seq: 0 })),
       ...boardIds.map(showPresence),
-      tellUnread(all.map((s) => s.data.userId)),
+      on.unread({ userIds: all.map((s) => s.data.userId) }),
     ]);
   }
 
@@ -300,7 +364,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
     announce: (tx, messages) => announce(db, tx, me, messages),
     /** For a change that has no transaction of its own: tells the others and does it here. */
     async tell(messages) {
-      await announce(db, q, me, messages).catch((err) => log.error("Other processes weren't told", err));
+      await surely(`telling the others (${randomUUID()})`, () => announce(db, q, me, messages));
       await deliver(messages);
     },
     isUp: () => !bus || bus.isUp(),
@@ -317,6 +381,7 @@ export function createLive({ httpServer, db, isAllowedOrigin, heartbeatMs = 10_0
     async close() {
       closing = true;
       clearInterval(beating);
+      clearTimeout(repairing);
       await bus?.close();
       await io.close();
       if (!bus) return;
