@@ -41,6 +41,7 @@ const live = (page, word = 'Live') => page.getByText(word, { exact: true }).firs
 const desk = await openPage(pw);
 const phone = await openPage(pw, { viewport: { width: 390, height: 844 }, touch: true });
 const arabic = await openPage(pw, { locale: 'ar-EG' });
+const other = await openPage(pw);
 
 try {
   const page = desk.page;
@@ -136,6 +137,45 @@ try {
   await page.getByText('No matching tasks').first().waitFor();
   check(results, 'the overdue filter leaves finished work out', (await slips.count()) === 0);
 
+  // ----- Writing several tasks: Enter stays in the line, several pasted lines can be several tasks -----
+  await page.goto(a.url);
+  await live(page);
+  const line = page.getByLabel('Add a task to Doing');
+  await line.fill('First line');
+  await line.press('Enter');
+  check(results, 'Enter adds a task and keeps the cursor for the next', await line.evaluate((el) => el === document.activeElement && el.value === ''));
+  await line.evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Two\nThree\nFour');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  const paste = page.getByRole('dialog', { name: 'Add 3 tasks?' });
+  await paste.getByRole('button', { name: 'Add 3 tasks' }).click();
+  await paste.waitFor({ state: 'hidden' });
+  const pasted = await until(() => order(page, a.board, a.doing), 'First line,Two,Three,Four');
+  check(results, 'several pasted lines become tasks, in order', pasted === 'First line,Two,Three,Four', pasted);
+
+  // ----- Somebody else changes things: marked for a moment, and the focus stays on the same task -----
+  const { invite } = await call(page, 'POST', `/workspaces/${a.ws}/invites`, { role: 'member' });
+  const O = other.page;
+  await O.goto('/sign-in');
+  await call(O, 'POST', '/auth/register', { name: 'Somebody Else', email: `else-${Date.now().toString(36)}@example.com`, password: 'correct horse 42' });
+  await call(O, 'POST', `/invites/${invite.token}`);
+  const mine = page.locator(`[data-slip="${a.tasks[0]}"]`);
+  const theirs = page.locator(`[data-slip="${a.tasks[2]}"]`);
+  await mine.focus();
+  const version = async (id) => (await call(O, 'GET', `/boards/${a.board}`)).tasks.find((t) => t.id === id).version;
+  await call(O, 'PATCH', `/tasks/${a.tasks[2]}`, { version: await version(a.tasks[2]), title: 'Charlie, changed' });
+  await page.locator(`[data-slip="${a.tasks[2]}"][data-changed="true"]`).waitFor({ timeout: 5000 });
+  const marked = Date.now();
+  await page.locator(`[data-slip="${a.tasks[2]}"]:not([data-changed])`).waitFor({ timeout: 5000 });
+  const stayed = Date.now() - marked;
+  check(results, 'somebody else’s change is marked briefly', stayed > 500 && stayed < 2000 && /changed/.test(await theirs.innerText()), `${stayed} ms`);
+  check(results, 'and the focus does not move', await mine.evaluate((el) => el === document.activeElement));
+  await call(O, 'POST', `/tasks/${a.tasks[0]}/move`, { listId: a.doing, afterId: null });
+  await page.locator(`section[data-list="${a.doing}"] [data-slip="${a.tasks[0]}"]`).waitFor({ timeout: 5000 });
+  check(results, 'the focus goes with a task that somebody else moves', await mine.evaluate((el) => el === document.activeElement));
+
   // ----- A phone: one list at a time, named at the top -----
   const P = phone.page;
   const b = await setUp(P);
@@ -205,7 +245,8 @@ try {
   await shot(desk.page, 'board-failure').catch(() => {});
   await shot(phone.page, 'board-failure-phone').catch(() => {});
 } finally {
-  problems.push(...desk.problems, ...phone.problems, ...arabic.problems);
+  problems.push(...desk.problems, ...phone.problems, ...arabic.problems, ...other.problems);
+  await other.browser.close();
   await desk.browser.close();
   await phone.browser.close();
   await arabic.browser.close();
