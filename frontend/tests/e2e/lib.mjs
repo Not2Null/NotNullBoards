@@ -47,3 +47,47 @@ export function report(results, problems) {
   if (problems.length) console.log(`Browser problems:\n  ${[...new Set(problems)].join('\n  ')}`);
   process.exitCode = failed.length || problems.length ? 1 : 0;
 }
+
+/** Registers a new person on the open page and waits for the app. Returns the email used. */
+export async function registerNew(page, name, tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`) {
+  const email = `qa-${tag}@example.com`;
+  await page.goto(BASE + '/register');
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('correct horse 42');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.waitForURL(/\/start|\/w\/|\/invite\//, { timeout: 15000 });
+  return email;
+}
+
+/** On the start page: creates a workspace and a board, and waits until the board is live. */
+export async function makeBoard(page, workspaceName, boardName) {
+  await page.waitForURL(/\/start|\/w\//, { timeout: 15000 });
+  if (page.url().includes('/start')) {
+    await page.getByLabel('Workspace name').fill(workspaceName);
+    await page.getByRole('button', { name: 'Create workspace' }).click();
+  }
+  await page.waitForURL(/\/w\/[^/]+/, { timeout: 15000 });
+  await page.getByLabel('Board name').locator('visible=true').waitFor({ timeout: 15000 });
+  await page.getByLabel('Board name').locator('visible=true').fill(boardName);
+  await page.getByRole('button', { name: 'Create board' }).locator('visible=true').click();
+  await page.waitForURL(/\/b\/[^/]+/, { timeout: 15000 });
+  await page.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });
+}
+
+/** Adds a list through the New list dialog. */
+export async function addList(page, name) {
+  await page.getByRole('button', { name: 'Add list' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'New list' });
+  await dialog.getByLabel('List name').fill(name);
+  await dialog.getByRole('button', { name: 'Add list' }).click();
+  await page.getByText(name, { exact: true }).first().waitFor({ timeout: 10000 });
+}
+
+/** Quick-adds a task to the named list. */
+export async function addTask(page, listName, title) {
+  const input = page.getByLabel(`Add a task to ${listName}`);
+  await input.fill(title);
+  await input.press('Enter');
+  await page.getByText(title, { exact: true }).first().waitFor({ timeout: 10000 });
+}
