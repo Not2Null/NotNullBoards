@@ -37,7 +37,7 @@ A client that misses something asks for `?since=seq`. Events are kept for seven 
 **Order.** `position` is a fractional index compared byte by byte (`COLLATE "C"`), unique per list, archived tasks included.
 A move writes one row. Keys grow when tasks are dropped again and again into the same gap; they are never shortened.
 
-**Conflicts.** A task remembers the version at which each field last changed. Two people who edit different fields both keep their work; the same field gives `409`.
+**Conflicts.** A task remembers the version at which each field last changed. Two people who edit different fields both keep their work; the same field gives `409`. A comment has one version for its text, which only its author can change.
 
 **Locks.** Whoever changes a workspace or its members locks the workspace first and then its boards in the order of their ids. A change on a board locks only the board.
 It must never wait for the workspace after that, or the two block each other. A foreign key to `workspaces` would do exactly that when a row is inserted,
@@ -56,6 +56,8 @@ but the running server doesn't hear about them: an open board shows them after i
 `003_invite_ids_and_copy.sql` holds the current version of the copy and gives invitation links an id.
 `004_experience.sql` adds the list for finished work, the board of an invitation, mentions and updates. It marks the finished list on existing boards
 only where the name is certain ([the rule](API.md#the-list-for-finished-work)). "Done" on a board that a later copy makes is marked by `src/migrate.js`.
+
+`005_comment_edits.sql` gives comments a version and the time of the last edit. Older texts aren't kept, also not in the stored events.
 
 `mentions` remembers who was ever mentioned on a task, so that the name can still be shown when the person has left. `updates` has no copy of texts:
 titles, names and excerpts are read when they are shown. Rows go with their task or comment, and with the membership. Read ones are kept.

@@ -251,7 +251,7 @@ test("a local database survives a restart and refuses a second process", async (
   ctx.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const options = { databaseUrl: null, pgliteDir: path.join(dir, "db") };
   let db = await openDb(options);
-  assert.equal((await migrate(db)).length, 4);
+  assert.equal((await migrate(db)).length, 5);
   await db.close();
   db = await openDb(options);
   assert.deepEqual(await migrate(db), []);

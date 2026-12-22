@@ -3,7 +3,7 @@ import { generateKeyBetween } from "fractional-indexing";
 import { getTask, getTasks, toActivity, toBoard, toComment, toList } from "../board-data.js";
 import { ApiError, invalid, Problem } from "../errors.js";
 import { requireSession } from "../session.js";
-import { assigned, commented, forget, mentionedInDescription, newMentions } from "../updates.js";
+import { assigned, commented, commentEdited, forget, mentionedInDescription, newMentions } from "../updates.js";
 import { bool, checklist, day, id, ids, nullable, oneOf, parse, PRIORITIES, text } from "../validate.js";
 import { addEvent, atLeast, boardAccess, checkLimit, onBoard } from "../work.js";
 
@@ -124,7 +124,7 @@ export function boardRoutes({ db, command }) {
   });
 
   router.patch("/tasks/:id", command(onBoard("task"), async (w) => {
-    const { version, ...input } = parse(w.body, { version: seenVersion }, TASK_FIELDS);
+    const { version, ...input } = parse(w.body, { version: seenVersion("the task") }, TASK_FIELDS);
     if (!Object.keys(input).length) throw invalid({ body: "NOTHING_TO_CHANGE" });
     const { rows } = await w.q("SELECT field_versions FROM tickln.tasks WHERE id = $1", [w.req.params.id]);
     const task = await getTask(w.q, w.req.params.id);
@@ -196,16 +196,32 @@ export function boardRoutes({ db, command }) {
     return { comment };
   }));
 
+  router.patch("/comments/:id", command(onBoard("comment"), async (w) => {
+    const input = parse(w.body, { version: seenVersion("the comment"), body: text("The comment", 5000) });
+    const old = (await w.q("SELECT * FROM tickln.comments WHERE id = $1", [w.req.params.id])).rows[0];
+    if (!old) throw new ApiError("COMMENT_GONE");
+    if (old.user_id !== w.user.id) throw new ApiError("ONLY_AUTHOR_EDITS_COMMENT");
+    if (input.version > old.version || (input.body !== old.body && input.version < old.version)) {
+      throw new ApiError("COMMENT_STALE", {}, { current: toComment(old) });
+    }
+    if (input.body === old.body) return { comment: toComment(old) };
+    const mentioned = await newMentions(w, "body", input.body, old.body);
+    const comment = toComment((await w.q(
+      "UPDATE tickln.comments SET body = $2, version = version + 1, edited_at = clock_timestamp() WHERE id = $1 RETURNING *", [old.id, input.body])).rows[0]);
+    await commentEdited(w, comment, mentioned);
+    await clearOldText(w, comment.id);
+    // The same kind of event as for a new comment: a screen that has the comment already takes the higher version.
+    await addEvent(w, w.board.id, "comment", { comment, commentCount: await countComments(w.q, comment.taskId) });
+    return { comment };
+  }));
+
   router.delete("/comments/:id", command(onBoard("comment"), async (w) => {
     const comment = (await w.q("SELECT * FROM tickln.comments WHERE id = $1", [w.req.params.id])).rows[0];
     if (!comment) throw new ApiError("COMMENT_GONE");
     if (comment.user_id !== w.user.id && !atLeast(w.role, "admin")) throw new ApiError("ONLY_OWN_COMMENTS");
     await forget(w, "comment_id = $1", [comment.id]);
     await w.q("DELETE FROM tickln.comments WHERE id = $1", [comment.id]);
-    // The event that announced it stays, because numbers may not have a hole, but without the text.
-    await w.q(
-      `UPDATE tickln.events SET payload = jsonb_set(payload, '{comment,body}', '""')
-       WHERE board_id = $1 AND payload->>'type' = 'comment' AND payload->'comment'->>'id' = $2`, [w.board.id, comment.id]);
+    await clearOldText(w, comment.id);
     await addEvent(w, w.board.id, "comment-removed", {
       id: comment.id, taskId: comment.task_id, commentCount: await countComments(w.q, comment.task_id) });
   }));
@@ -213,11 +229,16 @@ export function boardRoutes({ db, command }) {
   return router;
 }
 
+/** The events that announced a comment or a change of it stay, because numbers may not have a hole, but without the text. */
+const clearOldText = (w, commentId) => w.q(
+  `UPDATE tickln.events SET payload = jsonb_set(payload, '{comment,body}', '""')
+   WHERE board_id = $1 AND payload->>'type' = 'comment' AND payload->'comment'->>'id' = $2`, [w.board.id, commentId]);
+
 /** Sent with comment events, so that a screen sets the number instead of guessing from what it had. */
 const countComments = async (q, taskId) => (await q("SELECT count(*)::int AS n FROM tickln.comments WHERE task_id = $1", [taskId])).rows[0].n;
 
-const seenVersion = (value) => {
-  if (!Number.isInteger(value) || value < 1) throw new Problem("VERSION_MISSING");
+const seenVersion = (label) => (value) => {
+  if (!Number.isInteger(value) || value < 1) throw new Problem("VERSION_MISSING", {}, label);
   return value;
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

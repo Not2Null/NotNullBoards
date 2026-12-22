@@ -51,6 +51,7 @@ test("every route refuses strangers, and viewers can't write", async () => {
     "PATCH /tasks/:id": [`/tasks/${task.id}`, { version: 1, title: "New" }],
     "POST /tasks/:id/move": [`/tasks/${task.id}/move`, { listId: t.done.id, afterId: null }],
     "POST /tasks/:id/comments": [`/tasks/${task.id}/comments`, { body: "New" }],
+    "PATCH /comments/:id": [`/comments/${comment.id}`, { version: 1, body: "New" }],
     "DELETE /comments/:id": [`/comments/${comment.id}`],
   };
   assert.deepEqual(registeredRoutes(server.app.router).sort(), [...PUBLIC, ...OWN, ...Object.keys(calls)].sort(), "a new route needs a line in this test");

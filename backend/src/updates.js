@@ -50,6 +50,12 @@ export async function commented(w, comment, mentioned) {
     `m.user_id IN (SELECT a.user_id FROM tickln.task_assignees a WHERE a.task_id = $6::uuid UNION SELECT c.user_id FROM tickln.comments c WHERE c.task_id = $6::uuid)`, comment.taskId);
 }
 
+/** Somebody who only had "commented" for it is now mentioned, and that is news. Who was mentioned in it before isn't told again. */
+export async function commentEdited(w, comment, mentioned) {
+  if (mentioned.length) await forget(w, `kind = 'commented' AND comment_id = $1 AND user_id IN (${IDS("$2")})`, [comment.id, JSON.stringify(mentioned)]);
+  await mention(w, comment.taskId, comment.id, mentioned);
+}
+
 export async function assigned(w, taskId, { added, removed }) {
   if (added.length) await add(w, "assigned", taskId, null, `m.user_id IN (${IDS("$6")})`, JSON.stringify(added));
   if (removed.length) {
