@@ -7,6 +7,8 @@
   overflow-y: hidden;
   flex: 1;
   min-height: 0;
+  /* Makes this row the containing block for hidden labels inside the lists, so they cannot widen the page. */
+  position: relative;
   scroll-snap-type: x proximity;
   overscroll-behavior-x: contain;
 }
@@ -102,6 +104,8 @@
   display: flex;
   align-items: flex-start;
   padding: var(--s-2);
+  /* A snap point too, so that on a phone the browser can stop here instead of snapping back to the last list. */
+  scroll-snap-align: start;
 }
 .menuBtn {
   flex: none;

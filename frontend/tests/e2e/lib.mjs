@@ -15,9 +15,9 @@ export async function playwright() {
 }
 
 /** Launches Chrome, returns { browser, context, page, problems } where problems collects console errors and failed API calls. */
-export async function openPage(pw, { viewport = { width: 1280, height: 860 }, colorScheme = 'light', ctx } = {}) {
+export async function openPage(pw, { viewport = { width: 1280, height: 860 }, colorScheme = 'light', touch = false, ctx } = {}) {
   const browser = ctx?.browser ?? (await pw.chromium.launch({ channel: 'chrome' }));
-  const context = await browser.newContext({ viewport, colorScheme, baseURL: BASE });
+  const context = await browser.newContext({ viewport, colorScheme, baseURL: BASE, hasTouch: touch, isMobile: touch });
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => {
@@ -89,5 +89,6 @@ export async function addTask(page, listName, title) {
   const input = page.getByLabel(`Add a task to ${listName}`);
   await input.fill(title);
   await input.press('Enter');
-  await page.getByText(title, { exact: true }).first().waitFor({ timeout: 10000 });
+  // Wait for the server's number: an optimistic slip has none yet, and reloading before the save lands would lose it.
+  await page.getByRole('button', { name: new RegExp(`^Task \\d+: ${title}$`) }).waitFor({ timeout: 10000 });
 }
