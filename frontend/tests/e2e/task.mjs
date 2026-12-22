@@ -234,9 +234,11 @@ try {
   const clash = async (theirs, mine) => {
     const { task } = await call(page, 'GET', `/tasks/${id}`);
     hold.on = true;
-    await call(page, 'PATCH', `/tasks/${id}`, { version: task.version, title: theirs });
     await panel.getByRole('button', { name: /^Title:/ }).click();
     await title.fill(mine);
+    // Their change comes while this one is being typed. (Typing first: the page may still be fetching the task again after
+    // the last decision, and would then show theirs before a key was pressed, which leaves nothing to decide.)
+    await call(page, 'PATCH', `/tasks/${id}`, { version: task.version, title: theirs });
     await title.press('Enter');
     await conflict.waitFor();
     hold.on = false;

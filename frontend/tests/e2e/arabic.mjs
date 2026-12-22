@@ -170,7 +170,11 @@ try {
   const typed = page.getByLabel('إضافة مهمة إلى مكتملة');
   await typed.fill('not sent yet');
   await page.getByRole('button', { name: 'اللغة' }).click();
+  // The page is asked for again in the new language. Reloading before it has arrived cuts it off, which WebKit reports as an error.
+  const here = new URL(page.url()).pathname;
+  const again = page.waitForResponse((r) => new URL(r.url()).pathname === here && r.url().includes('_rsc='));
   await page.getByRole('menuitemradio', { name: 'English' }).click();
+  await (await again).finished();
   await page.getByText('Live', { exact: true }).waitFor();
   check(results, 'changing to English turns the page left to right', (await root()) === 'en ltr', await root());
   check(results, 'typed text stays through the change', (await page.getByLabel(/^Add a task to \u2068?مكتملة/).inputValue()).includes('not sent yet'));
