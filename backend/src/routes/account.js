@@ -1,13 +1,13 @@
-import bcrypt from "bcryptjs";
 import { Router } from "express";
 import { ipKeyGenerator } from "express-rate-limit";
 import { createDemo } from "../demo.js";
 import { ApiError, invalid } from "../errors.js";
 import { localeOf } from "../mail-texts.js";
+import { checkPassword, hashPassword, newPassword, refuseOwnWords } from "../passwords.js";
 import { limiter, MINUTE } from "../rate-limits.js";
 import { clearCookie, requireSession, startSession, toUser } from "../session.js";
 import { sendLink } from "./recovery.js";
-import { anyPassword, COLORS, email, hexColor, newPassword, parse, text } from "../validate.js";
+import { anyPassword, COLORS, email, hexColor, parse, text } from "../validate.js";
 
 export function accountRoutes({ db, live, config, command, mail }) {
   const router = Router();
@@ -19,11 +19,11 @@ export function accountRoutes({ db, live, config, command, mail }) {
     keyGenerator: (req) => `${ipKeyGenerator(req.ip)} ${String(req.body?.email).trim().toLowerCase().slice(0, 254)}`,
   });
   const perPerson = limit("person", limits.login, 15 * MINUTE, { skipSuccessfulRequests: true, keyGenerator: (req) => req.session.user.id });
-  const noOne = bcrypt.hashSync("nobody has this password", config.bcryptCost);
 
   router.post("/auth/register", limit("register", limits.register, 60 * MINUTE), async (req, res) => {
     const input = parse(req.body, { name: text("Name", 80), email, password: newPassword });
-    const hash = await bcrypt.hash(input.password, config.bcryptCost);
+    refuseOwnWords(input.password, input, "password");
+    const hash = await hashPassword(input.password, config.passwordCost);
     const user = await db.tx(async (q) => {
       const { rows } = await q(
         `INSERT INTO tickln.users (name, email, password_hash, color) VALUES ($1, $2, $3, $4)
@@ -42,10 +42,14 @@ export function accountRoutes({ db, live, config, command, mail }) {
   router.post("/auth/login", limit("address", limits.address, 15 * MINUTE), perAccount, async (req, res) => {
     const input = parse(req.body, { email: (v) => text("Email", 254)(v).toLowerCase(), password: anyPassword });
     const user = (await db.query("SELECT * FROM tickln.users WHERE email = $1", [input.email])).rows[0];
-    // Compare even without an account, so that the time taken doesn't tell which emails exist.
-    const ok = await bcrypt.compare(input.password, user?.password_hash ?? noOne);
-    if (!ok || !user?.password_hash) throw new ApiError("BAD_CREDENTIALS");
-    await db.tx((q) => startSession(q, config, req, res, user.id));
+    const { ok, old } = await checkPassword(input.password, user?.password_hash, config.passwordCost);
+    if (!ok) throw new ApiError("BAD_CREDENTIALS");
+    const renewed = old && (await hashPassword(input.password, config.passwordCost));
+    await db.tx(async (q) => {
+      // Only if it is still the same: the password may have been changed meanwhile.
+      if (renewed) await q("UPDATE tickln.users SET password_hash = $2 WHERE id = $1 AND password_hash = $3", [user.id, renewed, user.password_hash]);
+      await startSession(q, config, req, res, user.id);
+    });
     if (req.session) await live.tell([{ type: "sessions", hashes: [req.session.hash] }]);
     res.json({ user: toUser(user) });
   });
@@ -97,8 +101,9 @@ export function accountRoutes({ db, live, config, command, mail }) {
     if (w.user.demo) throw new ApiError("DEMO_NO_PASSWORD");
     const input = parse(w.body, { current: anyPassword, next: newPassword });
     const { password_hash: old } = (await w.q("SELECT password_hash FROM tickln.users WHERE id = $1 FOR UPDATE", [w.user.id])).rows[0];
-    if (!old || !(await bcrypt.compare(input.current, old))) throw invalid({ current: "PASSWORD_WRONG" });
-    await w.q("UPDATE tickln.users SET password_hash = $2 WHERE id = $1", [w.user.id, await bcrypt.hash(input.next, config.bcryptCost)]);
+    if (!(await checkPassword(input.current, old, config.passwordCost)).ok) throw invalid({ current: "PASSWORD_WRONG" });
+    refuseOwnWords(input.next, w.user, "next");
+    await w.q("UPDATE tickln.users SET password_hash = $2 WHERE id = $1", [w.user.id, await hashPassword(input.next, config.passwordCost)]);
     const { rows } = await w.q("DELETE FROM tickln.sessions WHERE user_id = $1 AND token_hash <> $2 RETURNING token_hash", [
       w.user.id, w.req.session.hash]);
     w.news.push({ type: "sessions", hashes: rows.map((r) => r.token_hash) });

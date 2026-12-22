@@ -10,7 +10,7 @@ import { TextField } from '@/components/ui/Field';
 import { ErrorState, Skeleton } from '@/components/ui/States';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { AuthShell } from './AuthForm';
-import { PasswordField } from './PasswordField';
+import { PasswordField, tooShort } from './PasswordField';
 import styles from './auth.module.css';
 
 const onHash = (changed: () => void) => {
@@ -107,7 +107,7 @@ function ResetWith({ token }: { token: string }) {
   const [problem, setProblem] = useState<unknown>(null);
   const [password, setPassword] = useState('');
   const [failure, setFailure] = useState<unknown>(null);
-  const [tooShort, setTooShort] = useState(false);
+  const [short, setShort] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Asked first, so that nobody thinks of a password for a link that is used up.
@@ -118,10 +118,9 @@ function ResetWith({ token }: { token: string }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const short = password.length < 8;
-    setTooShort(short);
+    setShort(tooShort(password));
     setFailure(null);
-    if (short) return;
+    if (tooShort(password)) return;
     setBusy(true);
     try {
       await api('/auth/reset', { method: 'POST', body: { token, password } });
@@ -175,7 +174,7 @@ function ResetWith({ token }: { token: string }) {
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          error={tooShort ? t('auth.passwordShort') : refused}
+          error={short ? t('auth.passwordShort') : refused}
           hint={t('auth.passwordHint')}
           autoFocus
         />

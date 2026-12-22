@@ -86,7 +86,11 @@ try {
   await other.page.goto(reset);
   await other.page.getByLabel('New password').fill('short');
   await other.page.getByRole('button', { name: 'Save password' }).click();
-  await other.page.locator('[aria-invalid="true"]').waitFor();
+  await other.page.getByText('Use at least 12 characters.').waitFor();
+  await other.page.getByLabel('New password').fill('password123456');
+  await other.page.getByRole('button', { name: 'Save password' }).click();
+  await other.page.getByText('This password is easy to guess.', { exact: false }).waitFor();
+  check(results, 'a password that is easy to guess is refused in words', true);
   await shot(other.page, 'reset-password');
   await other.page.getByLabel('New password').fill('a brand new horse 7');
   await other.page.getByRole('button', { name: 'Save password' }).click();
@@ -130,5 +134,5 @@ try {
 } finally {
   await browser.close();
 }
-// Expected here: the used links.
-report(results, [...problems, ...other.problems, ...arabic.problems].filter((p) => !/^404 POST .*\/api\/auth\/(confirm|reset\/check)$/.test(p)));
+// Expected here: the used links and the refused password.
+report(results, [...problems, ...other.problems, ...arabic.problems].filter((p) => !/^(404 POST .*\/api\/auth\/(confirm|reset\/check)|422 POST .*\/api\/auth\/reset)$/.test(p)));

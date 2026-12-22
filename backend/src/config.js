@@ -27,7 +27,7 @@ export function loadConfig(env = process.env) {
     trustProxy: /^\s*\d*\s*$/.test(env.TRUST_PROXY ?? "") ? Number(env.TRUST_PROXY ?? 0) : env.TRUST_PROXY,
     mail: mailSettings(env),
     heartbeatMs: Number(env.HEARTBEAT_MS) || 10_000,
-    bcryptCost: 12,
+    passwordCost: 15,
     sessionMs: 30 * 24 * HOUR,
     demoMs: 24 * HOUR,
     maxDemos: 500,

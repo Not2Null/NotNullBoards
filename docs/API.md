@@ -72,6 +72,7 @@ Problems of a field (`problems[field].code`). `values.item` is there when one en
 | `BAD_EMAIL`, `EMAIL_TAKEN` | | `email` |
 | `PASSWORD_SHORT` | `min` | `password`, `next` |
 | `PASSWORD_LONG` | `max` | `password`, `next` |
+| `PASSWORD_COMMON`, `PASSWORD_PERSONAL` | | `password`, `next` |
 | `PASSWORD_MISSING`, `PASSWORD_REFUSED`, `PASSWORD_WRONG` | | `password`, `current` |
 | `BAD_COLOR`, `BAD_DATE`, `VERSION_MISSING` | | `color` of a person, `dueOn`, `version` |
 | `CHECKLIST_NOT_LIST`, `CHECKLIST_ITEM_ID` | | `checklist` |
@@ -85,6 +86,9 @@ Problems of a field (`problems[field].code`). `values.item` is there when one en
 | `BOARD_NOT_HERE` | | `boardId` |
 | `BAD_CURSOR` | | `after`, `upTo` |
 | `NOTHING_TO_CHANGE`, `NOTHING_CHOSEN` | | `body` |
+
+A new password has 12 to 128 characters. Refused are the ones everybody tries first (`backend/src/common-passwords.js`), repeats, runs such as `12345` or `qwert`,
+and little more than the person's own name or address. Passwords from before this rule still sign in.
 
 ## Roles
 

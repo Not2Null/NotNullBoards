@@ -32,7 +32,7 @@ export async function testServer({ prepare, ...overrides } = {}) {
   const db = await openDb(database.config);
   await prepare?.(db);
   const dir = path.join(tmpdir(), `tickln-mail-${randomUUID()}`);
-  const server = await startServer({ ...loadConfig({}), db, port: 0, bcryptCost: 4, mail: { from: "Tickln <t@test.example>", dir }, ...overrides });
+  const server = await startServer({ ...loadConfig({}), db, port: 0, passwordCost: 10, mail: { from: "Tickln <t@test.example>", dir }, ...overrides });
   const close = server.close;
   let closed;
   server.close = () => (closed ??= close().then(() => rm(dir, { recursive: true, force: true })).then(database.drop));

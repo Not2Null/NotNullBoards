@@ -1,10 +1,10 @@
-import bcrypt from "bcryptjs";
 import { Router } from "express";
 import { ApiError } from "../errors.js";
 import { limiter, MINUTE } from "../rate-limits.js";
 import { localeOf } from "../mail-texts.js";
+import { hashPassword, newPassword, refuseOwnWords } from "../passwords.js";
 import { clearCookie, hashToken, newToken, requireSession } from "../session.js";
-import { email, newPassword, parse } from "../validate.js";
+import { email, parse } from "../validate.js";
 
 const LIFE = { reset: 30 * MINUTE, confirm: 24 * 60 * MINUTE };
 const PAGE = { reset: "reset-password", confirm: "confirm-address" };
@@ -62,8 +62,10 @@ export function recoveryRoutes({ db, live, config, mail }) {
   router.post("/auth/reset", use, async (req, res) => {
     const token = linkToken(req.body?.token);
     const input = parse(req.body, { password: newPassword });
-    if (!(await db.query(`SELECT 1 ${LIVE_LINK}`, [hashToken(token), "reset"])).rows.length) throw new ApiError("LINK_INVALID");
-    const hash = await bcrypt.hash(input.password, config.bcryptCost);
+    const { rows: [owner] } = await db.query(`SELECT name, email FROM tickln.users WHERE id = (SELECT user_id ${LIVE_LINK})`, [hashToken(token), "reset"]);
+    if (!owner) throw new ApiError("LINK_INVALID");
+    refuseOwnWords(input.password, owner, "password");
+    const hash = await hashPassword(input.password, config.passwordCost);
     const { user, ended } = await db.tx(async (q) => {
       // Deleting it is what makes it work once: of two requests at the same moment one finds nothing.
       const { rows: [used] } = await q(`DELETE ${LIVE_LINK} RETURNING user_id`, [hashToken(token), "reset"]);

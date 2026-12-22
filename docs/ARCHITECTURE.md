@@ -113,6 +113,9 @@ Settings are listed in `backend/.env.example`. Without any, the server uses port
 - **Visitor addresses.** See [below](#visitor-addresses).
 - **Messages** wait in memory, not in the database, because they carry a link that must not be stored readable. Three tries within 17 seconds; if the process dies before, the person asks again.
 - **Unconfirmed addresses** limit nothing. Somebody can register with an address that isn't theirs; whoever has the mailbox takes the account over with "Forgot your password?".
+- **Passwords** are hashed with scrypt (N 2^15, r 8, p 3: 32 MB for each, four at a time). Accounts from before have a bcrypt hash until their next sign-in, which replaces it.
+  Until then a sign-in for them takes a different time than for others. That tells a stranger no more than registering does, which says when an address is taken.
+- **Common passwords** are refused by a short list and a few patterns, both written by hand. A larger list can go into `PHRASES` in `common-passwords.js`.
 - **Invitation links** are stored as a hash since `008_hashed_invites.sql`. Links that were out keep working. Backups from before it hold links that were readable, for the seven days each one lives.
   While an update runs, a process with the old version can't open or make invitations; everything else goes on.
 

@@ -70,6 +70,8 @@ export const PROBLEMS = {
   EMAIL_TAKEN: "This email already has an account.",
   PASSWORD_SHORT: "Use at least {min} characters.",
   PASSWORD_LONG: "This password is too long. Use at most {max} characters.",
+  PASSWORD_COMMON: "This password is easy to guess. Try a few words that don't belong together.",
+  PASSWORD_PERSONAL: "Don't use your own name or email address as a password.",
   PASSWORD_MISSING: "Enter your password.",
   PASSWORD_REFUSED: "This password is too long.",
   PASSWORD_WRONG: "This isn't your current password.",

@@ -20,10 +20,10 @@ test("input: every problem is named, nothing breaks the server", async (ctx) => 
   };
   assert.deepEqual(await fields(fresh, "POST", "/auth/register", {}), ["email", "name", "password"]);
   assert.deepEqual(await fields(fresh, "POST", "/auth/register", { name: "A", email: "nope", password: "short" }), ["email", "password"]);
-  assert.deepEqual(await fields(fresh, "POST", "/auth/register", { name: "A", email: "a@b.example", password: "ä".repeat(40) }), ["password"]);
+  assert.deepEqual(await fields(fresh, "POST", "/auth/register", { name: "A", email: "a@b.example", password: "correct horse ".repeat(10) }), ["password"]);
 
   const t = await team(server);
-  const again = await fresh.send("POST", "/auth/register", { name: "A", email: t.owner.user.email, password: "long enough" });
+  const again = await fresh.send("POST", "/auth/register", { name: "A", email: t.owner.user.email, password: "surely long enough" });
   assert.deepEqual([again.status, again.body.error.code, Object.keys(again.body.error.fields)], [409, "EMAIL_TAKEN", ["email"]]);
 
   const task = await addTask(t.member, t.list.id, "T");
@@ -136,7 +136,7 @@ test("a failing database gives a plain answer and the server goes on", async (ct
 });
 
 test("closing lets a running request finish before the database goes", async () => {
-  const server = await testServer({ bcryptCost: 11 }); // sign-in: a query, a slow comparison, then a transaction
+  const server = await testServer({ passwordCost: 15 }); // sign-in: a query, a slow comparison, then a transaction
   const p = await person(server);
   const socket = await p.socket();
   const order = [];

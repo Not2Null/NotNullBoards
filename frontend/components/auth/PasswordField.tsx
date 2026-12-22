@@ -7,6 +7,9 @@ import styles from './auth.module.css';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; hint?: string; error?: string | null };
 
+/** The server has the whole rule. This part is said before anything is sent. */
+export const tooShort = (password: string) => [...password].length < 12;
+
 /** The keyboard of a phone must not correct what is typed. */
 const AS_TYPED = { autoCapitalize: 'none', autoCorrect: 'off' } as const;
 

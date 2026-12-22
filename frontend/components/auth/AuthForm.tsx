@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
-import { PasswordField } from './PasswordField';
+import { PasswordField, tooShort } from './PasswordField';
 import styles from './auth.module.css';
 
 /**
@@ -154,7 +154,7 @@ export function RegisterForm() {
     const fields: { name?: Problem; email?: Problem; password?: Problem } = {};
     if (!name.trim()) fields.name = 'auth.nameMissing';
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) fields.email = 'auth.emailInvalid';
-    if (password.length < 8) fields.password = 'auth.passwordShort';
+    if (tooShort(password)) fields.password = 'auth.passwordShort';
     setErrors(fields);
     setFailure(null);
     if (Object.keys(fields).length) return setAttempt((n) => n + 1);

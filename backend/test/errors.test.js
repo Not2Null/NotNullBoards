@@ -39,7 +39,7 @@ test("an error carries a reason, a problem for each field and the values of the 
   const checklist = [{ id: "a", text: "x", done: true }, { id: "b", text: " ", done: true }];
   assert.deepEqual((await error(t.member, "PATCH", `/tasks/${task.id}`, { version: 1, checklist })).problems, { checklist: { code: "EMPTY", values: { item: 1 } } });
 
-  const taken = await error(new Client(server), "POST", "/auth/register", { name: "A", email: t.owner.user.email, password: "long enough" });
+  const taken = await error(new Client(server), "POST", "/auth/register", { name: "A", email: t.owner.user.email, password: "surely long enough" });
   assert.deepEqual(taken, { code: "EMAIL_TAKEN", message: "This email already has an account. Sign in instead.", reason: "EMAIL_TAKEN", values: {},
     fields: { email: "This email already has an account." }, problems: { email: { code: "EMAIL_TAKEN", values: {} } } });
 

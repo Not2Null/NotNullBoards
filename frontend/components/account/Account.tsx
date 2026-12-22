@@ -11,7 +11,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import { Page, Section } from '@/components/shell/Page';
-import { PasswordField } from '@/components/auth/PasswordField';
+import { PasswordField, tooShort } from '@/components/auth/PasswordField';
 import { AddressNote } from './AddressNote';
 import styles from './account.module.css';
 import { useT } from '@/components/i18n/LocaleProvider';
@@ -179,7 +179,7 @@ function PasswordSection() {
     e.preventDefault();
     const f: Record<string, string> = {};
     if (!current) f.current = t('account.currentMissing');
-    if (next.length < 8) f.next = t('auth.passwordShort');
+    if (tooShort(next)) f.next = t('auth.passwordShort');
     if (confirm !== next) f.confirm = t('account.mismatch');
     setErrors(f);
     if (Object.keys(f).length) return;
