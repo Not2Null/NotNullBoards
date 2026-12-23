@@ -40,6 +40,7 @@ async function addList(name) {
   const dialog = page.getByRole('dialog', { name: 'قائمة جديدة' });
   await dialog.getByLabel('اسم القائمة').fill(name);
   await dialog.getByRole('button', { name: 'إضافة قائمة' }).click();
+  await dialog.waitFor({ state: 'hidden' }); // live updates can bring the list a moment before the dialog closes, and it still takes the typing
   await column(name).waitFor();
 }
 

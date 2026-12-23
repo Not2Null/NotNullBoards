@@ -235,6 +235,7 @@ export async function addList(page, name) {
   const dialog = page.getByRole('dialog', { name: 'New list' });
   await dialog.getByLabel('List name').fill(name);
   await dialog.getByRole('button', { name: 'Add list' }).click();
+  await dialog.waitFor({ state: 'hidden' }); // live updates can bring the list a moment before the dialog closes, and it still takes the typing
   await page.getByText(name, { exact: true }).first().waitFor({ timeout: 10000 });
 }
 
