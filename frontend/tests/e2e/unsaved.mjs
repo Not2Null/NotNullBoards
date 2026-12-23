@@ -93,7 +93,8 @@ try {
       skip(results, label, 'this build of WebKit has no date field');
   } else {
     await due.focus();
-    for (const key of '03152027') {
+    // Chrome and Firefox go on to the next part by themselves. WebKit waits for an arrow or Tab, on an empty page as well.
+    for (const key of ENGINE === 'webkit' ? ['0', '3', 'ArrowRight', '1', '5', 'ArrowRight', '2', '0', '2', '7'] : '03152027') {
       await page.keyboard.press(key);
       await page.waitForTimeout(120);
     }
