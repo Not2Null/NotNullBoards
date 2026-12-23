@@ -41,7 +41,7 @@ For a real team: [Running Tickln](docs/RUNNING.md) covers settings, Docker, upda
 | `npm test` | API tests (access rights, simultaneous changes, live events, old data, failures) and unit tests of the board logic |
 | `npm run test:postgres --prefix backend` | The same API tests on a real PostgreSQL |
 | `npm run check` | Types and lint |
-| `npm run test:browser` | Builds the app, starts it with an empty database and drives it in Chrome, with two people on one board |
+| `npm run test:browser` | Builds the app, starts it with an empty database and drives it in Chrome, with two people on one board. `TICKLN_BROWSER=firefox` or `webkit` for the others |
 | `npm run test:load --prefix backend` | Not a test: measures how fast changes reach 200 people on 20 boards |
 
 `.github/workflows/checks.yml` runs all of these except the last on GitHub, and starts the Docker images.
@@ -63,7 +63,7 @@ More in [Architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [Design](docs/
 - Without mail settings, messages (a new password, confirming an address) are written into the folder `backend/.mail` instead of being sent.
 - Changes made while offline are not sent later. A title or description that couldn't be saved stays in the task until it is saved or discarded, but not after reloading the page or signing out.
 
-- Tested in Chrome on a computer and at phone size, not on real phones, in Safari or in Firefox.
+- Tested in Chrome, Firefox and Playwright’s WebKit on a computer and at phone size, not on real phones or in Safari itself.
 
 ## Who made it
 

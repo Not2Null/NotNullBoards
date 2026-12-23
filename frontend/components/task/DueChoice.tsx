@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { todayKey } from '@/lib/filters';
 import { addDays, firstDayOfWeek, nextWeek } from '@/lib/task-dates';
@@ -24,7 +24,14 @@ export function DueChoice({ value, onPick, close }: { value: string | null; onPi
   const { t, locale } = useT();
   const dayName = useDayName();
   const today = todayKey();
-  const [typed, setTyped] = useState<string | null>(null);
+  // The field keeps its own text. A React value would be written into the field's attribute as well, and Firefox then forgets
+  // that a date is only half there: it would read as one that was cleared, and the saved date would be removed.
+  const field = useRef<HTMLInputElement>(null);
+  const [first] = useState(value ?? '');
+  useEffect(() => {
+    // The date changed somewhere else, or through the buttons.
+    if (field.current && field.current.value !== (value ?? '') && !field.current.validity.badInput) field.current.value = value ?? '';
+  }, [value]);
   const [error, setError] = useState(false);
   const quick = [
     { label: t('task.today'), day: today },
@@ -35,16 +42,13 @@ export function DueChoice({ value, onPick, close }: { value: string | null; onPi
   function change(next: string) {
     setError(false);
     // Typing a year goes through 0002, 0020 and 0202. The server takes 2000 to 2099.
-    if (!/^20\d\d-/.test(next)) return setTyped(next);
-    setTyped(null);
-    if (next !== value) onPick(next);
+    if (/^20\d\d-/.test(next) && next !== value) onPick(next);
   }
 
   function leave(input: HTMLInputElement) {
     const partial = input.validity.badInput;
-    if (typed === null && !partial) return;
-    setTyped(null);
-    if (typed === '' && !partial) {
+    if (!partial && (input.value === (value ?? '') || /^20\d\d-/.test(input.value))) return;
+    if (!partial && input.value === '') {
       if (value) onPick(null);
       return;
     }
@@ -73,8 +77,9 @@ export function DueChoice({ value, onPick, close }: { value: string | null; onPi
       <label className={styles.date}>
         <span>{t('task.date')}</span>
         <input
+          ref={field}
           type="date"
-          value={typed ?? value ?? ''}
+          defaultValue={first}
           min="2000-01-01"
           max="2099-12-31"
           onChange={(e) => change(e.target.value)}

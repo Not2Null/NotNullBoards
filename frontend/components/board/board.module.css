@@ -438,6 +438,7 @@
   min-width: 0;
 }
 .listTabs {
+  position: relative;
   display: flex;
   overflow-x: auto;
   scrollbar-width: none;

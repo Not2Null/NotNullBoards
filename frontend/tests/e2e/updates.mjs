@@ -1,6 +1,6 @@
 // “Updates” between two people: what one does shows up for the other without a reload, the unread number is in the
 // sidebar and in the page's title, a mention reads as a name, and marking read clears them.
-import { BASE, call, check, makeAll, openPage, playwright, report, shot } from './lib.mjs';
+import { BASE, call, check, makeAll, openPage, playwright, report, shot, saved } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
@@ -47,9 +47,11 @@ await shot(B, 'updates-unread');
 await B.getByRole('button', { name: 'Mark updates of “Draft the brief” as read' }).click();
 await sidebar.getByRole('link', { name: /Updates.*1 unread/ }).waitFor({ timeout: 10000 });
 check(results, 'one task can be marked read', true);
+const allRead = saved(B, '/updates');
 await B.getByRole('button', { name: 'Mark all read' }).click();
 await B.waitForFunction(() => !/^\(/.test(document.title), null, { timeout: 5000 });
 check(results, 'all can be marked read', (await sidebar.getByRole('link', { name: /unread/ }).count()) === 0);
+await allRead;
 await B.reload();
 await B.getByRole('link', { name: 'Draft the brief' }).waitFor({ timeout: 10000 });
 check(results, 'what was read stays read', (await B.getByRole('button', { name: 'Mark all read' }).count()) === 0);

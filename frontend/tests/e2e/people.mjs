@@ -8,6 +8,20 @@ const { browser, context, page, problems } = one;
 const two = await openPage(pw, { ctx: { browser } });
 for (const p of [page, two.page]) p.setDefaultTimeout(15000);
 const live = (p) => p.getByText('Live', { exact: true }).waitFor();
+// Offline, as far as Playwright goes, leaves a WebSocket that is already open in place, so news still arrives on it. A browser
+// that has really lost its connection gets none: the second person’s socket is closed too, and none opens until they are back.
+let away = false;
+let socket = null;
+await two.page.routeWebSocket(/socket\.io/, (ws) => {
+  if (away) return void ws.close();
+  socket = ws;
+  ws.connectToServer();
+});
+async function offline(on) {
+  away = on;
+  await two.context.setOffline(on);
+  if (on) await socket?.close();
+}
 async function signIn(p, email) {
   await p.getByLabel('Email').fill(email);
   await p.getByLabel('Password').fill('correct horse 42');
@@ -38,19 +52,19 @@ await page.getByText('No link is open.', { exact: false }).waitFor();
   await call(two.page, 'POST', '/invites/join', { token: invite.token });
   await two.page.goto(a.url);
   await live(two.page);
-  await two.context.setOffline(true);
+  await offline(true);
   await two.page.getByText('Offline. You can read this board', { exact: false }).waitFor();
   const { label } = await call(page, 'POST', `/workspaces/${a.ws}/labels`, { name: 'Urgentish', color: 'red' });
   await call(page, 'PATCH', `/tasks/${a.tasks[0]}`, { version: 1, labelIds: [label.id] });
-  await two.context.setOffline(false);
+  await offline(false);
   await two.page.locator('article').getByText('Urgentish').waitFor();
   check(results, 'a label made while offline shows after reconnecting', true);
 
-  await two.context.setOffline(true);
+  await offline(true);
   await two.page.getByText('Offline. You can read this board', { exact: false }).waitFor();
   const members = (await call(page, 'GET', `/workspaces/${a.ws}`)).members;
   await call(page, 'DELETE', `/workspaces/${a.ws}/members/${members.find((m) => m.role === 'member').userId}`);
-  await two.context.setOffline(false);
+  await offline(false);
   await two.page.getByText('You’re no longer in', { exact: false }).waitFor();
   await two.page.waitForURL(/\/account/);
   check(results, 'somebody removed while offline is told and leaves the board', (await two.page.getByText('Secret plan').count()) === 0);

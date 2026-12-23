@@ -56,7 +56,7 @@
 }
 .select:hover {
   border-color: var(--line-strong);
-  background: var(--hover);
+  background-color: var(--hover);
 }
 .select option {
   background: var(--surface);

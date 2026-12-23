@@ -2,6 +2,7 @@
 
 import { useId, useState, type InputHTMLAttributes } from 'react';
 import field from '@/components/ui/Field.module.css';
+import { useEarlyTyping } from '@/components/ui/useEarlyTyping';
 import { useT } from '@/components/i18n/LocaleProvider';
 import styles from './auth.module.css';
 
@@ -18,6 +19,7 @@ export function PasswordField({ label, hint, error, ...rest }: Props) {
   const { t } = useT();
   const id = useId();
   const [shown, setShown] = useState(false);
+  useEarlyTyping(id);
   return (
     <div className={field.field}>
       <label htmlFor={id} className={field.label}>

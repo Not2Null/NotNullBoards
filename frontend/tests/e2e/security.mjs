@@ -1,10 +1,10 @@
 // The headers of a page, and that code from elsewhere doesn't run in it. That Tickln's own code breaks no rule is checked by every
 // browser test: lib.mjs fails a run in which the browser reports a violation.
-import { BASE, check, playwright, report } from './lib.mjs';
+import { BASE, check, launch, playwright, report } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
-const browser = await pw.chromium.launch({ channel: 'chrome' });
+const browser = await launch(pw);
 const context = await browser.newContext({ baseURL: BASE, locale: 'en-US' }); // not openPage: here violations are what is wanted
 
 try {
@@ -55,13 +55,18 @@ try {
   check(results, 'handlers, javascript: links, inline scripts and eval don’t run', blocked.ran === null && blocked.refusedEval, JSON.stringify(blocked));
   check(results, 'nothing can be sent to another site', elsewhere.length === 0 && blocked.seen.includes('connect-src'), elsewhere.join(' '));
 
-  // Another site can't show Tickln in a frame. The frame stays empty.
+  // Another page can't show Tickln in a frame, not even one of the same origin. A second frame, with a page that may be
+  // shown, proves that framed text would be seen. Reading a refused frame never answers in Firefox, hence the time limit.
   const other = await context.newPage();
-  await other.goto('/sign-in');
-  await other.setContent(`<iframe src="${BASE}/sign-in"></iframe>`);
+  await other.route('**/framing-test**', (r) =>
+    r.fulfill({ contentType: 'text/html', body: r.request().url().endsWith('/inside') ? '<!doctype html><p>Email, in a frame</p>' : '<!doctype html><iframe id="allowed" src="/framing-test/inside"></iframe><iframe id="tickln" src="/sign-in"></iframe>' }),
+  );
+  await other.goto('/framing-test');
+  const inFrame = (id) => other.frameLocator(id).locator('body').innerText({ timeout: 3000 }).catch(() => '');
+  const control = await inFrame('#allowed');
   await other.waitForTimeout(800);
-  const texts = await Promise.all(other.frames().slice(1).map((f) => f.evaluate(() => document.body?.innerText ?? '').catch(() => '')));
-  check(results, 'the app can’t be put into a frame', !texts.join('').includes('Email'));
+  const shown = await inFrame('#tickln');
+  check(results, 'the app can’t be put into a frame', control.includes('Email') && !shown.includes('Email'), control ? '' : 'the control frame was not read');
 } catch (e) {
   check(results, 'security run', false, e.message.split('\n')[0]);
 } finally {

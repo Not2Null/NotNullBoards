@@ -18,6 +18,27 @@ const password = 'correct horse 42';
 const { browser, page, problems } = await openPage(pw);
 
 try {
+  // Typed before the page's script has arrived, as on a slow phone or by a password manager: it stays, pressing Enter
+  // doesn't reload the page, and what is sent is what is in the fields.
+  const slow = await openPage(pw, { ctx: { browser } });
+  let arrive;
+  const held = new Promise((resolve) => (arrive = resolve));
+  await slow.page.route('**/_next/static/**/*.js', async (r) => (await held, r.continue()));
+  await slow.page.goto(BASE + '/register', { waitUntil: 'commit' });
+  const early = { 'Your name': 'Early Bird', Email: `early-${tag}@example.com`, Password: password };
+  for (const [label, value] of Object.entries(early)) await slow.page.getByLabel(label).fill(value);
+  await slow.page.getByLabel('Password').press('Enter');
+  arrive();
+  await slow.page.locator('button[type="submit"]:enabled').waitFor({ timeout: 15000 });
+  await slow.page.waitForTimeout(500); // whatever the script does with the fields is done by now
+  const kept = await Promise.all(Object.keys(early).map((label) => slow.page.getByLabel(label).inputValue()));
+  check(results, 'what was typed before the page was ready is still there', kept.join() === Object.values(early).join(), kept.map((v) => v.length).join());
+  await slow.page.getByRole('button', { name: 'Create account' }).click();
+  await slow.page.waitForURL(/\/start/, { timeout: 15000 });
+  check(results, 'and is what gets sent', true);
+  problems.push(...slow.problems);
+  await slow.context.close();
+
   // Register, then create a workspace and a board.
   await page.goto(BASE + '/register');
   await page.getByLabel('Your name').fill('Quinn Tester');

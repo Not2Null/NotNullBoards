@@ -170,8 +170,8 @@ export function MentionField(p: Props) {
           role="listbox"
           aria-label={t('task.mentionList')}
           className={`${styles.list} ${p.above ? styles.above : styles.below}`}
-          // Keeps the focus, and with it the keyboard of a phone, in the field.
-          onPointerDown={(e) => e.preventDefault()}
+          // Keeps the focus, and with it the keyboard of a phone, in the field. Only on mousedown, which a tap sends too: WebKit
+          // would drop the click of a tap whose pointerdown was refused.
           onMouseDown={(e) => e.preventDefault()}
         >
           {found.map((person, i) => (

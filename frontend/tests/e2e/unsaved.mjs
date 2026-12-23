@@ -1,5 +1,5 @@
 // What a person typed or ticked must not get lost: failed saves, conflicts, dates typed on the keyboard, long read-only text.
-import { playwright, openPage, shot, check, report, call, makeAll, holdEvents } from './lib.mjs';
+import { playwright, openPage, shot, check, report, call, makeAll, holdEvents, skip, ENGINE } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
@@ -86,19 +86,27 @@ try {
   page.on('request', (r) => r.method() === 'PATCH' && sent.push(JSON.parse(r.postData()).dueOn));
   await page.getByRole('button', { name: 'Add due date' }).click();
   const due = page.locator('input[type=date]');
-  await due.focus();
-  for (const key of '03152027') {
-    await page.keyboard.press(key);
-    await page.waitForTimeout(120);
+  await due.waitFor();
+  // Playwright's WebKit on Windows has no date field: it shows a plain text field, where neither step means anything.
+  if (ENGINE === 'webkit' && (await due.evaluate((el) => el.type)) !== 'date') {
+    for (const label of ['a due date can be typed on the keyboard', 'a half-finished date keeps the saved one'])
+      skip(results, label, 'this build of WebKit has no date field');
+  } else {
+    await due.focus();
+    // Chrome and Firefox go on to the next part by themselves. WebKit waits for an arrow or Tab, on an empty page as well.
+    for (const key of ENGINE === 'webkit' ? ['0', '3', 'ArrowRight', '1', '5', 'ArrowRight', '2', '0', '2', '7'] : '03152027') {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(120);
+    }
+    await page.getByRole('button', { name: 'Clear date' }).waitFor();
+    await page.waitForFunction((t) => fetch(`/api/tasks/${t}`).then((r) => r.json()).then((d) => d.task.dueOn === '2027-03-15'), id);
+    check(results, 'a due date can be typed on the keyboard', sent.join() === '2027-03-15', sent.join());
+    await due.focus();
+    await page.keyboard.press('Delete');
+    await due.blur();
+    await page.getByText('That date wasn’t saved.', { exact: false }).waitFor();
+    check(results, 'a half-finished date keeps the saved one', (await due.inputValue()) === '2027-03-15' && (await read(id)).dueOn === '2027-03-15');
   }
-  await page.getByRole('button', { name: 'Clear date' }).waitFor();
-  await page.waitForFunction((t) => fetch(`/api/tasks/${t}`).then((r) => r.json()).then((d) => d.task.dueOn === '2027-03-15'), id);
-  check(results, 'a due date can be typed on the keyboard', sent.join() === '2027-03-15', sent.join());
-  await due.focus();
-  await page.keyboard.press('Delete');
-  await due.blur();
-  await page.getByText('That date wasn’t saved.', { exact: false }).waitFor();
-  check(results, 'a half-finished date keeps the saved one', (await due.inputValue()) === '2027-03-15' && (await read(id)).dueOn === '2027-03-15');
 
   // A long description that can't be edited can still be read with the keyboard.
   id = tasks[3];

@@ -1,6 +1,6 @@
 // Rewriting a comment, with two people on the same task: by keyboard with a mention, live on the other screen, a
 // failed save, both versions after a change from elsewhere, in Arabic, and no Edit for anybody but the author.
-import { playwright, openPage, shot, check, report, call, makeAll, BASE } from './lib.mjs';
+import { playwright, openPage, shot, check, report, call, makeAll, watchPolicy, BASE } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
@@ -136,6 +136,7 @@ try {
 
   // ----- In Arabic, on the member's own comment -----
   const arabic = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: BASE, locale: 'ar', colorScheme: 'dark', hasTouch: true, isMobile: true, storageState: await other.context.storageState() });
+  watchPolicy(arabic);
   await arabic.addCookies([{ name: 'tickln-lang', value: 'ar', url: BASE }]);
   const ar = await arabic.newPage();
   ar.setDefaultTimeout(10000);

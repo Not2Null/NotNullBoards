@@ -2,6 +2,7 @@
 
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import styles from './Field.module.css';
+import { useEarlyTyping } from './useEarlyTyping';
 
 type Common = { label: string; hint?: string; error?: string | null; hideLabel?: boolean };
 
@@ -22,6 +23,7 @@ export function TextField({ label, hint, error, hideLabel, className, ref, ...re
   const id = useId();
   const hintId = `${id}-hint`;
   const errId = `${id}-err`;
+  useEarlyTyping(id);
   return (
     <div className={`${styles.field} ${className ?? ''}`}>
       <label htmlFor={id} className={hideLabel ? 'visually-hidden' : styles.label}>

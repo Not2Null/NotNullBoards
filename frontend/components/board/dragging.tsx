@@ -30,14 +30,30 @@ export const letGo = () => useDrag.setState({ id: null, from: null, overList: nu
 type Part = { id: string; listId: string; slot: HTMLElement; slip: HTMLElement; listen: (listeners: DraggableSyntheticListeners) => void };
 const useParts = create<{ slips: ReadonlyMap<string, Part>; columns: ReadonlyMap<string, HTMLElement> }>(() => ({ slips: new Map(), columns: new Map() }));
 
-function put<K extends 'slips' | 'columns'>(kind: K, id: string, part: Part | HTMLElement) {
-  useParts.setState((s) => ({ [kind]: new Map<string, Part | HTMLElement>(s[kind]).set(id, part) }));
-  return () =>
+type Parts = { slips: Map<string, Part>; columns: Map<string, HTMLElement> };
+
+// Slips and columns say where they are from inside React’s commit. Telling the store there and then makes that commit hand React the
+// next one, and dnd-kit the one after. With an arrow key held down on a slow computer the chain doesn’t end, React takes it for a loop
+// and the whole board is given up. So the news is collected and told just after, all at once.
+let waiting: ((parts: Parts) => void)[] = [];
+function tell(change: (parts: Parts) => void) {
+  if (waiting.push(change) > 1) return;
+  queueMicrotask(() => {
+    const changes = waiting;
+    waiting = [];
     useParts.setState((s) => {
-      if (s[kind].get(id) !== part) return s; // the same task has a new slip in another list
-      const rest = new Map<string, Part | HTMLElement>(s[kind]);
-      rest.delete(id);
-      return { [kind]: rest };
+      const parts = { slips: new Map(s.slips), columns: new Map(s.columns) };
+      for (const apply of changes) apply(parts);
+      return parts;
+    });
+  });
+}
+
+function put<K extends keyof Parts>(kind: K, id: string, part: K extends 'slips' ? Part : HTMLElement) {
+  tell((parts) => (parts[kind] as Map<string, typeof part>).set(id, part));
+  return () =>
+    tell((parts) => {
+      if (parts[kind].get(id) === part) parts[kind].delete(id); // otherwise the same task has a new slip in another list
     });
 }
 

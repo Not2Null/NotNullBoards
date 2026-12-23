@@ -8,6 +8,7 @@ import { useLinkToken } from '@/lib/link-token';
 import { useSession } from '@/lib/session-store';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
+import { useReady } from '@/components/ui/useEarlyTyping';
 import { ErrorState, Skeleton } from '@/components/ui/States';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { AuthShell } from './AuthForm';
@@ -17,6 +18,7 @@ import styles from './auth.module.css';
 const isDead = (err: unknown) => err instanceof ApiError && err.reason === 'LINK_INVALID';
 
 export function ForgotForm() {
+  const ready = useReady();
   const { t, rich } = useT();
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function ForgotForm() {
           </p>
         ) : null}
         <TextField label={t('auth.email')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={invalid ? t('auth.emailInvalid') : null} autoFocus />
-        <Button type="submit" variant="primary" busy={busy}>
+        <Button type="submit" variant="primary" busy={busy} disabled={!ready}>
           {t('recovery.sendLink')}
         </Button>
       </form>
@@ -90,6 +92,7 @@ function Checking() {
 }
 
 function ResetWith({ token }: { token: string }) {
+  const ready = useReady();
   const router = useRouter();
   const { t } = useT();
   const [works, setWorks] = useState(false);
@@ -167,7 +170,7 @@ function ResetWith({ token }: { token: string }) {
           hint={t('auth.passwordHint')}
           autoFocus
         />
-        <Button type="submit" variant="primary" busy={busy}>
+        <Button type="submit" variant="primary" busy={busy} disabled={!ready}>
           {t('recovery.savePassword')}
         </Button>
       </form>

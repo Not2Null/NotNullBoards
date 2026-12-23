@@ -1,6 +1,6 @@
 // The board's own tools: filters, “Move to” and Undo, the list for finished work, the list names on a phone, and
 // dragging with the mouse in Arabic.
-import { playwright, openPage, shot, check, report, call, makeAll } from './lib.mjs';
+import { playwright, openPage, shot, check, report, call, makeAll, saved } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
@@ -105,6 +105,9 @@ try {
   check(results, '“m” moves a task by keyboard to a position', down === 'Bravo,Charlie,Alpha', down);
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.endsWith(': Alpha'));
   check(results, 'focus follows the task', true);
+  // The closing dialog gives the focus back first, and the board sets it once more a moment later (60 ms). Let that happen
+  // before the focus goes elsewhere. A timer of the page, set after the board's and longer, can only run after it.
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
 
   // Somebody moves it again before Undo is pressed: it stays where they put it, and the message says why.
   await slip('Bravo').focus();
@@ -123,10 +126,12 @@ try {
   const late = page.getByText(/^Overdue, was due/);
   check(results, 'a past date is overdue', (await late.count()) === 1);
   await page.getByRole('button', { name: 'Options for list To do' }).click();
+  const kept = saved(page, `/lists/${a.list}`);
   await page.getByRole('menuitem', { name: 'Use for finished work' }).click();
   await late.waitFor({ state: 'detached' });
   await page.getByText('Finished work. Tasks here are never overdue.').first().waitFor({ state: 'attached' });
   check(results, 'nothing in a finished list is overdue', true);
+  check(results, 'the server takes the finished mark', (await kept).ok());
   await page.reload();
   await live(page);
   await slip('Charlie').waitFor();
@@ -147,7 +152,10 @@ try {
   await line.evaluate((el) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData('text/plain', 'Two\nThree\nFour');
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    const paste = new ClipboardEvent('paste', { clipboardData: clipboardData, bubbles: true, cancelable: true });
+    // Firefox makes such an event with an empty clipboard of its own, whatever it is given.
+    if (!paste.clipboardData.getData('text/plain')) Object.defineProperty(paste, 'clipboardData', { value: clipboardData });
+    el.dispatchEvent(paste);
   });
   const paste = page.getByRole('dialog', { name: 'Add 3 tasks?' });
   const add3 = paste.getByRole('button', { name: 'Add 3 tasks' });

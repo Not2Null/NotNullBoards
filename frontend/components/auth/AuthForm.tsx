@@ -11,6 +11,7 @@ import { useSession } from '@/lib/session-store';
 import type { User } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
+import { useReady } from '@/components/ui/useEarlyTyping';
 import { useT } from '@/components/i18n/LocaleProvider';
 import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
 import { PasswordField, tooShort } from './PasswordField';
@@ -79,6 +80,7 @@ function useNext(): string {
 }
 
 export function SignInForm() {
+  const ready = useReady(); // before that, sending would only reload the page and lose what is typed
   const router = useRouter();
   const sp = useSearchParams();
   const next = useNext();
@@ -125,7 +127,7 @@ export function SignInForm() {
         ) : null}
         <TextField label={t('auth.email')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email && t(errors.email)} autoFocus />
         <PasswordField label={t('auth.password')} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password && t(errors.password)} />
-        <Button type="submit" variant="primary" busy={busy}>
+        <Button type="submit" variant="primary" busy={busy} disabled={!ready}>
           {t('auth.signIn')}
         </Button>
         <p className={styles.alt}>
@@ -137,6 +139,7 @@ export function SignInForm() {
 }
 
 export function RegisterForm() {
+  const ready = useReady(); // before that, sending would only reload the page and lose what is typed
   const router = useRouter();
   const next = useNext();
   const [name, setName] = useState('');
@@ -190,7 +193,7 @@ export function RegisterForm() {
         <TextField label={t('auth.yourName')} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={fieldError('name')} maxLength={80} autoFocus />
         <TextField label={t('auth.email')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldError('email')} />
         <PasswordField label={t('auth.password')} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={fieldError('password')} hint={t('auth.passwordHint')} />
-        <Button type="submit" variant="primary" busy={busy}>
+        <Button type="submit" variant="primary" busy={busy} disabled={!ready}>
           {t('auth.createAccount')}
         </Button>
       </form>

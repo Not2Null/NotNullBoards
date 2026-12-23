@@ -104,13 +104,33 @@ Two causes. dnd-kit tells every part inside it about every change under the poin
 And the browser prepared every icon and every cut text again for each frame, also those far out of view; while something is held, far slips now draw only their title, and each list is a layer of its own.
 What is left is mostly the browser's own drawing.
 
+## Browsers
+
+On 23 December 2026 all 29 browser files passed on Windows 11 in Chrome, in Firefox 153 and in WebKit 26.5, the last two being
+Playwright’s own builds. `TICKLN_BROWSER=firefox` or `webkit` chooses the engine; `TICKLN_PLAYWRIGHT` names the `index.mjs` of a
+Playwright whose builds are on the computer, when those of `playwright-core` aren’t. A check an engine can’t make is printed with
+the reason: dragging with a finger (only Chrome can move one in a test), and in this WebKit the date field and forced colours.
+On a busy computer `long-lists.mjs` in WebKit sometimes counts 37 to 39 of its 40 quick steps with the keyboard: a press is lost,
+and the place announced is still the real one. Two more failures in WebKit were seen once each and not reproduced, so their cause
+isn’t known: in `arabic.mjs` the field for a new task ended up empty with no task made, and in `task-modes.mjs` the task on the
+board could not be clicked within ten seconds.
+
+`long-lists.mjs` also found a fault that isn't WebKit’s: with three copies of it running side by side the board sometimes gave up during
+a drag with the keyboard (React error 185, too many updates in a row). Fixed in `components/board/dragging.tsx`; three copies side
+by side is how to look for it again.
+
 ## Not proven
 
 - The whole API suite on PostgreSQL 18. It runs on 16 and 19; on 18 the images are started, with three browser tests, a backup and a restore.
 - A backup over an encrypted connection (`sslmode=verify-full`).
 - No message went through a real mail provider.
 - The old data was never copied from the real database, only from made-up rows.
-- Chrome only, on a computer and at phone size. Not on a phone, not in Safari or Firefox.
+- Not on a real phone, and not in Safari itself. On an iPhone and a Mac, look at: signing in, the date field, dragging with a
+  finger, tapping a name to mention, the clipboard, Arabic letters and bold text (Playwright’s WebKit on Windows draws the fonts
+  at normal weight and sets some Arabic words unevenly), and the lists and check boxes, which WebKit draws its own way.
+- In the workflow Firefox runs on Linux and WebKit on a Mac, each with seven of the 29 files, not all of them.
+  On the Mac the Arabic text is drawn evenly, with its marks in place. The date field there doesn’t go on to the next part by itself:
+  that takes an arrow or Tab, on any page.
 - No HTTPS proxy and no host was tried with this version.
 
 ## Not done, on purpose
