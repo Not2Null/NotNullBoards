@@ -1,6 +1,6 @@
 // The board's own tools: filters, “Move to” and Undo, the list for finished work, the list names on a phone, and
 // dragging with the mouse in Arabic.
-import { playwright, openPage, shot, check, report, call, makeAll } from './lib.mjs';
+import { playwright, openPage, shot, check, report, call, makeAll, saved } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
@@ -126,10 +126,12 @@ try {
   const late = page.getByText(/^Overdue, was due/);
   check(results, 'a past date is overdue', (await late.count()) === 1);
   await page.getByRole('button', { name: 'Options for list To do' }).click();
+  const kept = saved(page, `/lists/${a.list}`);
   await page.getByRole('menuitem', { name: 'Use for finished work' }).click();
   await late.waitFor({ state: 'detached' });
   await page.getByText('Finished work. Tasks here are never overdue.').first().waitFor({ state: 'attached' });
   check(results, 'nothing in a finished list is overdue', true);
+  check(results, 'the server takes the finished mark', (await kept).ok());
   await page.reload();
   await live(page);
   await slip('Charlie').waitFor();

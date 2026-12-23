@@ -1,5 +1,5 @@
 // Moving tasks by mouse and by keyboard alone, with announcements, and checking the result survives a reload.
-import { playwright, openPage, shot, check, report, registerNew, makeBoard, addList, addTask } from './lib.mjs';
+import { playwright, openPage, shot, check, report, registerNew, makeBoard, addList, addTask, saved } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
@@ -39,11 +39,13 @@ try {
   // Let go only once the board says where the task is, as a hand does. Playwright's WebKit can deliver the release before
   // the last move has been drawn.
   await page.getByText(/Over Done/).waitFor({ state: 'attached', timeout: 8000 });
+  const dropped = saved(page, '/move');
   await page.mouse.up();
   await page.getByText(/Dropped Bravo in Done/).waitFor({ state: 'attached', timeout: 8000 }).then(
     () => check(results, 'mouse drop is announced', true),
     () => check(results, 'mouse drop is announced', false),
   );
+  await dropped;
   await page.reload();
   await page.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });
   const bravoList = await listOf('Bravo');

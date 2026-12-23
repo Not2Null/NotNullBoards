@@ -1,6 +1,6 @@
 // The app in Arabic: the first answer of the server is already right to left, a person can register, make a board,
 // add and move tasks with the keyboard, change the language without losing typed text, and nothing scrolls sideways.
-import { playwright, openPage, shot, check, report, BASE, skip, ENGINE } from './lib.mjs';
+import { playwright, openPage, shot, check, report, BASE, skip, ENGINE, saved } from './lib.mjs';
 
 const pw = await playwright();
 const results = [];
@@ -115,7 +115,9 @@ try {
   check(results, 'the left arrow takes a task to the next list', true);
   await page.getByText(/أُفلِتت .*Alpha.* في قيد التنفيذ/).waitFor({ state: 'attached', timeout: 8000 });
   check(results, 'the move is announced in Arabic', true);
+  const back = saved(page, '/move');
   await move('Alpha', 'ArrowRight', 'للتنفيذ');
+  await back;
   check(results, 'the right arrow takes it back', true);
   await page.reload();
   await page.getByText('متصل', { exact: true }).waitFor({ timeout: 15000 });

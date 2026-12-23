@@ -229,6 +229,12 @@ export async function makeBoard(page, workspaceName, boardName) {
   await page.getByText('Live', { exact: true }).waitFor({ timeout: 15000 });
 }
 
+/**
+ * The answer to the next change whose address holds this text. Ask before making the change and wait for it before a reload:
+ * the page shows a change at once, and a reload stops a request that is still on its way.
+ */
+export const saved = (page, part) => page.waitForResponse((r) => r.request().method() !== 'GET' && new URL(r.url()).pathname.includes(part));
+
 /** Adds a list through the New list dialog. */
 export async function addList(page, name) {
   await page.getByRole('button', { name: 'Add list' }).first().click();

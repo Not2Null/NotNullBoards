@@ -129,6 +129,8 @@ by side is how to look for it again.
   finger, tapping a name to mention, the clipboard, Arabic letters and bold text (Playwright’s WebKit on Windows draws the fonts
   at normal weight and sets some Arabic words unevenly), and the lists and check boxes, which WebKit draws its own way.
 - In the workflow Firefox runs on Linux and WebKit on a Mac, each with seven of the 29 files, not all of them.
+  On the Mac the Arabic text is drawn evenly, with its marks in place. The date field there doesn’t go on to the next part by itself:
+  that takes an arrow or Tab, on any page.
 - No HTTPS proxy and no host was tried with this version.
 
 ## Not done, on purpose
